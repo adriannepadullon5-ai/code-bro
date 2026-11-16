@@ -9,10 +9,19 @@ function clean(value: string | undefined): string {
 }
 
 /**
- * Requested mode from env, defaults to 'demo' if missing or invalid.
+ * Requested mode from env.
+ * - Set EXPO_PUBLIC_BACKEND_MODE=supabase to request Supabase mode
+ * - Set EXPO_PUBLIC_BACKEND_MODE=demo to force demo mode
+ * - If missing or unrecognized → defaults to 'demo'
  * 'supabase' is only selected when both URL AND anon key are present.
  */
-const requestedMode: BackendMode = clean(rawMode).toLowerCase() === 'supabase' ? 'supabase' : 'demo';
+export const requestedMode: BackendMode = (() => {
+  const mode = clean(rawMode).toLowerCase();
+  if (mode === 'supabase' || mode === 'demo') {
+    return mode;
+  }
+  return 'demo'; // fallback for any other value
+})();
 
 /**
  * isSupabaseConfigured checks if the two required Supabase env vars are both set.
@@ -24,26 +33,34 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
 /**
  * backendMode determines which backend actually runs.
- * - If requestedMode is 'supabase' AND both keys are present → 'supabase'
- * - If requestedMode is 'supabase' but one or both keys are missing → 'demo'
- *   with a visible warning in the console
- * - Otherwise → 'demo'
+ * Priority:
+ *   1. If requestedMode is 'supabase' AND both keys are present → 'supabase'
+ *   2. If requestedMode is 'supabase' but one or both keys are missing → 'demo'
+ *      with a visible console.error, preventing silent fallback
+ *   3. Otherwise → 'demo'
  */
 export const backendMode: BackendMode =
   requestedMode === 'supabase' && isSupabaseConfigured ? 'supabase' : 'demo';
 
 /**
- * Log a clear warning when Supabase mode is requested but keys are incomplete.
+ * Log a clear error when Supabase mode is requested but keys are incomplete.
  * This runs at module load time so the developer sees it immediately.
+ * If only one key is set, the app silently falls back to demo mode.
  */
 if (requestedMode === 'supabase' && (!supabaseUrl || !supabaseAnonKey)) {
-  console.warn(
+  console.error(
     '[CodeBro] EXPO_PUBLIC_BACKEND_MODE=supabase set, but Supabase keys are incomplete.\n' +
-    '  Set both EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY,\n' +
-    '  or change EXPO_PUBLIC_BACKEND_MODE=demo to use the local demo backend.\n' +
-    '  Without valid keys the app will fall back to demo mode silently otherwise.'
+      '  Set both EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY,\n' +
+      '  or change EXPO_PUBLIC_BACKEND_MODE=demo to use the local demo backend.\n' +
+      '  Without valid keys the app will fall back to demo mode silently otherwise.'
   );
 }
+
+/**
+ * Shows a visible "Demo mode" label in the UI when running in demo mode.
+ * Consumers can check backendMode === 'demo' and render accordingly.
+ */
+export const isDemoMode = backendMode === 'demo';
 
 /** Define env after the warning block so it's available for export. */
 export const env = {

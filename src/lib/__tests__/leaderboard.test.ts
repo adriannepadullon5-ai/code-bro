@@ -12,9 +12,9 @@ function event(amount: number, daysAgo: number, now: number): XpEvent {
   };
 }
 
-describe('weekly leaderboard window', () => {
-  const now = Date.parse('2026-11-16T12:00:00.000Z');
+const now = Date.parse('2026-11-16T12:00:00.000Z');
 
+describe('weekly leaderboard window', () => {
   it('sums only events from the last seven days', () => {
     const events = [event(100, 0, now), event(60, 3, now), event(40, 6.9, now), event(500, 7.1, now)];
     expect(sumWeeklyXp(events, now)).toBe(200);
@@ -41,5 +41,14 @@ describe('weekly leaderboard window', () => {
       event(25, 1, now),
     ];
     expect(sumWeeklyXp(events, now)).toBe(25);
+  });
+
+  it('returns 0 for empty event array', () => {
+    expect(sumWeeklyXp([], now)).toBe(0);
+  });
+
+  it('returns the single event amount for one event within the window', () => {
+    const single = event(42, 0, now);
+    expect(sumWeeklyXp([single], now)).toBe(42);
   });
 });
