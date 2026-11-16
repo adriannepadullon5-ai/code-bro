@@ -1,6 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { getBackend } from '@/services/backend';
+import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
 import { useAuthStore } from '@/store/auth-store';
 import type { Exercise, LearningModule, LearningPath, Lesson, Quiz } from '@/types';
 
@@ -18,7 +20,8 @@ export type LearnOverview = {
 };
 
 export function useLearnOverview() {
-  return useQuery<LearnOverview>({
+  return useOfflineQuery<LearnOverview>({
+    cacheKey: 'overview',
     queryKey: learningKeys.overview(),
     queryFn: async () => {
       const backend = getBackend();
@@ -38,7 +41,8 @@ export type ModuleDetail = {
 };
 
 export function useModuleDetail(moduleId: string) {
-  return useQuery<ModuleDetail>({
+  return useOfflineQuery<ModuleDetail>({
+    cacheKey: `module:${moduleId}`,
     queryKey: learningKeys.module(moduleId),
     queryFn: async (): Promise<ModuleDetail> => {
       const backend = getBackend();
@@ -64,7 +68,8 @@ export type LessonDetail = {
 };
 
 export function useLessonDetail(lessonId: string) {
-  return useQuery<LessonDetail>({
+  return useOfflineQuery<LessonDetail>({
+    cacheKey: `lesson:${lessonId}`,
     queryKey: learningKeys.lesson(lessonId),
     queryFn: async (): Promise<LessonDetail> => {
       const backend = getBackend();
@@ -85,8 +90,18 @@ export function useLessonDetail(lessonId: string) {
 export function useCompleteLesson() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (lessonId: string) => getBackend().content.completeLesson(lessonId),
-    onSuccess: async () => {
+    mutationFn: async (lessonId: string) => {
+      try {
+        return await getBackend().content.completeLesson(lessonId);
+      } catch (error) {
+        // Offline: queue the progress write and let the sync replay it. The
+        // backend treats completions idempotently, so a retry cannot double-award.
+        await enqueueWrite({ id: `lesson:${lessonId}`, kind: 'lesson', lessonId });
+        throw error;
+      }
+    },
+    onSuccess: async (_result, variables) => {
+      await dismissWrite(`lesson:${variables}`);
       queryClient.invalidateQueries({ queryKey: learningKeys.all });
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
       await useAuthStore.getState().refreshProfile();

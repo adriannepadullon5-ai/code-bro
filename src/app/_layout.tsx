@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
+import { useOfflineSync } from '@/hooks/use-offline-sync';
 import { useSettingsHydrated } from '@/store/use-settings-hydrated';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -43,6 +44,9 @@ export default function RootLayout() {
   useEffect(() => {
     useAuthStore.getState().hydrate();
   }, []);
+
+  // Replay progress writes that were queued while offline.
+  useOfflineSync();
 
   useEffect(() => {
     if (ready) {

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getBackend } from '@/services/backend';
 import { useAuthStore } from '@/store/auth-store';
+import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
 import type { Exercise, ExerciseResult } from '@/types';
 
 import { learningKeys } from './use-learning';
@@ -29,12 +30,23 @@ export function useSubmitExercise() {
   >({
     mutationFn: ({ exerciseId, code, hintsUsed }) =>
       getBackend().exercises.submitExercise(exerciseId, code, hintsUsed),
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       if (!result.passed) return;
+      void dismissWrite(`exercise:${variables.exerciseId}`);
       queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
       queryClient.invalidateQueries({ queryKey: learningKeys.all });
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
       void useAuthStore.getState().refreshProfile();
+    },
+    onError: async (_error, variables) => {
+      // Offline: queue the submission; the backend keeps repeat passes at zero XP.
+      await enqueueWrite({
+        id: `exercise:${variables.exerciseId}`,
+        kind: 'exercise',
+        exerciseId: variables.exerciseId,
+        code: variables.code,
+        hintsUsed: variables.hintsUsed,
+      });
     },
   });
 }

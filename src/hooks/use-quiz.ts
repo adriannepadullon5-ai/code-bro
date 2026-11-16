@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { buildAnswerList } from '@/lib/quiz';
 import { getBackend } from '@/services/backend';
+import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
 import { useAuthStore } from '@/store/auth-store';
 import type { Quiz, QuizAnswer, QuizAttempt, QuizQuestion, QuizResult } from '@/types';
 
@@ -21,7 +23,8 @@ export type QuizBundle = {
 };
 
 export function useQuiz(quizId: string) {
-  return useQuery<QuizBundle>({
+  return useOfflineQuery<QuizBundle>({
+    cacheKey: `quiz:${quizId}`,
     queryKey: quizKeys.quiz(quizId),
     queryFn: async (): Promise<QuizBundle> => {
       const backend = getBackend();
@@ -70,10 +73,20 @@ export function useSubmitQuizAttempt() {
     mutationFn: ({ attemptId, answers }: { attemptId: string; answers: QuizAnswer[] }) =>
       getBackend().quizzes.submitAttempt(attemptId, answers),
     onSuccess: (result, variables) => {
+      void dismissWrite(`quiz-attempt:${variables.attemptId}`);
       queryClient.setQueryData(quizKeys.result(result.attempt.id), result);
       queryClient.invalidateQueries({ queryKey: quizKeys.all });
       queryClient.invalidateQueries({ queryKey: ['gamification'] });
       void useAuthStore.getState().refreshProfile();
+    },
+    onError: async (_error, variables) => {
+      // Offline: queue the graded attempt; the backend ignores repeat passes.
+      await enqueueWrite({
+        id: `quiz-attempt:${variables.attemptId}`,
+        kind: 'quiz-attempt',
+        attemptId: variables.attemptId,
+        answers: variables.answers,
+      });
     },
   });
 }
