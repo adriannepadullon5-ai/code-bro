@@ -8,7 +8,21 @@ TanStack Query and Supabase.
 
 ## Status
 
-**M7 complete — gamification and profile.**
+**M8 complete — offline, accessibility and release.**
+
+- Offline read cache + write queue: content reads (paths, modules, lessons, quizzes,
+  challenges) are served from an AsyncStorage cache through `useOfflineQuery`; progress
+  writes that fail while offline (lesson completion, quiz attempt, exercise submission,
+  flag solve) are queued and replayed through the same backend service interface. Answers
+  and correct flags are never cached or queued, and replay stays idempotent so XP is
+  never double-awarded.
+- Accessibility pass: non-pressable `Card` forwards `accessible` / `accessibilityLabel`;
+  the shared `LevelUpBanner` exposes a screen-reader announcement (`"Level N unlocked"`).
+  Icon-only controls, tabs, radios, progress bars, inputs and the code editor carry labels
+  / roles / values; 44px minimum touch targets; font scaling up to 130%.
+- Release prep: `eas.json` (preview = internal APK, production = AAB auto-increment),
+  `android.package` `com.codebro.academy`, adaptive icon + splash assets, version 0.1.0,
+  EAS build commands documented in the README.
 
 - XP / levels: one shared threshold module (`src/lib/xp.ts`, 500 XP per level) mirrors
   `public.level_for_xp` in `supabase/schema.sql`; every XP-earning result returns the
@@ -202,6 +216,38 @@ milestone plan and rationale.
   XP. Only `rank`, `display_name`, `initials`, `xp` and `is_current_user` are exposed,
   and handle/tier text is derived on the client, so no private fields leak.
 
+## M8 — Offline, accessibility and release
+
+- **Offline read cache.** Content reads (learning overview, module detail, lesson,
+  quiz bundle, challenge list and detail) go through the shared
+  `useOfflineQuery` hook backed by `src/lib/offline-cache.ts` (AsyncStorage under the
+  `codebro.offline.` namespace, 5-minute stale window). Successful fetches are written
+  back and served while the device is offline; stale entries refetch on next mount once
+  back online.
+- **Offline write queue.** Progress writes that fail while offline (lesson completion,
+  quiz attempt submission, exercise submission, challenge flag solve) are enqueued in
+  `src/lib/offline-queue.ts` and replayed by the `useOfflineSync` hook through the same
+  backend service interface. Every queued write kind is idempotent server-side
+  (`complete_lesson`, attempt resubmission, `submit_exercise`, flag resubmission), so a
+  retried write cannot double-award XP. Queued entries dismiss on success.
+- **Never cached or queued:** challenge answers and correct flags.
+- **Accessibility pass.** The non-pressable `Card` branch now forwards
+  `accessible` / `accessibilityLabel` so labeled cards are announced correctly; the
+  shared `LevelUpBanner` exposes a screen-reader announcement (`"Level N unlocked"`).
+  Icon-only controls, tabs, segmented radios, progress bars, inputs and the code editor
+  carry labels / roles / values; 44px minimum touch targets; dynamic type up to 130%.
+- **Release prep.** `eas.json` with `preview` (internal distribution, Android APK) and
+  `production` (Android AAB, auto-incrementing version); `android.package` is
+  `com.codebro.academy`; icon / adaptive-icon / splash / notification assets present;
+  app version `0.1.0`. EAS commands:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+npx eas-cli@latest build -p android --profile preview   # APK, internal distribution
+npx eas-cli@latest build -p android --profile production  # AAB for Play Store
+```
+
 ## Authentication
 
 The flow is the same for both backends:
@@ -393,6 +439,9 @@ tracks and a 58px bottom nav plus the device safe-area inset.
 - Progress bars expose `accessibilityValue`.
 - Text contrast is verified in `src/theme/__tests__/tokens.test.ts` (WCAG AA).
 - Layouts scroll on small screens (tested at 360×640 as well as 390×844).
+- The non-pressable `Card` branch forwards `accessible` / `accessibilityLabel`, and the
+  shared `LevelUpBanner` announces the new level (`"Level N unlocked"`) to screen readers.
+- Controls meet a 44px minimum touch target; text scales up to 130% for dynamic type.
 
 ## Notes
 

@@ -507,3 +507,40 @@ Screens with no Figma frame are built from the same tokens and patterns:
   all-time leaderboard (incl. pinned current user), profile, settings (theme + notifications
   + deletion), level-up banner, already-solved explanation and the throttle state at
   390×844 and 360×640, with no horizontal overflow.
+
+## M8 — Offline, accessibility and release
+
+### Offline read cache and write queue
+
+- Content reads (overview, module, lesson, quiz bundle, challenge list/detail) are served
+  through `useOfflineQuery` (`src/lib/offline-cache.ts` + hook): last successful fetch in
+  AsyncStorage under `codebro.offline.*` with a 5-minute stale window; stale entries
+  refetch once back online, fresh ones are served offline.
+- Progress writes that fail while offline (lesson completion, quiz attempt, exercise
+  submission, flag solve) are enqueued in `src/lib/offline-queue.ts` and replayed by
+  `useOfflineSync` through the same backend service interface. Replay is idempotent for
+  every queued write kind (backend treats completions / attempts / solves as no-ops beyond
+  the first award), so a retried write cannot double-award XP.
+- Answers and correct flags are never read from cache or written to the queue.
+
+### Accessibility pass
+
+- Non-pressable `Card` forwards `accessible` / `accessibilityLabel` (the pressable branch
+  already exposed button semantics).
+- Shared `LevelUpBanner` exposes a screen-reader announcement (`"Level N unlocked"`) via the
+  card label.
+- Icon-only controls, tabs, segmented radios, progress bars, inputs and the code editor
+  carry labels / roles / values; 44px minimum touch targets; dynamic type up to 130%.
+
+### Release prep
+
+- `eas.json`: `preview` = internal distribution Android **APK**; `production` = Android
+  **AAB** with auto-incrementing version. `android.package` = `com.codebro.academy`, version
+  `0.1.0`, adaptive icon + splash + notification assets present.
+
+### Verification
+
+- Jest is 17 suites / 122 tests (added offline cache/queue suites and the `LevelUpBanner`
+  suite). Typecheck, lint and Jest are green; all seven SQL suites pass against a throwaway
+  PostgreSQL 18 cluster (M8 changed no SQL).
+- Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
