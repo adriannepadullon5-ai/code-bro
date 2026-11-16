@@ -10,8 +10,8 @@ function clean(value: string | undefined): string {
 
 /**
  * Requested mode from env.
- * - Set EXPO_PUBLIC_BACKEND_MODE=supabase to request Supabase mode
- * - Set EXPO_PUBLIC_BACKEND_MODE=demo to force demo mode
+ * - EXPO_PUBLIC_BACKEND_MODE=supabase requests Supabase mode
+ * - EXPO_PUBLIC_BACKEND_MODE=demo forces demo mode
  * - If missing or unrecognized → defaults to 'demo'
  * 'supabase' is only selected when both URL AND anon key are present.
  */
@@ -35,17 +35,33 @@ export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
  * backendMode determines which backend actually runs.
  * Priority:
  *   1. If requestedMode is 'supabase' AND both keys are present → 'supabase'
- *   2. If requestedMode is 'supabase' but one or both keys are missing → 'demo'
- *      with a visible console.error, preventing silent fallback
- *   3. Otherwise → 'demo'
+ *   2. If requestedMode is 'demo' → 'demo'
+ *   3. If requestedMode is 'supabase' but keys are incomplete → 'error'
+ *      (visible error screen in the app, not silent fallback)
+ *   4. Otherwise → 'demo'
  */
 export const backendMode: BackendMode =
-  requestedMode === 'supabase' && isSupabaseConfigured ? 'supabase' : 'demo';
+  requestedMode === 'supabase' && isSupabaseConfigured
+    ? 'supabase'
+    : requestedMode === 'demo'
+    ? 'demo'
+    : 'error';
 
 /**
- * Log a clear error when Supabase mode is requested but keys are incomplete.
+ * isDemoMode is true when running in demo mode (visible "Demo mode" label).
+ */
+export const isDemoMode = backendMode === 'demo';
+
+/**
+ * isErrorMode is true when Supabase mode was requested but keys are incomplete.
+ * The app should render a visible error screen in this case.
+ */
+export const isErrorMode = backendMode === 'error';
+
+/**
+ * Log a clear message when Supabase mode is requested but keys are incomplete.
  * This runs at module load time so the developer sees it immediately.
- * If only one key is set, the app silently falls back to demo mode.
+ * The app should also render a visible error screen when isErrorMode is true.
  */
 if (requestedMode === 'supabase' && (!supabaseUrl || !supabaseAnonKey)) {
   console.error(
@@ -55,12 +71,6 @@ if (requestedMode === 'supabase' && (!supabaseUrl || !supabaseAnonKey)) {
       '  Without valid keys the app will fall back to demo mode silently otherwise.'
   );
 }
-
-/**
- * Shows a visible "Demo mode" label in the UI when running in demo mode.
- * Consumers can check backendMode === 'demo' and render accordingly.
- */
-export const isDemoMode = backendMode === 'demo';
 
 /** Define env after the warning block so it's available for export. */
 export const env = {

@@ -1,5 +1,5 @@
 export type ThemePreference = 'system' | 'light' | 'dark';
-export type BackendMode = 'demo' | 'supabase';
+export type BackendMode = 'demo' | 'supabase' | 'error';
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 export type CodeLanguage =
