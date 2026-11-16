@@ -326,6 +326,62 @@ hint text is released only through `list_challenge_hints` after a paid reveal.
 
 `seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
 
+## Go live on Supabase
+
+1. **Create a new Supabase project** in the dashboard.
+2. **Run the schema** — in the SQL editor, execute `supabase/schema.sql` then `supabase/seed.sql`.
+3. **Disable email confirmation** — under *Authentication → Providers → Email*, turn off confirmation for testing. With confirmation on, sign-up returns no session and the app shows "Account created. Check your email…".
+4. **Set environment variables** — add the project URL and anon key to your `.env`:
+   
+   ```dotenv
+   EXPO_PUBLIC_BACKEND_MODE=supabase
+   EXPO_PUBLIC_SUPABASE_URL=<your-project-url>
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=<your-anon-key>
+   ```
+   
+   Then restart the dev server: `npx expo start -c`
+5. **Create the first admin user** — the app cannot set `is_admin` from the client (RLS + trigger protection). Use the Supabase dashboard:
+   - Go to *Table Editor → public.profiles* and find the user row you just created.
+   - Set `is_admin` to `true` for your account.
+   - This is the only way an admin account is created — clients cannot edit this field.
+6. **For EAS builds** — add the same two env vars to your EAS project:
+   
+   ```bash
+   npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_URL <value>
+   npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
+   ```
+   (The older `eas secret:create` is deprecated; use `eas env:create` with the new EAS CLI.)
+7. **Build and test** — run `npx eas-cli@latest build -p android --profile preview` to create the APK.
+   The app will connect to your real Supabase project, enabling real accounts, real leaderboard data,
+   and admin edits reaching students.
+8. **Password-reset redirect** — if you want password resets to go somewhere specific, configure
+   *Authentication → URL Configuration* in the Supabase dashboard to set the `redirect_to` URL.
+
+`schema.sql` creates the tables, RLS policies, triggers and RPCs. Progress tables
+are readable only by their owner; XP, levels, streaks, badges and admin flags are
+server-owned and protected by a trigger. All writes that award points go through
+security-definer RPCs, so a client cannot grant itself XP — and the internal helpers
+(`award_xp`, `grant_badge`, `touch_streak`, `zero_award`) are additionally revoked
+from the `authenticated` role so a client cannot call them directly. Challenge flags,
+accepted answers and explanations are not granted to `authenticated` at all, and
+hint text is released only through `list_challenge_hints` after a paid reveal.`seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
+
+## Manual checklist (real-Supabase walkthrough)
+
+Run this walkthrough against your real Supabase project to verify the full flow:
+
+1. **Sign up** — register with name, email, 12+ char password. Confirm the address (or disable confirmation) and sign in.
+2. **Onboarding** — complete skill level + at least one interest selection.
+3. **Learning path** — navigate a path → module → lesson; complete the first lesson; verify XP + level update; verify badge grants (first-lesson).
+4. **Quiz** — start a quiz attempt, answer questions (all 4 types), submit; verify pass/fail, score, XP award, badge grants (quiz-ace for 100%, first-catch if first challenge-related).
+5. **Exercise** — complete an exercise; verify +60 XP, completed state, no double-award on repeat.
+6. **Challenge** — submit a correct flag; verify +90 XP, first-catch badge, explanation rendered; verify hint costs (−10 XP per reveal); verify flag answer stays server-side (no `flag` column leakage).
+7. **Streak** — verify streak tracking with local calendar days; test same-day repeat (idempotent), gap break (resets current, longest keeps max).
+8. **Leaderboard** — verify weekly tab (last 7 days xp_events sum, clamped at 0) and all-time tab (profile XP); verify current user is pinned when outside top eight.
+9. **Profile** — verify stats (XP, level, streak, badges), completed modules, theme preference, notifications toggle.
+10. **Account deletion request** — submit the request; verify `deletion_requested_at` is set in profiles; no automatic data erasure.
+11. **Admin suite** — sign in as the admin user (is_admin = true), verify admin screens can create/edit/publish lessons and challenges, and that edits invalidate the offline cache. *(pending M9)*
+
 ## Scripts
 
 ```bash
