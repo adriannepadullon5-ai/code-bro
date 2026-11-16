@@ -578,4 +578,62 @@ describe('demo backend', () => {
       expect(badges.find((badge) => badge.id === 'badge-first-catch')?.earnedAt).not.toBeNull();
     });
   });
+
+  describe('demo end-to-end walkthrough', () => {
+    it('runs the full demo DoD journey and checks progression, badges, streak and leaderboard', async () => {
+      const backend = makeBackend();
+
+      // Sign up and finish onboarding.
+      const session = await backend.auth.signUp({
+        displayName: 'DoD Learner',
+        email: 'dod-learner@example.com',
+        password: 'DoDWalkthrough1!',
+      });
+      expect(session.profile.interests).toEqual([]);
+      const onboarded = await backend.auth.updateProfile({
+        skillLevel: 'beginner',
+        interests: ['Privacy'],
+      });
+      expect(onboarded.interests).toEqual(['Privacy']);
+
+      // Complete a lesson.
+      const lesson = await backend.content.completeLesson('les-phish-1');
+      expect(lesson.xpAwarded).toBeGreaterThan(0);
+
+      // Pass a quiz.
+      const attempt = await backend.quizzes.startAttempt('quiz-phishing');
+      const quiz = await backend.quizzes.submitAttempt(attempt.id, answersFor('quiz-phishing', true));
+      expect(quiz.attempt.passed).toBe(true);
+      expect(quiz.xpAwarded).toBeGreaterThan(0);
+
+      // Solve a coding exercise.
+      const exercise = await backend.exercises.submitExercise(
+        'ex-url-safety',
+        'function isSafeUrl(url) { return url.startsWith("https://"); }',
+        0,
+      );
+      expect(exercise.passed).toBe(true);
+
+      // Solve a challenge.
+      const flag = await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      expect(flag.correct).toBe(true);
+
+      // XP, badges, streak and leaderboard all reflect the journey.
+      const profile = await backend.gamification.getProfile();
+      expect(profile.xp).toBeGreaterThan(0);
+
+      const badges = await backend.gamification.listBadges();
+      expect(badges.find((badge) => badge.id === 'badge-first-lesson')?.earnedAt).not.toBeNull();
+      expect(badges.find((badge) => badge.id === 'badge-first-catch')?.earnedAt).not.toBeNull();
+
+      const streak = await backend.gamification.getStreak();
+      expect(streak.streakCurrent).toBe(1);
+
+      const board = await backend.gamification.getLeaderboard('all_time');
+      const me = board.entries.find((entry) => entry.isCurrentUser);
+      expect(me).toBeDefined();
+      expect(me?.xp).toBe(profile.xp);
+      expect(me?.rank).toBe(board.currentUserRank);
+    });
+  });
 });
