@@ -61,7 +61,11 @@ export function Card({
 
   if (!onPress) {
     return (
-      <View testID={testID} style={baseStyle}>
+      <View
+        accessible={Boolean(accessibilityLabel)}
+        accessibilityLabel={accessibilityLabel}
+        testID={testID}
+        style={baseStyle}>
         {children}
       </View>
     );

@@ -22,7 +22,12 @@ export function LevelUpBanner({ award, testID }: LevelUpBannerProps) {
   if (!award?.leveledUp) return null;
 
   return (
-    <Card tone="surface" padded style={[styles.card, { borderColor: colors.brandPrimary }]} testID={testID}>
+    <Card
+      tone="surface"
+      padded
+      style={[styles.card, { borderColor: colors.brandPrimary }]}
+      testID={testID}
+      accessibilityLabel={`Level ${award.level} unlocked`}>
       <View style={styles.row}>
         <View style={[styles.icon, { backgroundColor: colors.brandPrimarySoft }]}>
           <Sparkles size={20} color={colors.brandPrimary} strokeWidth={1.8} />
