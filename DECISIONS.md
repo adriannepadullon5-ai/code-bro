@@ -1,0 +1,509 @@
+# Decisions
+
+Running record of product and engineering choices. Each milestone appends here.
+
+## M1 — App shell
+
+### Design source
+
+The Figma file `CODEBRO - COMPLETE DESIGN` (`pRYypHlRADHnF5EYBcR7Ka`) is the visual
+source of truth. Light and dark variants exist for every major screen. Tokens were
+transcribed from Figma variables, not approximated from screenshots.
+
+Figma covers the student app plus an admin suite. The admin suite is **out of scope
+through M8**; content is seeded through `seed.sql` / JSON. A simple admin UI is an
+optional **M9**.
+
+Screens with no Figma frame are built from the same tokens and patterns:
+
+- Splash / boot
+- Skill level + interests onboarding
+- Code exercise
+
+### Design tokens
+
+- Semantic palette matches Figma exactly (see `src/theme/tokens.ts`).
+- Extra semantic colors absent from Figma (`success`, `warning`, `danger`, `info`,
+  code-block surfaces) are derived from the same slate/blue/cyan palette.
+- Type scale follows the observed 10–36px range. Inter for UI, Roboto Mono for
+  numerals, tags and code.
+- Spacing and radii use the values present in the frames (4–48, 8–100). No arbitrary
+  values are introduced in components.
+
+### Theme handling
+
+- Preference is `system | light | dark`, persisted in AsyncStorage through Zustand.
+- The root layout waits for store rehydration **and** font loading before rendering,
+  so there is no flash of the wrong theme or fallback font.
+- `expo-status-bar` follows the resolved scheme; `expo-system-ui` sets the Android
+  window background to the theme background.
+
+### Fonts and icons
+
+- Inter and Roboto Mono load at runtime with `expo-font` from
+  `@expo-google-fonts/*`. No custom font files are committed.
+- One icon set: `lucide-react-native`, chosen because the Figma icons (shield-check,
+  mail-warning, key-round, crosshair, etc.) map directly to Lucide names.
+
+### Navigation
+
+- Expo Router with a root stack:
+  `boot (/) → (auth)/welcome → (tabs)/home|learn|challenges|profile`
+  plus stack screens `settings`, `leaderboard`, `streak`.
+- The tab bar is a custom component (`src/components/bottom-nav.tsx`) matching the
+  Figma 84px bar: 58px content + device bottom inset, top hairline, 21px icons,
+  10px labels, active brand color.
+- Tab route names are `home`, `learn`, `challenges`, `profile`. The boot route lives
+  at `/` and redirects, avoiding a route collision with the tab home screen.
+- **Typed routes are disabled.** Generated `.expo/types` files are not available to
+  `tsc --noEmit` in a clean checkout/CI run; string hrefs keep type-checking
+  deterministic. Re-enable later with generated route types if CI starts the dev
+  server before type-checking.
+- React Compiler is disabled in `app.json` for M1 to keep the build surface small.
+  It can be enabled after the feature set stabilizes.
+
+### Android specifics
+
+- `edgeToEdgeEnabled: true`; every screen uses `SafeAreaView` with explicit edges.
+  Tab screens omit the bottom edge because the tab bar owns that inset.
+- The hardware back button is handled in the tabs layout: back from Learn,
+  Challenges or Profile returns to Home; back on Home exits the app. Stack screens
+  (Settings, Leaderboard, Streak) use native stack back.
+- Layouts scroll and were checked at 360×640 and 390×844.
+
+### Backend switch
+
+- `src/services/backend/types.ts` defines the single `Backend` interface: auth,
+  content, quizzes, exercises, challenges, gamification.
+- `src/services/env.ts` chooses demo vs Supabase from
+  `EXPO_PUBLIC_BACKEND_MODE`; invalid/missing Supabase keys fall back to demo.
+- M1 ships the interface, env switch and factory with stub implementations. M2 adds
+  the real demo backend (AsyncStorage) and Supabase client without changing screens.
+- This guarantees the app boots in Expo Go with zero configuration while keeping
+  Supabase as the production path.
+
+### Code display and exercises
+
+- `CodeBlock` is read-only and uses a small dependency-free tokenizer
+  (`src/lib/code-highlight.ts`) for keywords, strings, numbers, comments, functions,
+  types and operators. It supports JS/TS/TSX, JSON, SQL, Bash, Python and plain text.
+- No syntax highlighting dependency is shipped, keeping the bundle small.
+- **No arbitrary code execution.** M5 validates exercises with a safe
+  `runExercise` checker backed by required/forbidden patterns and a minimum length
+  (mock runner). Real code is never executed on the device or server.
+
+### Accessibility and states
+
+- All icon-only buttons require a label; buttons expose disabled/busy state; tabs
+  and segmented controls use proper roles; progress bars expose values.
+- Reusable `LoadingState`, `EmptyState` and `ErrorState` are part of the UI kit and
+  are used by the Learn and Challenges tabs in M1.
+- Contrast is unit-tested (WCAG AA) for both palettes.
+
+### Known M1 limitations
+
+- Welcome actions open the demo shell directly; M2 routes them through auth.
+- Dashboard and Profile show seeded demo values; M2/M3/M7 replace them with real
+  queries.
+- Leaderboard and Streak are shell screens with empty states.
+- `schema.sql` / `seed.sql` and the Supabase client are delivered in M2.
+
+## M2 — Auth, onboarding and the data layer
+
+### Auth flow and routing
+
+- Registration asks for name, email, password and the terms checkbox. Skill level
+  and interests are collected on a separate top-level `/onboarding` route, not
+  inside `(auth)`.
+- Reason: the auth group redirects signed-in users to the tabs, so a screen that
+  requires a session cannot live there without a redirect loop.
+- Onboarding is considered pending when `profile.interests.length === 0`. This
+  avoids adding another profile column and keeps the rule identical in both
+  backends. Onboarding requires at least one interest, so there is no skip path.
+- The root layout performs a single gating effect:
+  unauthenticated → `(auth)/welcome`; pending onboarding → `/onboarding`;
+  otherwise the tabs. The boot route waits for the session and a minimum splash
+  time, then replaces to the right destination.
+- The password minimum is **12 characters**, matching the Figma helper copy
+  ("Use 12+ characters"). The demo backend enforces the same rule.
+- "Remember me" stores only the email address in AsyncStorage; passwords are never
+  persisted by the app.
+- The admin sign-in card is shown for design fidelity. It routes to Settings with
+  a hint; the admin suite remains out of scope (optional M9).
+
+### Backend and security model
+
+- Both backends implement the same `Backend` interface. Demo persists users and
+  progress in AsyncStorage; Supabase uses Auth, PostgREST and RPCs. Screens never
+  know which one is active.
+- Supabase sign-up with email confirmation enabled returns no session. The backend
+  surfaces a clear "check your email" error instead of a fake success. The README
+  documents disabling confirmation for local development.
+- Gamification columns (`xp`, `level`, streaks, `last_active_on`, `is_admin`,
+  `email`, `created_at`) are server-owned. A `protect_profile_fields` trigger
+  restores them on client updates, so profile edits cannot inflate XP or grant
+  admin rights.
+- Every point-awarding write is a `security definer` RPC: `complete_lesson`,
+  `submit_quiz_attempt`, `submit_exercise`, `submit_challenge_flag`,
+  `reveal_challenge_hint`. RLS gives users read access only to their own progress
+  rows; content tables are read-only to authenticated users.
+- Quiz answers live in `quiz_questions` and are never returned by the client query;
+  grading happens in Postgres. Repeated submissions of the same attempt are
+  rejected, and a quiz only awards XP the first time it is passed.
+- Hints deduct XP through `award_xp(-cost)` and are idempotent per hint.
+- Weekly leaderboard is computed from `xp_events` in the last 7 days; all-time
+  leaderboard uses `profiles.xp`. Only display name, initials, XP and level are
+  exposed.
+
+### Progression rules
+
+- Lessons unlock in order inside a module, modules unlock in order inside a path,
+  and a path unlocks when the previous path is fully complete.
+- The rules live in `src/lib/progression.ts` and are used by the demo backend, the
+  Supabase backend and the SQL helpers (`lesson_unlocked`, `module_unlocked`,
+  `path_unlocked`). One rule set, three enforcement points.
+
+### Seed content
+
+- `src/data/seed.ts` is the single source of truth. `supabase/seed.sql` is generated
+  from it and upserts by id, so re-running is safe.
+- Minimums met: 2 paths, 4 modules, 12 lessons, 3 quizzes (30 questions),
+  10 challenges, plus 20 hints, 2 exercises and 4 badges.
+- Content is original defensive-security material (phishing, passwords, browsing,
+  privacy) and never includes real malware or live attack instructions.
+
+### SQL validation
+
+- `schema.sql` and `seed.sql` were applied to a throwaway PostgreSQL 18 cluster with
+  stub `auth.users` / `auth.uid()` and Supabase roles, then exercised end to end:
+  sign-up trigger, lesson completion and locking, quiz grading, exercise checks,
+  flags, hints, leaderboards, profile protection and cross-user RLS.
+- Fix found during validation: `get_leaderboard` used OUT parameter names
+  (`display_name`, `initials`, `xp`, …) that collided with CTE columns in PL/pgSQL.
+  `#variable_conflict use_column` resolves names as columns first while keeping
+  `p_scope` readable.
+
+### Tests
+
+- Added unit tests for quiz scoring (all four question types, partial credit,
+  pass threshold), XP/level math, streak transitions, exercise pattern validation
+  and content progression.
+- Added an end-to-end demo-backend suite covering auth, onboarding state, content
+  locking, lesson XP, quiz pass/retry, challenge flags and hint costs, exercise
+  validation, badges and leaderboard ranking. Suite count is now 7 suites /
+  52 tests.
+- Supabase is exercised through the SQL checks above (triggers, RPCs, RLS, profile
+  protection); UI-level auth flows are covered by manual smoke tests and the web
+  export.
+
+## M3 — Learning paths, module detail and lesson viewer
+
+### Learn overview and module detail
+
+- The Learn tab groups modules under paths and adds search + a segmented filter
+  (all / in progress / completed). Module cards show progress bars and terminal
+  icons (lock / check / play).
+- New root stack screens `module/[moduleId]` and `lesson/[lessonId]` (no bottom
+  nav) so the lesson viewer can own the back stack: back from the lesson viewer
+  pops to module detail, the module screen keeps its own back behaviour.
+- Locked modules and lessons render a lock state plus a short reason
+  (`src/lib/lock-reason.ts`): "Complete “X” to unlock …" naming the predecessor,
+  falling back to module / path level wording.
+
+### Lesson blocks
+
+- Lesson bodies are authored as structured JSON blocks and rendered through a
+  single defensive `LessonBlockView` (`src/components/ui/lesson-block.tsx`) for
+  heading, paragraph, code, callout and list blocks. Unknown block types render
+  a graceful "not available yet" notice rather than crashing the screen.
+
+### Completion idempotency and badge grants
+
+- `complete_lesson` (demo + Supabase RPC) now checks for an existing completion
+  row before awarding, returning `xp_awarded: 0` on repeats. The demo backend
+  mirrors this and the Supabase RPC guards the insert.
+- Completing a lesson that finishes its module now grants `badge-module-master`;
+  solving the first challenge grants `badge-first-catch`. Both backends and the
+  SQL RPCs were updated.
+
+### Seed gap closed
+
+- The M3 user-approved content gap brought the seed up to the plan minimums: 4
+  exercises (adding sender-domain extraction and email redaction) and 6 badges
+  (adding module-master and first-catch).
+
+### Verification
+
+- Headless web smoke against the production web export (Chromium `--headless`,
+  `--dump-dom --virtual-time-budget`) with a seeded demo session: Learn, Module
+  Detail, Lesson Viewer, locked module and the 360×640 viewport all rendered the
+  expected copy and states.
+- Lesson completion idempotency was verified twice: in the demo-backend test
+  suite and by running `complete_lesson` three times against the throwaway
+  PostgreSQL 18 cluster (XP stayed at the lesson reward, one completion row).
+
+## M4 — Quiz engine and results
+
+### Quiz scope
+
+- M4 ships the quiz **taking** and **results** screens only. Exercises,
+  challenges, leaderboard, streak and badge screens stay in M5–M7, as approved.
+
+### Question types and grading
+
+- All four question types render through one defensive flow: multiple choice uses
+  selectable option rows, true/false uses boolean choices, fill-in-the-blank and
+  code-output prediction use single-line text inputs. Multiple choice and true/false
+  answers are stored as strings / booleans; text answers as strings.
+- Grading is server-side only (`check_quiz_answer` / `submit_quiz_attempt` RPCs in
+  Postgres, matching logic in the demo backend via `scoreQuiz`). The client never
+  receives correct answers: "Check answer" calls `check_quiz_answer` for that one
+  question and receives only `{ correct, explanation }`. That call never completes
+  the attempt, so the learner can check every answer and then submit the whole
+  attempt once at the end.
+- Answers are normalized (trim + lowercase + whitespace collapse) before comparison,
+  with accepted-answer lists for fill-in-the-blank variants.
+
+### Timer and expiry
+
+- Untimed quizzes never expire. The timed quiz (`quiz-everyday`, 300s) counts down
+  and auto-submits through the normal submit path when the limit passes; backgrounding
+  the app auto-submits as well. The client must not be able to bypass the limit by
+  force-closing the attempt.
+- The Postgres RPC marks an attempt that was submitted after the time limit as not
+  passed, so expiry can never award XP or badges; the demo backend mirrors it.
+
+### XP idempotency
+
+- Quiz XP is awarded once per quiz pass (`firstPass` in the demo backend, the
+  `v_previous_pass` guard in the RPC). Retaking a passed quiz awards nothing new.
+
+### Results
+
+- Score ring (react-native-svg arc), pass tag, heading, XP + correctness stats,
+  one-thing-to-revisit recommendation and retry / continue / review actions.
+- "Review answers" expands an inline per-question review (your answer, correctness,
+  explanation) using the graded payload; the results screen is reached from the
+  attempt it just submitted rather than by deep link.
+- Retry starts a fresh attempt and routes to the new attempt's results screen.
+
+### Verification
+
+- Unit tests for timer helpers (`elapsedSeconds`, `remainingSeconds`, `isQuizExpired`),
+  quiz scoring / pass threshold / XP idempotency, per-answer checking, timed-quiz
+  expiry and the no-leak guarantee in the demo suite. Three SQL checks run against
+  PostgreSQL 18: `quiz_xp_idempotency.sql` (second pass awards no XP),
+  `check_quiz_answer.sql` (one-answer grading never completes the attempt or exposes
+  the answer) and `quiz_expiry.sql` (an expired attempt fails and earns nothing).
+- Headless web smoke of the quiz taking screen and the unlocked quiz card at
+  390×844 and 360×640 against the web export.
+
+
+## M5 — Code exercises
+
+### Scope and placement
+
+- M5 ships the exercise workspace only. Challenges, leaderboard, streak and badge
+  screens remain in M6–M8.
+- Figma has no dedicated exercise frame, so the workspace reuses the existing
+  tokens and patterns (24px padding, 16px cards, 52px primary button, Roboto Mono
+  for code). It is a root stack route (`exercise/[exerciseId]`) reached from the
+  new "Practice" section on module detail.
+
+### Safe runner
+
+- `runExercise` (`src/lib/exercise-runner.ts`) is the single mock CodeRunner. It
+  checks minimum length, forbidden patterns and required patterns. It never
+  evaluates, imports or executes submitted code, and the success payload includes
+  `Checks passed · no code was executed`.
+- The Supabase `submit_exercise` RPC implements the same checks in Postgres. Both
+  backends award the exercise reward once and return `xp_awarded: 0` on repeats.
+
+### Editor and hints
+
+- The editor is a native multiline `TextInput` styled with Roboto Mono, a synced
+  line-number gutter, no autocorrect / autocapitalize / spellcheck, and a
+  reset-to-starter action. Read-only `CodeBlock` remains for lesson content and
+  quiz snippets; editing uses the platform keyboard.
+- Hints are revealed one at a time and are **free** (no XP penalty). The
+  `submitExercise` signature keeps `hintsUsed` for future scoring, but neither
+  backend deducts XP for hints today.
+- Android hardware back and the close button confirm before discarding edits.
+  On web the confirmation is skipped because `Alert` is a no-op there.
+
+### Completion and navigation
+
+- `Exercise` now carries `isCompleted`; `listExercises(moduleId)` was added to the
+  shared service. The demo backend reads `passedExercises`, Supabase reads
+  `exercise_submissions` (RLS: own rows only).
+- Module detail shows one practice card per exercise with Start / Completed state.
+- A completed exercise shows an already-completed banner. "Practice again" resets
+  the editor into an active attempt so "Run checks" is available without
+  re-awarding XP.
+
+### Verification
+
+- `npx tsc --noEmit` and `npx expo lint` are clean; `npx jest` is 10 suites /
+  80 tests. Added demo tests for exercise completion reporting and kept the
+  existing runner / idempotency coverage.
+- `supabase/tests/exercise_submission.sql` runs as the real `authenticated` role
+  (not the earlier `set local role` pattern) and verifies too-short / forbidden
+  rejection, a 60 XP first pass, a 0 XP repeat, one submission row and one XP event.
+- Headless web smoke at 390×844 and 360×640: module practice card, exercise
+  workspace, end-to-end pass with +60 XP persisted in the demo state, completed
+  banner, "Practice again" restoring "Run checks", and a repeat pass showing
+  "No extra XP".
+
+
+## M6 — Challenges
+
+### Scope and placement
+
+- M6 ships the student challenge flow: catalog (`(tabs)/challenges`), challenge
+  detail / solve (`challenge/[challengeId]`) and the success state. Leaderboard,
+  streak and badge screens stay in M7–M8.
+- Figma frames used: `Challenges catalog` (`1:3358` light / `1:1348` dark),
+  `Challenge activity` (`1:3303` / `1:1293`) and `Challenge success`
+  (`1:3244` / `1:1234`) in `CODEBRO - COMPLETE DESIGN`.
+
+### Catalog
+
+- The tab header is "Practice lab" (shield tile left, trophy → leaderboard right),
+  with H1 "Practice makes safer" and the subtitle from Figma.
+- Figma's "Your weekly goal 2 / 5" card needs solve timestamps, which the data
+  model does not keep. It becomes "Your progress" with `solved / total` and a
+  progress bar instead of inventing a weekly window.
+- The featured card is the first unsolved challenge, falling back to the first
+  challenge when everything is solved. The rest of the catalog lives under
+  "Keep practicing" with a solved check instead of a chevron; the featured
+  challenge is not repeated in the list.
+- Rows expose "Title, solved" as their accessibility label so the solved state is
+  not icon-only.
+
+### Detail and success
+
+- The Figma activity frame is a multi-message selection puzzle. The data model
+  stores one free-text flag per challenge, so the screen keeps the same visual
+  hierarchy but renders the evidence (`email` / `text` / `code` / `logs`), an
+  answer input, then the paid hint card and the submit button.
+- Hints show the price on the button (`Reveal hint 1 · −10 XP`) and reveal in one
+  tap. The backend charges once and makes repeats free, so an extra confirmation
+  dialog would add friction without adding safety.
+- Wrong flags show inline feedback and keep the typed answer. The submit button is
+  disabled only when the input is empty.
+- A correct flag opens the success view: 96px emblem, category/solved tag, XP and
+  `solved / total` stats, the explanation, then Continue (back) and Practice
+  another (next unsolved challenge, or the catalog).
+- Revisiting a solved challenge shows an "Already solved" review state with the
+  evidence and a catalog action. It deliberately omits the explanation: the
+  explanation only travels in `ChallengeResult` for a fresh solve.
+
+### Answer secrecy
+
+- `Challenge` never carries the flag or explanation; `ChallengeDetail` adds only
+  the evidence payload.
+- The first UI consumer exposed a backend gap: `challenges` was granted wholesale
+  to `authenticated` (including `flag`, `accepted_flags`, `explanation`) and
+  `challenge_hints` exposed every hint's text before payment. M6 closes this in
+  both backends:
+  - Supabase grants `select` only on the public challenge columns; the answer
+    columns are denied. `challenge_hints` has no client `select` grant.
+  - `list_challenge_hints()` is a security-definer RPC that returns every hint's
+    id, price and revealed state, with `hint_text` only for the current user's
+    paid reveals. The Supabase service reads hints through it.
+  - The demo backend returns an empty `text` for unrevealed hints. The reveal
+    mutation is still the only source of the text.
+- The payload stays readable because it is the puzzle the learner must inspect.
+
+### Navigation and verification
+
+- Android hardware back and the close button confirm before discarding a typed
+  answer. The confirm is skipped on web because RN Web's `Alert` is a no-op.
+- `npx tsc --noEmit` and `npx expo lint` are clean; `npx jest` is 11 suites /
+  87 tests. Added challenge-helper tests and demo tests for hint secrecy and
+  catalog solve state.
+- `supabase/tests/challenge_flag.sql` runs as the real `authenticated` role and
+  verifies wrong-flag rejection, +90 XP on the first solve, 0 XP on repeats,
+  hint costs charged once, `badge-first-catch`, the hint RPC's text gating and
+  denied access to `flag` / `accepted_flags` / `explanation` / `challenge_hints`.
+  A second user then switches `request.jwt.claim.sub` and confirms the hint RPC
+  still returns all 20 hints with zero unlocked texts, zero solves and zero
+  reveals — paid content does not leak across accounts.
+- Headless web smoke at 390×844 and 360×640 covered the catalog, a detail page,
+  a paid hint (−10 XP), a correct flag (+100 XP), the success view, Continue
+  (`2 / 10`), wrong-flag feedback and the already-solved review state.
+
+## M7 — Gamification and profile
+
+### Levels and XP floor
+
+- Level thresholds live in one place on the client (`src/lib/xp.ts`, `XP_PER_LEVEL =
+  500`) and are mirrored by `public.level_for_xp` in SQL; change both together.
+- Every XP-earning result returns the same award payload shape
+  (`xpAwarded` / `xp` / `level` / `previousLevel` / `leveledUp` on the client; the
+  snake_case aliases on the SQL side). The level-up celebration is the single shared
+  `LevelUpBanner`, rendered by the lesson, quiz, exercise and challenge success
+  screens; it renders nothing unless the backend reported a real level change.
+- **XP floor rule:** profile XP never goes below zero. Hint reveals that the learner
+  cannot afford are blocked with a clear error instead of charging a partial amount.
+  `award_xp` clamps to `greatest(0, …)` and records only the applied delta, so a
+  blocked or clamped spend can neither create a phantom negative balance nor distort
+  the weekly leaderboard. Covered by unit tests and
+  `supabase/tests/m7_gamification.sql`.
+
+### Streak timezone rule
+
+- Learners report their own local calendar day to the backend (`p_today`, default
+  `current_date`). All streak writes (`touch_streak`, activity RPCs, quiz XP paths)
+  use that value, and `activity_days` stores it under `(user_id, active_on)`.
+- One activity per local day; a same-day repeat is idempotent and does not extend the
+  streak. A gap resets the current streak while `streak_longest` keeps the historical
+  maximum.
+- The streak therefore follows the device timezone, never the server clock; the
+  weekly view is built from the same local date. `touch_streak` additionally rejects
+  activity dates more than one day from the server clock (`current_date ± 1`) so a
+  stale or fabricated client day cannot move the streak arbitrarily.
+
+### Challenge throttling and solved explanations
+
+- After five wrong flag guesses for a challenge, a rolling 30-second cooldown applies;
+  each further wrong guess restarts the window and a correct guess during cooldown is
+  also held until the window expires. Attempts are logged in
+  `challenge_attempts`; the response carries `throttled`, `retry_after_seconds` and a
+  clear message.
+- The already-solved review state shows the explanation, because the learner already
+  earned it — it is the same payload a fresh solve returns, not a new grant.
+
+### Leaderboard window
+
+- Weekly rank is the sum of `xp_events.amount` for the last seven days
+  (`created_at >= now() - interval '7 days AND <= now()`), clamped at zero; all-time
+  rank uses profile XP. The weekly window is intentionally rolling, not calendar-week
+  based, and future-dated events are excluded.
+
+### Deletion and internal RPC isolation
+
+- Account deletion requests are queued: `request_account_deletion()` stamps
+  `profiles.deletion_requested_at` once and nothing is erased automatically (demo-mode
+  acceptable; Supabase keeps the queue for support to consume later).
+- The internal helpers (`award_xp`, `grant_badge`, `touch_streak`, `zero_award`) are
+  revoked from the `authenticated` (and `anon`) roles after the blanket
+  `grant execute on all functions` so clients cannot call them directly. Security
+  definer RPCs still call them internally, because the functions run as the owner.
+
+### Verification
+
+- `supabase/tests/m7_gamification.sql` covers level thresholds, the XP floor, hint
+  charge-once, throttle activate/release, streak continue/same-day/break via
+  `p_today`, streak summary, leaderboard window and column exposure,
+  deletion-request recording, client denial of internal helpers and writes to
+  `activity_days` / `challenge_attempts`.
+- `supabase/tests/challenge_flag.sql` was updated for the `xp_awarded` award field and
+  the missing quiz `correct_count` grading bug in `submit_quiz_attempt`.
+- Jest is 14 suites / 110 tests (levels, streak, badges, weekly window, theme
+  persistence, demo gamification). Typecheck, lint and Jest are green; all seven SQL
+  suites pass against a throwaway PostgreSQL 18 cluster.
+- Headless web smoke (Chromium) on the web export verified streak, weekly and
+  all-time leaderboard (incl. pinned current user), profile, settings (theme + notifications
+  + deletion), level-up banner, already-solved explanation and the throttle state at
+  390×844 and 360×640, with no horizontal overflow.

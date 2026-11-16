@@ -1,0 +1,25 @@
+import {
+  Award,
+  Crosshair,
+  Flame,
+  Footprints,
+  Layers,
+  MailCheck,
+  ShieldCheck,
+  type LucideIcon,
+} from 'lucide-react-native';
+
+import type { Badge } from '@/types';
+
+const badgeIcons: Record<string, LucideIcon> = {
+  'badge-first-lesson': Footprints,
+  'badge-phish-spotter': MailCheck,
+  'badge-streak-7': Flame,
+  'badge-quiz-ace': Award,
+  'badge-module-master': Layers,
+  'badge-first-catch': Crosshair,
+};
+
+export function badgeIcon(badge: Pick<Badge, 'id' | 'icon'>): LucideIcon {
+  return badgeIcons[badge.id] ?? badgeIcons[badge.icon] ?? ShieldCheck;
+}

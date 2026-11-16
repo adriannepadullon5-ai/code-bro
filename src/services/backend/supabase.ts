@@ -1,0 +1,1008 @@
+import type {
+  AuthCredentials,
+  AuthSession,
+  Badge,
+  Challenge,
+  ChallengeCategory,
+  ChallengeDetail,
+  ChallengeHint,
+  ChallengePayload,
+  CodeLanguage,
+  Difficulty,
+  Exercise,
+  LearningModule,
+  LearningPath,
+  Leaderboard,
+  Lesson,
+  LessonBlock,
+  LessonCompletionResult,
+  Profile,
+  ProfileUpdate,
+  Quiz,
+  QuizAnswer,
+  QuizAttempt,
+  QuizQuestion,
+  QuestionType,
+  SignUpInput,
+  SkillLevel,
+  StreakSummary,
+  ThemePreference,
+} from '@/types';
+import { createProgression } from '@/lib/progression';
+import { todayIso } from '@/lib/streak';
+
+import { getSupabaseClient } from '@/services/supabase/client';
+
+import type { Backend } from './types';
+
+type Row = Record<string, unknown>;
+
+type ProfileRow = {
+  id: string;
+  email: string;
+  display_name: string;
+  initials: string;
+  skill_level: SkillLevel;
+  interests: string[] | null;
+  xp: number;
+  level: number;
+  streak_current: number;
+  streak_longest: number;
+  last_active_on: string | null;
+  theme_preference: ThemePreference;
+  notifications_enabled: boolean;
+  is_admin: boolean;
+  deletion_requested_at: string | null;
+  created_at: string;
+};
+
+type PathRow = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  difficulty: Difficulty;
+  icon: string;
+  order_index: number;
+};
+
+type ModuleRow = {
+  id: string;
+  path_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon: string;
+  order_index: number;
+  xp_reward: number;
+};
+
+type LessonRow = {
+  id: string;
+  module_id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  content: LessonBlock[];
+  order_index: number;
+  estimated_minutes: number;
+  xp_reward: number;
+};
+
+type QuizRow = {
+  id: string;
+  module_id: string | null;
+  path_id: string | null;
+  slug: string;
+  title: string;
+  description: string;
+  kind: 'module' | 'path';
+  time_limit_seconds: number | null;
+  pass_score: number;
+  xp_reward: number;
+};
+
+type QuestionRow = {
+  id: string;
+  quiz_id: string;
+  type: QuestionType;
+  prompt: string;
+  code_snippet: string | null;
+  options: string[] | null;
+  points: number;
+};
+
+type AttemptRow = {
+  id: string;
+  quiz_id: string;
+  user_id: string;
+  started_at: string;
+  completed_at: string | null;
+  score: number;
+  max_score: number;
+  passed: boolean;
+  answers: unknown;
+};
+
+type ChallengeRow = {
+  id: string;
+  slug: string;
+  title: string;
+  category: ChallengeCategory;
+  difficulty: Difficulty;
+  points: number;
+  prompt: string;
+  payload: ChallengePayload;
+  estimated_minutes: number;
+};
+
+type HintRow = {
+  id: string;
+  challenge_id: string;
+  point_cost: number;
+  hint_text: string | null;
+  is_revealed: boolean;
+};
+
+const CHALLENGE_COLUMNS =
+  'id, slug, title, category, difficulty, points, prompt, payload, estimated_minutes';
+
+type ExerciseRow = {
+  id: string;
+  module_id: string;
+  slug: string;
+  title: string;
+  language: CodeLanguage;
+  prompt: string;
+  starter_code: string;
+  hints: string[];
+  xp_reward: number;
+};
+
+type BadgeRow = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon: string;
+};
+
+type LeaderboardRow = {
+  rank: number;
+  display_name: string;
+  initials: string;
+  xp: number;
+  is_current_user: boolean;
+};
+
+function fail(scope: string, error: { message: string } | null): never {
+  throw new Error(`[supabase:${scope}] ${error?.message ?? 'Request failed.'}`);
+}
+
+function toProfile(row: ProfileRow): Profile {
+  return {
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    initials: row.initials,
+    skillLevel: row.skill_level,
+    interests: row.interests ?? [],
+    xp: row.xp,
+    level: row.level,
+    streakCurrent: row.streak_current,
+    streakLongest: row.streak_longest,
+    lastActiveOn: row.last_active_on,
+    themePreference: row.theme_preference,
+    notificationsEnabled: row.notifications_enabled,
+    isAdmin: row.is_admin,
+    deletionRequestedAt: row.deletion_requested_at,
+    createdAt: row.created_at,
+  };
+}
+
+/** Maps the shared award payload returned by every XP RPC. */
+function toXpAward(payload: {
+  xp_awarded?: number;
+  xp?: number;
+  level?: number;
+  previous_level?: number;
+  leveled_up?: boolean;
+}) {
+  return {
+    xpAwarded: Number(payload.xp_awarded ?? 0),
+    xp: Number(payload.xp ?? 0),
+    level: Number(payload.level ?? 1),
+    previousLevel: Number(payload.previous_level ?? payload.level ?? 1),
+    leveledUp: Boolean(payload.leveled_up),
+  };
+}
+
+function toPath(row: PathRow, modules: ModuleRow[], lessons: LessonRow[], completedLessons: string[]): LearningPath {
+  const pathModules = modules.filter((module) => module.path_id === row.id);
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    difficulty: row.difficulty,
+    icon: row.icon,
+    orderIndex: row.order_index,
+    moduleCount: pathModules.length,
+    completedModules: pathModules.filter((module) => {
+      const moduleLessons = lessons.filter((lesson) => lesson.module_id === module.id);
+      return (
+        moduleLessons.length > 0 &&
+        moduleLessons.every((lesson) => completedLessons.includes(lesson.id))
+      );
+    }).length,
+  };
+}
+
+function toModule(
+  row: ModuleRow,
+  lessons: LessonRow[],
+  completedLessons: string[],
+  difficulty: Difficulty,
+): LearningModule {
+  const moduleLessons = lessons.filter((lesson) => lesson.module_id === row.id);
+  const done = moduleLessons.filter((lesson) => completedLessons.includes(lesson.id)).length;
+  return {
+    id: row.id,
+    pathId: row.path_id,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    icon: row.icon,
+    orderIndex: row.order_index,
+    xpReward: row.xp_reward,
+    difficulty,
+    lessonCount: moduleLessons.length,
+    completedLessons: done,
+    isLocked: false,
+    isCompleted: moduleLessons.length > 0 && done === moduleLessons.length,
+  };
+}
+
+function toQuiz(row: QuizRow, questionCount: number): Quiz {
+  return {
+    id: row.id,
+    moduleId: row.module_id,
+    pathId: row.path_id,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    kind: row.kind,
+    timeLimitSeconds: row.time_limit_seconds,
+    passScore: row.pass_score,
+    xpReward: row.xp_reward,
+    questionCount,
+  };
+}
+
+function toQuestion(row: QuestionRow): QuizQuestion {
+  return {
+    id: row.id,
+    quizId: row.quiz_id,
+    type: row.type,
+    prompt: row.prompt,
+    codeSnippet: row.code_snippet ?? undefined,
+    options: row.options ?? undefined,
+    points: row.points,
+  };
+}
+
+function toAttempt(row: AttemptRow): QuizAttempt {
+  const raw = row.answers;
+  let answers: QuizAnswer[] = [];
+  if (Array.isArray(raw)) {
+    answers = raw as QuizAnswer[];
+  } else if (raw && typeof raw === 'object') {
+    answers = Object.entries(raw as Record<string, unknown>).map(([questionId, answer]) => ({
+      questionId,
+      answer: answer as QuizAnswer['answer'],
+    }));
+  }
+
+  return {
+    id: row.id,
+    quizId: row.quiz_id,
+    userId: row.user_id,
+    startedAt: row.started_at,
+    completedAt: row.completed_at,
+    score: row.score,
+    maxScore: row.max_score,
+    passed: row.passed,
+    answers,
+  };
+}
+
+function toChallenge(
+  row: ChallengeRow,
+  hints: HintRow[],
+  solved: boolean,
+): Challenge {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    category: row.category,
+    difficulty: row.difficulty,
+    points: row.points,
+    prompt: row.prompt,
+    estimatedMinutes: row.estimated_minutes,
+    isSolved: solved,
+    hints: hints
+      .filter((hint) => hint.challenge_id === row.id)
+      .map(
+        (hint): ChallengeHint => ({
+          id: hint.id,
+          text: hint.hint_text ?? '',
+          pointCost: hint.point_cost,
+          isRevealed: hint.is_revealed,
+        }),
+      ),
+  };
+}
+
+function toBadge(row: BadgeRow, earnedAt: string | null): Badge {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    description: row.description,
+    icon: row.icon,
+    earnedAt,
+  };
+}
+
+function toExercise(row: ExerciseRow, isCompleted: boolean): Exercise {
+  return {
+    id: row.id,
+    moduleId: row.module_id,
+    slug: row.slug,
+    title: row.title,
+    language: row.language,
+    prompt: row.prompt,
+    starterCode: row.starter_code,
+    hints: row.hints ?? [],
+    xpReward: row.xp_reward,
+    isCompleted,
+  };
+}
+
+async function passedExerciseIds(userId: string, exerciseIds: string[]): Promise<Set<string>> {
+  if (exerciseIds.length === 0) return new Set();
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('exercise_submissions')
+    .select('exercise_id')
+    .eq('user_id', userId)
+    .eq('passed', true)
+    .in('exercise_id', exerciseIds);
+  if (error) fail('exercise_submissions.select', error);
+  return new Set((data ?? []).map((row: { exercise_id: string }) => row.exercise_id));
+}
+
+async function requireUserId(): Promise<string> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) {
+    throw new Error('Please sign in to continue.');
+  }
+  return data.user.id;
+}
+
+async function fetchProfile(userId: string): Promise<Profile> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('profiles')
+    .select('*')
+    .eq('id', userId)
+    .maybeSingle<ProfileRow>();
+  if (error) fail('profiles.select', error);
+  if (!data) throw new Error('Your profile could not be loaded. Please sign in again.');
+  return toProfile(data);
+}
+
+async function loadContent() {
+  const client = getSupabaseClient();
+  const userId = await requireUserId();
+
+  const [paths, modules, lessons, completions] = await Promise.all([
+    client.from('paths').select('*').order('order_index'),
+    client.from('modules').select('*').order('order_index'),
+    client.from('lessons').select('*').order('order_index'),
+    client.from('lesson_completions').select('lesson_id').eq('user_id', userId),
+  ]);
+
+  if (paths.error) fail('paths.select', paths.error);
+  if (modules.error) fail('modules.select', modules.error);
+  if (lessons.error) fail('lessons.select', lessons.error);
+  if (completions.error) fail('lesson_completions.select', completions.error);
+
+  const pathRows = (paths.data ?? []) as PathRow[];
+  const moduleRows = (modules.data ?? []) as ModuleRow[];
+  const lessonRows = (lessons.data ?? []) as LessonRow[];
+  const completedLessons = ((completions.data ?? []) as { lesson_id: string }[]).map(
+    (row) => row.lesson_id,
+  );
+
+  const progression = createProgression({
+    paths: pathRows.map((row) => ({ id: row.id, orderIndex: row.order_index })),
+    modules: moduleRows.map((row) => ({ id: row.id, pathId: row.path_id, orderIndex: row.order_index })),
+    lessons: lessonRows.map((row) => ({
+      id: row.id,
+      moduleId: row.module_id,
+      orderIndex: row.order_index,
+    })),
+  });
+
+  return { pathRows, moduleRows, lessonRows, completedLessons, progression };
+}
+
+async function fetchQuestions(quizId: string): Promise<QuizQuestion[]> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('quiz_questions')
+    .select('id,quiz_id,type,prompt,code_snippet,options,points')
+    .eq('quiz_id', quizId)
+    .order('id');
+  if (error) fail('quiz_questions.select', error);
+  return ((data ?? []) as QuestionRow[]).map(toQuestion);
+}
+
+function jsonData<T>(value: unknown, scope: string): T {
+  if (value === null || value === undefined) fail(scope, null);
+  return value as T;
+}
+
+export function createSupabaseBackend(): Backend {
+  return {
+    mode: 'supabase',
+
+    auth: {
+      async getSession() {
+        const client = getSupabaseClient();
+        const { data } = await client.auth.getSession();
+        if (!data.session) return null;
+        const profile = await fetchProfile(data.session.user.id);
+        const session: AuthSession = {
+          profile,
+          accessToken: data.session.access_token,
+          expiresAt: data.session.expires_at,
+        };
+        return session;
+      },
+
+      async signIn(credentials: AuthCredentials) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.auth.signInWithPassword({
+          email: credentials.email.trim().toLowerCase(),
+          password: credentials.password,
+        });
+        if (error || !data.user) fail('auth.signIn', error);
+        const profile = await fetchProfile(data.user.id);
+        return {
+          profile,
+          accessToken: data.session?.access_token,
+          expiresAt: data.session?.expires_at,
+        };
+      },
+
+      async signUp(input: SignUpInput) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.auth.signUp({
+          email: input.email.trim().toLowerCase(),
+          password: input.password,
+          options: {
+            data: {
+              display_name: input.displayName.trim(),
+              skill_level: input.skillLevel ?? 'beginner',
+              interests: input.interests ?? [],
+            },
+          },
+        });
+        if (error) fail('auth.signUp', error);
+        if (!data.user) fail('auth.signUp', null);
+
+        if (!data.session) {
+          throw new Error(
+            'Account created. Check your email to confirm your address, then sign in.',
+          );
+        }
+
+        const profile = await fetchProfile(data.user.id);
+        return {
+          profile,
+          accessToken: data.session.access_token,
+          expiresAt: data.session.expires_at,
+        };
+      },
+
+      async signOut() {
+        const client = getSupabaseClient();
+        const { error } = await client.auth.signOut();
+        if (error) fail('auth.signOut', error);
+      },
+
+      async requestPasswordReset(email: string) {
+        const client = getSupabaseClient();
+        const { error } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+        if (error) fail('auth.requestPasswordReset', error);
+      },
+
+      async requestAccountDeletion() {
+        const client = getSupabaseClient();
+        const { error } = await client.rpc('request_account_deletion');
+        if (error) fail('rpc.request_account_deletion', error);
+      },
+
+      async updateProfile(update: ProfileUpdate) {
+        const userId = await requireUserId();
+        const client = getSupabaseClient();
+        const patch: Row = {};
+        if (update.displayName !== undefined) patch.display_name = update.displayName.trim();
+        if (update.skillLevel !== undefined) patch.skill_level = update.skillLevel;
+        if (update.interests !== undefined) patch.interests = update.interests;
+        if (update.themePreference !== undefined) patch.theme_preference = update.themePreference;
+        if (update.notificationsEnabled !== undefined) {
+          patch.notifications_enabled = update.notificationsEnabled;
+        }
+
+        const { data, error } = await client
+          .from('profiles')
+          .update(patch)
+          .eq('id', userId)
+          .select('*')
+          .single<ProfileRow>();
+        if (error) fail('profiles.update', error);
+        return toProfile(data);
+      },
+    },
+
+    content: {
+      async listPaths() {
+        const { pathRows, moduleRows, lessonRows, completedLessons } = await loadContent();
+        return pathRows
+          .sort((a, b) => a.order_index - b.order_index)
+          .map((row) => toPath(row, moduleRows, lessonRows, completedLessons));
+      },
+
+      async getPath(pathId: string) {
+        const { pathRows, moduleRows, lessonRows, completedLessons } = await loadContent();
+        const row = pathRows.find((entry) => entry.id === pathId);
+        return row ? toPath(row, moduleRows, lessonRows, completedLessons) : null;
+      },
+
+      async listModules(pathId: string) {
+        const { moduleRows, lessonRows, completedLessons, progression, pathRows } = await loadContent();
+        const pathDifficulty = pathRows.find((row) => row.id === pathId)?.difficulty ?? 'beginner';
+        return moduleRows
+          .filter((module) => module.path_id === pathId)
+          .sort((a, b) => a.order_index - b.order_index)
+          .map((row) => {
+            const base = toModule(row, lessonRows, completedLessons, pathDifficulty);
+            return {
+              ...base,
+              isLocked: !progression.moduleUnlocked(row.id, completedLessons),
+            };
+          });
+      },
+
+      async getModule(moduleId: string) {
+        const { moduleRows, lessonRows, completedLessons, progression, pathRows } = await loadContent();
+        const row = moduleRows.find((entry) => entry.id === moduleId);
+        if (!row) return null;
+        const difficulty = pathRows.find((entry) => entry.id === row.path_id)?.difficulty ?? 'beginner';
+        return {
+          ...toModule(row, lessonRows, completedLessons, difficulty),
+          isLocked: !progression.moduleUnlocked(row.id, completedLessons),
+        };
+      },
+
+      async listLessons(moduleId: string) {
+        const { lessonRows, completedLessons, progression } = await loadContent();
+        return lessonRows
+          .filter((lesson) => lesson.module_id === moduleId)
+          .sort((a, b) => a.order_index - b.order_index)
+          .map(
+            (row): Lesson => ({
+              id: row.id,
+              moduleId: row.module_id,
+              slug: row.slug,
+              title: row.title,
+              summary: row.summary,
+              content: row.content,
+              orderIndex: row.order_index,
+              estimatedMinutes: row.estimated_minutes,
+              xpReward: row.xp_reward,
+              isLocked: !progression.lessonUnlocked(row.id, completedLessons),
+              isCompleted: completedLessons.includes(row.id),
+            }),
+          );
+      },
+
+      async getLesson(lessonId: string) {
+        const { lessonRows, completedLessons, progression } = await loadContent();
+        const row = lessonRows.find((entry) => entry.id === lessonId);
+        if (!row) return null;
+        return {
+          id: row.id,
+          moduleId: row.module_id,
+          slug: row.slug,
+          title: row.title,
+          summary: row.summary,
+          content: row.content,
+          orderIndex: row.order_index,
+          estimatedMinutes: row.estimated_minutes,
+          xpReward: row.xp_reward,
+          isLocked: !progression.lessonUnlocked(row.id, completedLessons),
+          isCompleted: completedLessons.includes(row.id),
+        } satisfies Lesson;
+      },
+
+      async completeLesson(lessonId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('complete_lesson', {
+          p_lesson_id: lessonId,
+          p_today: todayIso(),
+        });
+        if (error) fail('rpc.complete_lesson', error);
+        const payload = jsonData<{
+          xp_awarded?: number;
+          xp?: number;
+          level?: number;
+          previous_level?: number;
+          leveled_up?: boolean;
+        }>(data, 'rpc.complete_lesson');
+        return toXpAward(payload) satisfies LessonCompletionResult;
+      },
+    },
+
+    quizzes: {
+      async getQuiz(quizId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client
+          .from('quizzes')
+          .select('*')
+          .eq('id', quizId)
+          .maybeSingle<QuizRow>();
+        if (error) fail('quizzes.select', error);
+        if (!data) return null;
+        const { count } = await client
+          .from('quiz_questions')
+          .select('id', { count: 'exact', head: true })
+          .eq('quiz_id', quizId);
+        return toQuiz(data, count ?? 0);
+      },
+
+      async getQuizForModule(moduleId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client
+          .from('quizzes')
+          .select('*')
+          .eq('module_id', moduleId)
+          .maybeSingle<QuizRow>();
+        if (error) fail('quizzes.selectForModule', error);
+        if (!data) return null;
+        const { count } = await client
+          .from('quiz_questions')
+          .select('id', { count: 'exact', head: true })
+          .eq('quiz_id', data.id);
+        return toQuiz(data, count ?? 0);
+      },
+
+      async getQuestions(quizId: string) {
+        return fetchQuestions(quizId);
+      },
+
+      async startAttempt(quizId: string) {
+        const userId = await requireUserId();
+        const client = getSupabaseClient();
+        const questions = await fetchQuestions(quizId);
+        const maxScore = questions.reduce((total, question) => total + question.points, 0);
+
+        const { data, error } = await client
+          .from('quiz_attempts')
+          .insert({
+            quiz_id: quizId,
+            user_id: userId,
+            max_score: maxScore,
+          })
+          .select('*')
+          .single<AttemptRow>();
+        if (error) fail('quiz_attempts.insert', error);
+        return toAttempt(data);
+      },
+
+      async checkAnswer(attemptId: string, questionId: string, answer: QuizAnswer['answer']) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('check_quiz_answer', {
+          p_attempt_id: attemptId,
+          p_question_id: questionId,
+          p_answer: answer,
+        });
+        if (error) fail('rpc.check_quiz_answer', error);
+
+        const payload = jsonData<{ correct?: boolean; explanation?: string }>(
+          data,
+          'rpc.check_quiz_answer',
+        );
+        return {
+          correct: Boolean(payload.correct),
+          explanation: payload.explanation ?? '',
+        };
+      },
+
+      async submitAttempt(attemptId: string, answers: QuizAnswer[]) {
+        const client = getSupabaseClient();
+        const answerMap: Record<string, unknown> = {};
+        for (const answer of answers) {
+          answerMap[answer.questionId] = answer.answer;
+        }
+
+        const { data, error } = await client.rpc('submit_quiz_attempt', {
+          p_attempt_id: attemptId,
+          p_answers: answerMap,
+          p_today: todayIso(),
+        });
+        if (error) fail('rpc.submit_quiz_attempt', error);
+
+        const payload = jsonData<{
+          attempt: AttemptRow;
+          questions: QuestionRow[];
+          explanations: Record<string, string>;
+          xp_awarded?: number;
+          xp?: number;
+          level?: number;
+          previous_level?: number;
+          leveled_up?: boolean;
+          correct_count?: number;
+          correct_by_question?: Record<string, boolean>;
+        }>(data, 'rpc.submit_quiz_attempt');
+
+        return {
+          ...toXpAward(payload),
+          attempt: toAttempt(payload.attempt),
+          questions: payload.questions.map(toQuestion),
+          explanations: payload.explanations,
+          correctCount: Number(payload.correct_count ?? 0),
+          correctByQuestion: payload.correct_by_question ?? {},
+        };
+      },
+    },
+
+    exercises: {
+      async listExercises(moduleId: string) {
+        const client = getSupabaseClient();
+        const userId = await requireUserId();
+        const { data, error } = await client
+          .from('exercises')
+          .select('id,module_id,slug,title,language,prompt,starter_code,hints,xp_reward')
+          .eq('module_id', moduleId)
+          .order('id');
+        if (error) fail('exercises.select', error);
+        const rows = (data ?? []) as ExerciseRow[];
+        const completed = await passedExerciseIds(
+          userId,
+          rows.map((row) => row.id),
+        );
+        return rows.map((row) => toExercise(row, completed.has(row.id)));
+      },
+
+      async getExercise(exerciseId: string) {
+        const client = getSupabaseClient();
+        const userId = await requireUserId();
+        const { data, error } = await client
+          .from('exercises')
+          .select('id,module_id,slug,title,language,prompt,starter_code,hints,xp_reward')
+          .eq('id', exerciseId)
+          .maybeSingle<ExerciseRow>();
+        if (error) fail('exercises.select', error);
+        if (!data) return null;
+        const completed = await passedExerciseIds(userId, [data.id]);
+        return toExercise(data, completed.has(data.id));
+      },
+
+      async submitExercise(exerciseId: string, code: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('submit_exercise', {
+          p_exercise_id: exerciseId,
+          p_code: code,
+          p_today: todayIso(),
+        });
+        if (error) fail('rpc.submit_exercise', error);
+        const payload = jsonData<{
+          passed?: boolean;
+          message?: string;
+          output?: string;
+          xp_awarded?: number;
+          xp?: number;
+          level?: number;
+          previous_level?: number;
+          leveled_up?: boolean;
+        }>(data, 'rpc.submit_exercise');
+        return {
+          ...toXpAward(payload),
+          passed: Boolean(payload.passed),
+          message: payload.message ?? '',
+          output: payload.output,
+        };
+      },
+    },
+
+    challenges: {
+      async listChallenges() {
+        const client = getSupabaseClient();
+        const userId = await requireUserId();
+        const [challenges, hints, solves] = await Promise.all([
+          client.from('challenges').select(CHALLENGE_COLUMNS).order('points'),
+          client.rpc('list_challenge_hints'),
+          client.from('challenge_solves').select('challenge_id').eq('user_id', userId),
+        ]);
+        if (challenges.error) fail('challenges.select', challenges.error);
+        if (hints.error) fail('rpc.list_challenge_hints', hints.error);
+        if (solves.error) fail('challenge_solves.select', solves.error);
+
+        const solved = new Set(
+          ((solves.data ?? []) as { challenge_id: string }[]).map((row) => row.challenge_id),
+        );
+        const hintRows = (hints.data ?? []) as HintRow[];
+
+        return ((challenges.data ?? []) as ChallengeRow[]).map((row) =>
+          toChallenge(row, hintRows, solved.has(row.id)),
+        );
+      },
+
+      async getChallenge(challengeId: string) {
+        const client = getSupabaseClient();
+        const userId = await requireUserId();
+        const [challenge, hints, solve] = await Promise.all([
+          client
+            .from('challenges')
+            .select(CHALLENGE_COLUMNS)
+            .eq('id', challengeId)
+            .maybeSingle<ChallengeRow>(),
+          client.rpc('list_challenge_hints'),
+          client
+            .from('challenge_solves')
+            .select('challenge_id')
+            .eq('user_id', userId)
+            .eq('challenge_id', challengeId)
+            .maybeSingle(),
+        ]);
+        if (challenge.error) fail('challenges.selectOne', challenge.error);
+        if (hints.error) fail('rpc.list_challenge_hints', hints.error);
+        if (solve.error) fail('challenge_solves.selectOne', solve.error);
+        if (!challenge.data) return null;
+
+        const hintRows = (hints.data ?? []) as HintRow[];
+        const solved = Boolean(solve.data);
+        let explanation: string | null = null;
+        if (solved) {
+          const { data: text, error: explanationError } = await client.rpc(
+            'get_challenge_explanation',
+            { p_challenge_id: challengeId },
+          );
+          if (explanationError) fail('rpc.get_challenge_explanation', explanationError);
+          explanation = typeof text === 'string' ? text : null;
+        }
+        const base = toChallenge(challenge.data, hintRows, solved);
+        return {
+          ...base,
+          payload: challenge.data.payload,
+          explanation,
+        } satisfies ChallengeDetail;
+      },
+
+      async submitFlag(challengeId: string, flag: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('submit_challenge_flag', {
+          p_challenge_id: challengeId,
+          p_flag: flag,
+          p_today: todayIso(),
+        });
+        if (error) fail('rpc.submit_challenge_flag', error);
+        const payload = jsonData<{
+          correct?: boolean;
+          message?: string;
+          xp_awarded?: number;
+          xp?: number;
+          level?: number;
+          previous_level?: number;
+          leveled_up?: boolean;
+          explanation?: string;
+          throttled?: boolean;
+          retry_after_seconds?: number;
+        }>(data, 'rpc.submit_challenge_flag');
+        return {
+          ...toXpAward(payload),
+          correct: Boolean(payload.correct),
+          message: payload.message ?? '',
+          explanation: payload.explanation,
+          throttled: Boolean(payload.throttled),
+          retryAfterSeconds: payload.retry_after_seconds,
+        };
+      },
+
+      async revealHint(challengeId: string, hintId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('reveal_challenge_hint', {
+          p_challenge_id: challengeId,
+          p_hint_id: hintId,
+        });
+        if (error) fail('rpc.reveal_challenge_hint', error);
+        const payload = jsonData<{
+          hint: { id: string; text: string; point_cost: number };
+          points_spent?: number;
+        }>(data, 'rpc.reveal_challenge_hint');
+        return {
+          hint: {
+            id: payload.hint.id,
+            text: payload.hint.text,
+            pointCost: payload.hint.point_cost,
+            isRevealed: true,
+          } satisfies ChallengeHint,
+          pointsSpent: Number(payload.points_spent ?? 0),
+        };
+      },
+    },
+
+    gamification: {
+      async getProfile() {
+        const userId = await requireUserId();
+        return fetchProfile(userId);
+      },
+
+      async getLeaderboard(scope: Leaderboard['scope']) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('get_leaderboard', { p_scope: scope });
+        if (error) fail('rpc.get_leaderboard', error);
+        const rows = (data ?? []) as LeaderboardRow[];
+        const entries = rows.map((row) => ({
+          rank: Number(row.rank),
+          displayName: row.display_name,
+          initials: row.initials,
+          xp: Number(row.xp),
+          isCurrentUser: Boolean(row.is_current_user),
+        }));
+        return {
+          scope,
+          entries,
+          currentUserRank: entries.find((entry) => entry.isCurrentUser)?.rank ?? null,
+        } satisfies Leaderboard;
+      },
+
+      async listBadges() {
+        const client = getSupabaseClient();
+        const userId = await requireUserId();
+        const [badges, earned] = await Promise.all([
+          client.from('badges').select('*').order('id'),
+          client.from('user_badges').select('badge_id,earned_at').eq('user_id', userId),
+        ]);
+        if (badges.error) fail('badges.select', badges.error);
+        if (earned.error) fail('user_badges.select', earned.error);
+
+        const earnedMap = new Map(
+          ((earned.data ?? []) as { badge_id: string; earned_at: string }[]).map((row) => [
+            row.badge_id,
+            row.earned_at,
+          ]),
+        );
+        return ((badges.data ?? []) as BadgeRow[]).map((row) =>
+          toBadge(row, earnedMap.get(row.id) ?? null),
+        );
+      },
+
+      async getStreak() {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('get_streak_summary', {
+          p_today: todayIso(),
+        });
+        if (error) fail('rpc.get_streak_summary', error);
+        const payload = jsonData<StreakSummary>(data, 'rpc.get_streak_summary');
+        return payload;
+      },
+    },
+  };
+}

@@ -1,0 +1,105 @@
+import type {
+  AuthCredentials,
+  AuthSession,
+  Badge,
+  Challenge,
+  ChallengeDetail,
+  ChallengeHint,
+  ChallengeResult,
+  Exercise,
+  ExerciseResult,
+  LearningModule,
+  LearningPath,
+  Leaderboard,
+  Lesson,
+  LessonCompletionResult,
+  Profile,
+  ProfileUpdate,
+  Quiz,
+  QuizAnswer,
+  QuizAnswerCheck,
+  QuizAttempt,
+  QuizQuestion,
+  QuizResult,
+  SignUpInput,
+  StreakSummary,
+} from '@/types';
+
+export interface AuthService {
+  getSession(): Promise<AuthSession | null>;
+  signIn(credentials: AuthCredentials): Promise<AuthSession>;
+  signUp(input: SignUpInput): Promise<AuthSession>;
+  signOut(): Promise<void>;
+  requestPasswordReset(email: string): Promise<void>;
+  /** Records a deletion request; no data is removed automatically. */
+  requestAccountDeletion(): Promise<void>;
+  updateProfile(update: ProfileUpdate): Promise<Profile>;
+}
+
+export interface ContentService {
+  listPaths(): Promise<LearningPath[]>;
+  getPath(pathId: string): Promise<LearningPath | null>;
+  listModules(pathId: string): Promise<LearningModule[]>;
+  getModule(moduleId: string): Promise<LearningModule | null>;
+  listLessons(moduleId: string): Promise<Lesson[]>;
+  getLesson(lessonId: string): Promise<Lesson | null>;
+  completeLesson(lessonId: string): Promise<LessonCompletionResult>;
+}
+
+export interface QuizService {
+  getQuiz(quizId: string): Promise<Quiz | null>;
+  getQuizForModule(moduleId: string): Promise<Quiz | null>;
+  getQuestions(quizId: string): Promise<QuizQuestion[]>;
+  startAttempt(quizId: string): Promise<QuizAttempt>;
+  /** Grades one answer for instant feedback. Never completes the attempt. */
+  checkAnswer(
+    attemptId: string,
+    questionId: string,
+    answer: QuizAnswer['answer'],
+  ): Promise<QuizAnswerCheck>;
+  submitAttempt(attemptId: string, answers: QuizAnswer[]): Promise<QuizResult>;
+}
+
+export interface ExerciseService {
+  listExercises(moduleId: string): Promise<Exercise[]>;
+  getExercise(exerciseId: string): Promise<Exercise | null>;
+  submitExercise(
+    exerciseId: string,
+    code: string,
+    hintsUsed: number,
+  ): Promise<ExerciseResult>;
+}
+
+export interface ChallengeService {
+  listChallenges(): Promise<Challenge[]>;
+  getChallenge(challengeId: string): Promise<ChallengeDetail | null>;
+  submitFlag(challengeId: string, flag: string): Promise<ChallengeResult>;
+  revealHint(
+    challengeId: string,
+    hintId: string,
+  ): Promise<{ hint: ChallengeHint; pointsSpent: number }>;
+}
+
+export interface GamificationService {
+  getProfile(): Promise<Profile>;
+  getLeaderboard(scope: Leaderboard['scope']): Promise<Leaderboard>;
+  listBadges(): Promise<Badge[]>;
+  getStreak(): Promise<StreakSummary>;
+}
+
+export interface Backend {
+  mode: 'demo' | 'supabase';
+  auth: AuthService;
+  content: ContentService;
+  quizzes: QuizService;
+  exercises: ExerciseService;
+  challenges: ChallengeService;
+  gamification: GamificationService;
+}
+
+export class BackendNotImplementedError extends Error {
+  constructor(method: string) {
+    super(`[backend] ${method} is not wired yet.`);
+    this.name = 'BackendNotImplementedError';
+  }
+}

@@ -1,56 +1,403 @@
-# Welcome to your Expo app 👋
+# CodeBro
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+CodeBro is a mobile cybersecurity academy for beginners. Short lessons, realistic
+challenges, quizzes and safe coding exercises build practical digital-safety habits.
 
-## Get started
+Built with Expo (SDK 58), React Native, TypeScript (strict), Expo Router, Zustand,
+TanStack Query and Supabase.
 
-1. Install dependencies
+## Status
 
-   ```bash
-   npm install
-   ```
+**M7 complete — gamification and profile.**
 
-2. Start the app
+- XP / levels: one shared threshold module (`src/lib/xp.ts`, 500 XP per level) mirrors
+  `public.level_for_xp` in `supabase/schema.sql`; every XP-earning result returns the
+  full award (`xpAwarded` / `xp` / `level` / `previousLevel` / `leveledUp`). A shared
+  `LevelUpBanner` renders the level-up celebration on lesson, quiz, exercise and
+  challenge success screens.
+- Learning streak (`/streak`): current streak card, Monday–Sunday weekly calendar,
+  milestones (3/7/14/30 days) with next-goal progress, and a continue CTA. All streak
+  writes use the client-sent local calendar day (`p_today` / `todayIso()`), so the
+  streak follows the device timezone — never the server clock.
+- Badges: all six awardable badges (first lesson, module master, phish spotter, quiz
+  ace, seven-day streak, first catch) come from real events via the centralized
+  `src/lib/badges.ts` criteria and are shown on the profile.
+- Leaderboard (`/leaderboard`): weekly (sum of `xp_events` over the last 7 days, clamped
+  at 0) and all-time tabs; only `rank`, `display_name`, `initials`, `xp` and
+  `is_current_user` leave the backend; the current user is highlighted and pinned when
+  outside the top eight rows.
+- Profile (`/(tabs)/profile`): stats (day streak, total XP, badges), level progress, and
+  completed modules derived from the content the learner sees.
+- Settings (`/settings`): theme (System / Light / Dark) persisted in the local settings
+  store and mirrored to the profile; notifications toggle mirrored to the profile;
+  logout and the demo-queued account-deletion request flow.
+- Challenge hardening: 5 wrong flag guesses then a 30-second cooldown (window restarts on
+  each wrong guess; a correct guess during cooldown waits); hints below the XP balance are
+  blocked; the already-solved review state shows the explanation the user earned; internal
+  helper RPCs (`award_xp`, `grant_badge`, `touch_streak`, `zero_award`) are no longer
+  callable by clients.
+- Loading / error / empty states on every new screen; Android hardware back works on all;
+  verified at 360×640 and 390×844 on the headless web export, including the level-up banner,
+  throttle and already-solved explanation flows.
 
-   ```bash
-   npx expo start
-   ```
+**M1 complete — app shell.**
 
-In the output, you'll find options to open the app in a
+- Design tokens from the Figma file (`CODEBRO - COMPLETE DESIGN`), light + dark.
+- Inter and Roboto Mono loaded with `expo-font`.
+- UI kit: buttons, cards, tags, inputs, avatars, progress bars, segmented control,
+  states, code block with syntax highlighting.
+- Navigation shell: boot → welcome → 4-tab student app, plus settings,
+  leaderboard and streak stack screens.
+- Appearance preference (System / Light / Dark) persisted with AsyncStorage.
+- Android safe-area handling, edge-to-edge layout and hardware-back behavior.
+- Shared backend interface with an env-only switch between demo and Supabase.
+- Jest + Testing Library configured; tokenizer and theme-contrast tests pass.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**M2 complete — auth, onboarding and the data layer.**
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- Sign in, register, forgot password and recovery screens matching the Figma copy.
+- Skill level + interest onboarding, required once per account.
+- Root auth gating: unauthenticated → auth stack, authenticated → tabs, pending
+  onboarding → `/onboarding`.
+- Complete demo backend persisted in AsyncStorage (users, sessions, progress).
+- Complete Supabase backend: Auth, RLS-scoped queries and RPCs for lesson
+  completion, quiz grading, exercise checks, flags, hints and leaderboard.
+- `supabase/schema.sql` + `supabase/seed.sql`, validated against PostgreSQL 18.
+- Seed content: 2 paths, 4 modules, 12 lessons, 3 quizzes (30 questions),
+  10 challenges (20 hints), 2 exercises, 4 badges.
+- Shared logic + tests: quiz scoring, XP/levels, streaks, exercise validation,
+  content progression and an end-to-end demo-backend suite (7 suites / 52 tests).
+- M3 additions: learning overview hooks, module detail / lesson viewer screens and
+  the shared lesson-block renderer. End-to-end demo-backend suite is now 10 suites /
+  72 tests.
 
-## Get a fresh project
+**M3 complete — learning paths, module detail and lesson viewer.**
 
-When you're ready, run:
+- Learn tab groups modules by path with search, filter (all / in progress /
+  completed), module cards with progress bars, locked modules with a short
+  unlock reason, completed / current states, plus loading / empty / error states
+  and pull-to-refresh.
+- Module detail screen (`module/[moduleId]`): locked state card, "What you'll
+  learn", per-lesson states (completed / current / locked / upcoming) with
+  lock reasons, module quiz card and resume CTA ("Resume lesson N" /
+  "Review module · N"). Loading / error / empty states with pull-to-refresh.
+- Lesson viewer (`lesson/[lessonId]`): `LESSON n OF m`, minutes, progress bar,
+  summary, structured blocks through one `LessonBlockView` renderer (heading,
+  paragraph, code, callout, list; unknown types fall back gracefully) and a
+  completion state with XP + next-lesson / back-to-module actions.
+- Lesson completion is idempotent (no double XP) in the demo backend and the
+  Supabase `complete_lesson` RPC; validated against a throwaway Postgres 18
+  cluster by completing the same lesson three times.
+- Seed gap closed to the plan minimums: 4 exercises and 6 badges (was 2 / 4), with
+  new sender-domain / email-redaction exercises and module-master / first-catch
+  badges wired into both backends and the SQL RPCs.
+- Headless web smoke (Chromium) on the web export: Learn, Module Detail, Lesson
+  Viewer and locked module rendered the expected copy at 390×844 and 360×640.
+
+## M4 — Quiz engine and results
+
+- Quiz taking screen (`quiz/[quizId]`): lazy attempt start, progress indicator
+  ("QUESTION n OF m" + progress bar), one question at a time with a "Check answer"
+  action, instant per-answer explanation and "Next question" / final submit.
+- All four question types render: multiple choice (option radios), true/false
+  (boolean choices), fill-in-the-blank and code-output prediction (text inputs).
+- Timed quizzes count down and auto-submit on expiry or backgrounding; expiry is
+  enforced server-side in the demo backend and the Supabase RPC (expired attempts
+  cannot pass or award XP).
+- Results screen (`quiz/[quizId]/results`): score ring, pass tag, heading, XP and
+  correctness stats, recommendation, retry / continue learning and an inline
+  per-question answer review.
+- Quiz XP is awarded once per pass (demo + Supabase RPC); retakes award nothing new.
+- Tests: quiz timer helpers, scoring / pass threshold, per-answer checking, demo XP
+  idempotency, timed-quiz expiry and three SQL checks
+  (`supabase/tests/quiz_xp_idempotency.sql`, `supabase/tests/check_quiz_answer.sql`,
+  `supabase/tests/quiz_expiry.sql`) — suite count is now 10 suites / 79 tests.
+
+**M4 complete — quiz engine and results.**
+
+## M5 — Code exercises
+
+- Exercise workspace (`exercise/[exerciseId]`): task prompt, language / XP /
+  completed tags, optional free hints, and a native multiline `TextInput` editor
+  with a line-number gutter, reset-to-starter action and monospace styling.
+- The mock runner only inspects the submitted text for required / forbidden
+  patterns and a minimum length. **No submitted code is ever executed** on the
+  device or the server; the success payload says so explicitly.
+- `Run checks` grades through the shared backend. Passing awards XP once, updates
+  the profile and refreshes the module detail; repeat passes show
+  "Already completed — no extra XP this time" and can be replayed with
+  "Practice again".
+- Module detail now lists each module's practice exercise with a completed state
+  and routes into the workspace.
+- Android hardware back and the close button confirm before discarding unsaved
+  edits. Loading, error, failed-check, completed and already-completed states are
+  covered.
+- `listExercises` / `getExercise` report completion in both backends; the demo
+  backend reads `passedExercises`, Supabase reads `exercise_submissions` under RLS.
+- Tests: exercise-runner validation, demo exercise XP idempotency and completion
+  reporting, plus `supabase/tests/exercise_submission.sql` (too-short, forbidden,
+  first pass, repeat pass, XP / submission rows) — suite count is now 10 suites /
+  80 tests.
+- Headless web smoke at 390×844 and 360×640 covered module practice cards, the
+  exercise workspace, an end-to-end pass (+60 XP persisted) and the completed /
+  practice-again / no-extra-XP states.
+
+**M5 complete — code exercises.**
+
+## M6 — Challenges
+
+- The Challenges tab is now the **Practice lab**: a `solved / total` progress card,
+  a featured challenge (first unsolved) with Start / Review, and a
+  "Keep practicing" list with solved markers. The trophy opens the leaderboard.
+  Loading, empty and error states plus pull-to-refresh are covered.
+- Challenge screen (`challenge/[challengeId]`): difficulty + XP, the evidence
+  payload (email, text, code snippet or log extract), an answer input, paid hints
+  with the cost on the button, wrong-flag feedback and a footer note that every
+  example is fictional.
+- A correct flag opens the success view: emblem, category/solved tag, XP earned,
+  `solved / total` stat, the explanation and Continue / Practice another.
+- Hints cost their listed XP once. Revealing the same hint again is free in both
+  backends.
+- Already-solved challenges open a review state with the evidence, but never the
+  explanation; explanations only travel with a fresh `ChallengeResult`.
+- Answers stay server-side. Supabase clients read challenge columns only (no
+  `flag`, `accepted_flags` or `explanation`) and hint text only arrives through the
+  `list_challenge_hints` RPC once the user has paid for that reveal.
+- Android hardware back and the close button confirm before discarding a typed
+  answer.
+- Tests: challenge helpers, demo hint-secrecy / catalog state and
+  `supabase/tests/challenge_flag.sql` (wrong flag, first solve +90 XP, repeat 0 XP,
+  hint charged once, first-catch badge, hint secrecy, column grants and a second
+  user who sees none of the first user's hints or solves) — the Jest suite is now
+  11 suites / 86 tests.
+- Headless web smoke at 390×844 and 360×640: catalog, detail, paid hint (−10 XP),
+  correct flag (+100 XP), success view, Continue → `2 / 10`, wrong-flag feedback
+  and the already-solved review state.
+
+**M6 complete — challenges.**
+
+Leaderboard, streak and badge screens land in M7–M8. See `DECISIONS.md` for the
+milestone plan and rationale.
+
+## M7 — Gamification and profile
+
+- **XP / levels.** `XP_PER_LEVEL = 500` lives in `src/lib/xp.ts` and mirrors
+  `public.level_for_xp` in `supabase/schema.sql`; change both together. Every
+  XP-earning result (lesson, quiz, exercise, challenge) returns the same award shape:
+  `xpAwarded`, `xp`, `level`, `previousLevel`, `leveledUp` (Supabase RPCs return
+  `xp_awarded`, `xp`, `level`, `previous_level`, `leveled_up`; `zero_award()` supplies
+  the no-op payload). The level-up celebration is one shared `LevelUpBanner` rendered
+  on all four success screens and returns null without a real level change.
+- **Learning streak.** `/streak` shows the current streak, Monday–Sunday weekly
+  calendar, milestones and the next-goal progress. The client sends its own local
+  calendar date to the backend (`p_today`, default `current_date`), and
+  `activity_days` stores it; one activity per local day. The streak therefore follows
+  the learner's device timezone, not the server clock.
+- **Badges.** All six badges (`first-lesson`, `module-master`, `phish-spotter`, `quiz-ace`,
+  `seven-day-streak`, `first-catch`) are awarded from real events by the centralized
+  criteria in `src/lib/badges.ts`, which the demo backend and SQL RPCs mirror. Award
+  rows use a `(user_id, badge_id)` primary key, so duplicates are impossible.
+- **Leaderboard.** Weekly tab sums `xp_events.amount` over the last seven days
+  (`>= now() - interval '7 days AND <= now()`), clamped at zero; all-time uses profile
+  XP. Only `rank`, `display_name`, `initials`, `xp` and `is_current_user` are exposed,
+  and handle/tier text is derived on the client, so no private fields leak.
+
+## Authentication
+
+The flow is the same for both backends:
+
+1. Boot screen picks a route from the stored session.
+2. New users register with name, email, password (12+ characters) and the terms
+   checkbox, then pick a skill level and at least one interest.
+3. Existing users sign in; the email can be remembered on the device.
+4. Forgot password sends a reset link and shows the recovery screen.
+
+**Demo credentials** (seeded, demo mode only):
+
+| Field | Value |
+|---|---|
+| Email | `maya.chen@example.com` |
+| Password | `CodeBro!2026` |
+
+Override them with `EXPO_PUBLIC_DEMO_EMAIL` / `EXPO_PUBLIC_DEMO_PASSWORD`.
+`resetDemoBackend()` in `src/services/backend/demo.ts` restores the seeded state
+(used by tests).
+
+## Requirements
+
+- Node 20+ (Node 24 tested)
+- npm 10+
+- Expo Go (SDK 58) or an Android/iOS development build
+- Optional: EAS CLI account for cloud builds
+
+## Setup
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Press `a` for Android, `i` for iOS (macOS) or `w` for web.
 
-### Other setup steps
+## Environment
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+The app runs with **no configuration** by default (demo mode). All backend access
+goes through one interface (`src/services/backend`), so switching is env-only:
 
-## Learn more
+```dotenv
+# .env
+EXPO_PUBLIC_BACKEND_MODE=demo        # or "supabase"
+EXPO_PUBLIC_SUPABASE_URL=
+EXPO_PUBLIC_SUPABASE_ANON_KEY=
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+If `EXPO_PUBLIC_BACKEND_MODE=supabase` but the URL/key are missing, the app falls
+back to demo mode instead of crashing at startup.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Never commit `.env` or real keys. `.env.example` documents every variable.
 
-## Join the community
+## Supabase setup
 
-Join our community of developers creating universal apps.
+1. Create a Supabase project.
+2. In the SQL editor, run `supabase/schema.sql`, then `supabase/seed.sql`.
+3. Copy the project URL and anon key into `.env` and set
+   `EXPO_PUBLIC_BACKEND_MODE=supabase`.
+4. For local development, turn **off** email confirmation under
+   *Authentication → Providers → Email*, or confirm the address before signing in.
+   With confirmation on, sign-up returns no session and the app shows
+   "Account created. Check your email…".
+5. Restart the dev server (`npx expo start -c`) after changing `.env`.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+`schema.sql` creates the tables, RLS policies, triggers and RPCs. Progress tables
+are readable only by their owner; XP, levels, streaks, badges and admin flags are
+server-owned and protected by a trigger. All writes that award points go through
+security-definer RPCs, so a client cannot grant itself XP — and the internal helpers
+(`award_xp`, `grant_badge`, `touch_streak`, `zero_award`) are additionally revoked
+from the `authenticated` role so a client cannot call them directly. Challenge flags,
+accepted answers and explanations are not granted to `authenticated` at all, and
+hint text is released only through `list_challenge_hints` after a paid reveal.
+
+`seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
+
+## Scripts
+
+```bash
+npm run start        # Expo dev server
+npm run android      # open on Android
+npm run ios          # open on iOS
+npm run web          # open in the browser
+npm run lint         # ESLint (eslint-config-expo)
+npm run typecheck    # tsc --noEmit
+npm test             # Jest
+npm run test:watch   # Jest in watch mode
+```
+
+Run `npm run typecheck`, `npm run lint` and `npm test` before every milestone commit;
+after schema or SQL changes, replay the whole `supabase/tests/` suite against a fresh
+throwaway Postgres 18 cluster.
+
+## Android preview APK (EAS)
+
+`eas.json` defines three profiles:
+
+| Profile | Output |
+|---|---|
+| `development` | Development client, internal distribution |
+| `preview` | **APK**, internal distribution |
+| `production` | **AAB** (`app-bundle`), auto-incrementing version |
+
+`android.package` is `com.codebro.academy` in `app.json`.
+
+First-time setup:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest init
+```
+
+Build and install the preview APK:
+
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+
+Download the APK from the link EAS prints, then install it on the device. Build the
+Play Store bundle with:
+
+```bash
+npx eas-cli@latest build -p android --profile production
+```
+
+## Project structure
+
+```
+src/
+  app/                    # Expo Router routes only
+    (auth)/welcome.tsx
+    (auth)/sign-in.tsx, register.tsx, forgot-password.tsx, recovery.tsx
+    onboarding.tsx
+    (tabs)/home|learn|challenges|profile.tsx
+    settings.tsx, leaderboard.tsx, streak.tsx
+    module/[moduleId].tsx, lesson/[lessonId].tsx, exercise/[exerciseId].tsx,
+    challenge/[challengeId].tsx
+  components/             # App components (auth scaffold, bottom nav, brand)
+    ui/                   # Design-system primitives (+ lesson-block renderer)
+    module-icon.tsx, challenge-icon.tsx, challenge-payload.tsx
+  data/                   # Seed content + demo fixtures
+  hooks/                  # useHardwareBack, use-learning, use-exercise, use-quiz,
+                          # use-challenges, use-gamification (streak, leaderboard,
+                          # badges, completed modules, delete request)
+  lib/                    # Tokenizer, XP, streak, quiz scoring, exercise runner,
+                          # challenge helpers, progression (shared by both
+                          # backends), lock reasons
+  services/
+    backend/              # One interface: demo + Supabase implementations
+    supabase/client.ts    # Lazy Supabase client (AsyncStorage session)
+    env.ts                # Env-only backend switch
+    query-client.ts
+  store/                  # Zustand stores (auth, settings)
+  theme/                  # Tokens + ThemeProvider
+  types/                  # Shared domain types
+assets/images/            # App icon, adaptive icon, splash, notification icon
+supabase/                 # schema.sql + seed.sql + tests/ (SQL verification)
+__tests__/                # Feature tests (scoring, XP, streak, quiz validation)
+```
+
+## Design system
+
+Tokens live in `src/theme/tokens.ts` and were transcribed from Figma:
+
+| Token | Light | Dark |
+|---|---|---|
+| background | `#F8FAFC` | `#0B1120` |
+| surface/card | `#FFFFFF` | `#151F32` |
+| surface/secondary | `#F1F5F9` | `#1E293B` |
+| border | `#E2E8F0` | `#334155` |
+| text/primary | `#1E293B` | `#F8FAFC` |
+| text/secondary | `#64748B` | `#94A3B8` |
+| brand/primary | `#2563EB` | `#3B82F6` |
+| brand/accent | `#0E7490` | `#22D3EE` |
+
+Typography: Inter (400/500/600/700) for UI, Roboto Mono (400/500/700) for stats,
+tags and code. Icons: Lucide (`lucide-react-native`), 1.8–2.2 stroke.
+
+Layout baseline: 390×844 iPhone frames from Figma, 24px screen padding, 64px
+header with 44px icon buttons, 52px buttons, 16px-radius cards, 5px progress
+tracks and a 58px bottom nav plus the device safe-area inset.
+
+## Accessibility
+
+- Every icon-only control has an `accessibilityLabel`; buttons expose disabled/busy state.
+- Segmented control uses radio semantics, tabs use `accessibilityRole="tab"`.
+- Progress bars expose `accessibilityValue`.
+- Text contrast is verified in `src/theme/__tests__/tokens.test.ts` (WCAG AA).
+- Layouts scroll on small screens (tested at 360×640 as well as 390×844).
+
+## Notes
+
+- `ios/` and `android/` are generated by Continuous Native Generation. Never edit them
+  by hand — change `app.json` or config plugins instead.
+- Adding native modules requires a development build:
+  `npx expo run:android` / `npx expo run:ios`, or an EAS `development` build.
+- Expo Go supports everything used through M6 (no custom native modules yet).

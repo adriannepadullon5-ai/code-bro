@@ -1,0 +1,62 @@
+import type { Backend } from './types';
+import { BackendNotImplementedError } from './types';
+
+type AsyncMethod = (...args: unknown[]) => Promise<never>;
+
+/**
+ * Placeholder implementation used until M2 wires authentication and data.
+ * Keeping both modes behind the same interface means screens never know which
+ * backend they are talking to.
+ */
+export function createStubBackend(mode: Backend['mode']): Backend {
+  const fail = (method: string): AsyncMethod => async () => {
+    throw new BackendNotImplementedError(method);
+  };
+
+  return {
+    mode,
+    auth: {
+      getSession: fail('auth.getSession'),
+      signIn: fail('auth.signIn'),
+      signUp: fail('auth.signUp'),
+      signOut: fail('auth.signOut'),
+      requestPasswordReset: fail('auth.requestPasswordReset'),
+      requestAccountDeletion: fail('auth.requestAccountDeletion'),
+      updateProfile: fail('auth.updateProfile'),
+    },
+    content: {
+      listPaths: fail('content.listPaths'),
+      getPath: fail('content.getPath'),
+      listModules: fail('content.listModules'),
+      getModule: fail('content.getModule'),
+      listLessons: fail('content.listLessons'),
+      getLesson: fail('content.getLesson'),
+      completeLesson: fail('content.completeLesson'),
+    },
+    quizzes: {
+      getQuiz: fail('quizzes.getQuiz'),
+      getQuizForModule: fail('quizzes.getQuizForModule'),
+      getQuestions: fail('quizzes.getQuestions'),
+      startAttempt: fail('quizzes.startAttempt'),
+      checkAnswer: fail('quizzes.checkAnswer'),
+      submitAttempt: fail('quizzes.submitAttempt'),
+    },
+    exercises: {
+      listExercises: fail('exercises.listExercises'),
+      getExercise: fail('exercises.getExercise'),
+      submitExercise: fail('exercises.submitExercise'),
+    },
+    challenges: {
+      listChallenges: fail('challenges.listChallenges'),
+      getChallenge: fail('challenges.getChallenge'),
+      submitFlag: fail('challenges.submitFlag'),
+      revealHint: fail('challenges.revealHint'),
+    },
+    gamification: {
+      getProfile: fail('gamification.getProfile'),
+      getLeaderboard: fail('gamification.getLeaderboard'),
+      listBadges: fail('gamification.listBadges'),
+      getStreak: fail('gamification.getStreak'),
+    },
+  };
+}
