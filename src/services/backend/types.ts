@@ -1,10 +1,11 @@
 import type {
-  AuthCredentials,
-  AuthSession,
   AdminAuditEntry,
   AdminContentInput,
+  AdminContentItem,
   AdminContentResult,
   AdminStats,
+  AuthCredentials,
+  AuthSession,
   Badge,
   Challenge,
   ChallengeDetail,
@@ -94,6 +95,7 @@ export interface GamificationService {
 export interface AdminService {
   getDashboardStats(): Promise<AdminStats>;
   getAuditLog(limit?: number): Promise<AdminAuditEntry[]>;
+  listContent(entity: string, status?: 'all' | 'published' | 'draft'): Promise<AdminContentItem[]>;
   saveLesson(input: AdminContentInput): Promise<AdminContentResult>;
   handleDeletionRequest(userId: string): Promise<void>;
 }

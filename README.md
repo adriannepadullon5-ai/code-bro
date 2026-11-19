@@ -266,6 +266,9 @@ The flow is the same for both backends:
 | Password | `CodeBro!2026` |
 
 Override them with `EXPO_PUBLIC_DEMO_EMAIL` / `EXPO_PUBLIC_DEMO_PASSWORD`.
+The seeded demo account is also the demo **admin** (`is_admin = true`), so the
+admin suite can be exercised without a Supabase project. Sign up a second
+account in demo mode to see the non-admin experience.
 `resetDemoBackend()` in `src/services/backend/demo.ts` restores the seeded state
 (used by tests).
 

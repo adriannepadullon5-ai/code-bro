@@ -391,3 +391,11 @@ export interface AdminContentResult {
   xpReward: number;
   published: boolean;
 }
+
+export interface AdminContentItem {
+  entity: string;
+  contentId: string;
+  title: string;
+  status: 'published' | 'draft';
+  jsonbData: Record<string, unknown>;
+}

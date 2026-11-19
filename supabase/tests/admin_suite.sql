@@ -193,3 +193,34 @@ begin
   end if;
 end
 $$;
+
+-- Admin content list: denial for non-admins, listing and draft filtering for admins.
+do $$
+declare
+  v_entity text := 'module';
+  v_status text := 'all';
+  v_rows integer;
+begin
+  set request.jwt.claim.sub = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7';
+  set role authenticated;
+
+  begin
+    execute 'select * from public.admin_list_content($1, $2)' using v_entity, v_status;
+    raise exception 'Admin content list must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
+  set role authenticated;
+
+  select count(*) into v_rows from public.admin_list_content('module', 'all');
+  if v_rows < 1 then
+    raise exception 'Admin content list must return at least the seeded modules, got %.', v_rows;
+  end if;
+
+  select count(*) into v_rows from public.admin_list_content('module', 'draft');
+  if v_rows <> 0 then
+    raise exception 'Admin content list must filter drafts, got %.', v_rows;
+  end if;
+end
+$$;

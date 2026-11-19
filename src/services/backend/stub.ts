@@ -61,6 +61,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
     admin: {
       getDashboardStats: fail('admin.getDashboardStats'),
       getAuditLog: fail('admin.getAuditLog'),
+      listContent: fail('admin.listContent'),
       saveLesson: fail('admin.saveLesson'),
       handleDeletionRequest: fail('admin.handleDeletionRequest'),
     },

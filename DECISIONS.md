@@ -582,6 +582,27 @@ Screens with no Figma frame are built from the same tokens and patterns:
   handling. All eight SQL suites pass against a throwaway PostgreSQL 18 cluster.
 - Jest is 19 suites / 137 tests (M9 prep error-mode backend, offline-sync guard, env mode
   tests; M9 (b) admin service layer added with its own suite). Typecheck and lint green.
-  No M9 client code yet.
+
+### Milestone (c) — dashboard and content lists
+
+- Admin entry lives in Settings and renders only when `profile.isAdmin`; `/admin` and
+  `/admin/content` are registered in the root stack.
+- `src/lib/admin-access.ts` is the deep-link guard: signed-out visitors go to welcome,
+  signed-in non-admins go to the student home, admins pass. The server still re-checks
+  `is_admin` on every admin RPC, so this is convenience only.
+- Dashboard shows real aggregates from `admin_dashboard_stats` (learners, 7-day active,
+  completion rate, pending reviews, library counts) and the latest `admin_get_audit_log`
+  entries. Content library lists one entity at a time through `admin_list_content`
+  (`module`, `lesson`, `quiz`, `exercise`, `challenge`, `badge`) with all / published /
+  draft filters.
+- The demo backend now treats the seeded demo account as an admin, enforces the same
+  admin checks on every admin method, and lists every seeded entity. `resetDemoBackend`
+  clears the in-memory audit trail.
+- Verification: typecheck and lint clean; Jest 20 suites / 144 tests; all eight SQL
+  suites pass on a fresh PostgreSQL 18 database; web bundle renders `/admin` and
+  `/admin/content` at 390×844 and 360×640 against demo data, a non-admin deep link lands
+  on the student home, a signed-out deep link lands on welcome, and the draft filter
+  shows its empty state. Screenshots were captured but not visually reviewed by the
+  model; admin screens still need a pass on a real device.
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.

@@ -17,6 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { adminRouteRedirect } from '@/lib/admin-access';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
 import { useOfflineSync } from '@/hooks/use-offline-sync';
@@ -103,10 +104,20 @@ function RootNavigator() {
       return;
     }
 
+    const adminRedirect = adminRouteRedirect({
+      segment,
+      status,
+      isAdmin: Boolean(profile?.isAdmin),
+    });
+    if (adminRedirect) {
+      router.replace(adminRedirect);
+      return;
+    }
+
     if (inAuthGroup || onOnboarding) {
       router.replace('/(tabs)/home');
     }
-  }, [onboard, router, segments, status]);
+  }, [onboard, profile?.isAdmin, router, segments, status]);
 
   return (
     <Stack
@@ -120,6 +131,8 @@ function RootNavigator() {
       <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       <Stack.Screen name="settings" />
+      <Stack.Screen name="admin/index" />
+      <Stack.Screen name="admin/content/index" />
       <Stack.Screen name="leaderboard" />
       <Stack.Screen name="streak" />
       <Stack.Screen name="module/[moduleId]" />

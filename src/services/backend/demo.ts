@@ -30,6 +30,7 @@ import { env } from '@/services/env';
 import type {
   AdminAuditEntry,
   AdminContentInput,
+  AdminContentItem,
   AdminContentResult,
   AdminStats,
   AuthCredentials,
@@ -147,7 +148,7 @@ function createSeedState(): DemoState {
     lastActiveOn: todayIso(),
     themePreference: 'system',
     notificationsEnabled: true,
-    isAdmin: false,
+    isAdmin: true,
     deletionRequestedAt: null,
     createdAt: now,
   };
@@ -203,8 +204,12 @@ async function loadState(): Promise<DemoState> {
             for (const progress of Object.values(parsed.progress)) {
               normalizeProgress(progress);
             }
-            for (const user of Object.values(parsed.users)) {
+            for (const [email, user] of Object.entries(parsed.users)) {
               user.profile.deletionRequestedAt ??= null;
+              // The demo account doubles as the admin account for local demos.
+              if (normalizeEmail(email) === normalizeEmail(env.demoEmail)) {
+                user.profile.isAdmin = true;
+              }
             }
             cache = parsed;
             return parsed;
@@ -240,6 +245,18 @@ async function requireSession(state: DemoState): Promise<SessionContext> {
     state.progress[email] = emptyProgress();
   }
   return { email, user, progress: normalizeProgress(state.progress[email]!) };
+}
+
+/**
+ * Demo mirror of the server rule: every admin write and read checks the
+ * `is_admin` flag itself. The UI hiding is convenience only.
+ */
+async function requireAdmin(state: DemoState): Promise<SessionContext> {
+  const session = await requireSession(state);
+  if (!session.user.profile.isAdmin) {
+    throw new Error('Admin access required.');
+  }
+  return session;
 }
 
 function sessionFrom(user: DemoUser): AuthSession {
@@ -1009,6 +1026,7 @@ export function createDemoBackend(): Backend {
       admin: {
         async getDashboardStats(): Promise<AdminStats> {
           const state = await loadState();
+          await requireAdmin(state);
           const totalUsers = Object.keys(state.users).length;
           const learnerIds = new Set<string>();
           for (const progress of Object.values(state.progress)) {
@@ -1034,13 +1052,47 @@ export function createDemoBackend(): Backend {
         },
 
         async getAuditLog(limit = 20): Promise<AdminAuditEntry[]> {
+          const state = await loadState();
+          await requireAdmin(state);
           const rows = demoAdminAuditLog.slice(0, Math.max(1, limit));
           return rows.map((entry) => ({ ...entry }));
         },
 
+        async listContent(
+          entity: string,
+          status: 'all' | 'published' | 'draft' = 'all',
+        ): Promise<AdminContentItem[]> {
+          const state = await loadState();
+          await requireAdmin(state);
+
+          const catalog: Record<string, readonly { id: string; title: string }[]> = {
+            module: seedModules,
+            lesson: seedLessons,
+            quiz: seedQuizzes,
+            exercise: seedExercises,
+            challenge: seedChallenges,
+            badge: seedBadges,
+          };
+          const rows = catalog[entity];
+          if (!rows) {
+            throw new Error(`Unknown content entity: ${entity}`);
+          }
+          if (status === 'draft') {
+            // Every seeded demo item is published.
+            return [];
+          }
+          return rows.map((row) => ({
+            entity,
+            contentId: row.id,
+            title: row.title,
+            status: 'published' as const,
+            jsonbData: { ...row },
+          }));
+        },
+
         async saveLesson(input: AdminContentInput): Promise<AdminContentResult> {
           const state = await loadState();
-          const { user } = await requireSession(state);
+          const { user } = await requireAdmin(state);
           demoAdminAuditLog.push({
             id: `audit-${demoAdminAuditLog.length + 1}`,
             adminId: user.profile.id,
@@ -1078,7 +1130,7 @@ export function createDemoBackend(): Backend {
 
         async handleDeletionRequest(userId: string): Promise<void> {
           const state = await loadState();
-          const { user } = await requireSession(state);
+          const { user } = await requireAdmin(state);
           demoAdminAuditLog.push({
             id: `audit-${demoAdminAuditLog.length + 1}`,
             adminId: user.profile.id,
@@ -1098,5 +1150,6 @@ export function createDemoBackend(): Backend {
 export async function resetDemoBackend(): Promise<void> {
   cache = null;
   loading = null;
+  demoAdminAuditLog.length = 0;
   await AsyncStorage.removeItem(STORAGE_KEY);
 }

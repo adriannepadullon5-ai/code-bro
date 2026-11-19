@@ -2,7 +2,9 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   Bell,
+  ChevronRight,
   Moon,
+  Shield,
   Smartphone,
   Sun,
   Trash2,
@@ -194,9 +196,31 @@ export default function SettingsScreen() {
           </Card>
         </View>
 
+        {profile?.isAdmin ? (
+          <View style={styles.section}>
+            <Text variant="title">Admin</Text>
+            <Text variant="bodySmall" color="textSecondary">
+              Manage learning content, review drafts and handle learner requests.
+            </Text>
+            <Card padded={false} onPress={() => router.push('/admin')}>
+              <View style={styles.adminRow}>
+                <View style={[styles.iconCircle, { backgroundColor: colors.brandPrimarySoft }]}>
+                  <Shield size={18} color={colors.brandPrimary} strokeWidth={1.8} />
+                </View>
+                <View style={styles.switchCopy}>
+                  <Text variant="bodyMedium">Open admin dashboard</Text>
+                  <Text variant="caption" color="textSecondary">
+                    Signed in with admin access
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
+              </View>
+            </Card>
+          </View>
+        ) : null}
+
         <View style={styles.section}>
-          <Text variant="title">About</Text>
-          <Card style={styles.aboutCard}>
+          <Text variant="title">About</Text>          <Card style={styles.aboutCard}>
             <InfoRow label="Version" value={version} />
             <InfoRow
               label="Backend"
@@ -280,6 +304,13 @@ const styles = StyleSheet.create({
   switchCopy: {
     flex: 1,
     gap: 2,
+  },
+  adminRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   aboutCard: {
     gap: 12,

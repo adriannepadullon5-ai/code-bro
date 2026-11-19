@@ -1571,3 +1571,53 @@ end;
 $$;
 
 grant execute on function public.admin_handle_deletion_request(uuid) to authenticated;
+
+-- Admin content list: rows for one content entity with an optional status
+-- filter ('all' | 'published' | 'draft'). Read-only for admins.
+create or replace function public.admin_list_content(
+  p_entity text,
+  p_status text default 'all'
+)
+returns table (
+  entity text,
+  content_id text,
+  title text,
+  status text,
+  jsonb_data jsonb
+)
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  v_table text;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_entity = 'module' then
+    v_table := 'modules';
+  elsif p_entity = 'lesson' then
+    v_table := 'lessons';
+  elsif p_entity = 'quiz' then
+    v_table := 'quizzes';
+  elsif p_entity = 'challenge' then
+    v_table := 'challenges';
+  elsif p_entity = 'exercise' then
+    v_table := 'exercises';
+  elsif p_entity = 'badge' then
+    v_table := 'badges';
+  else
+    raise exception 'Unknown content entity: %', p_entity;
+  end if;
+
+  return query
+    execute format(
+      'select $1::text as entity, to_jsonb(t) ->> ''id'' as content_id, t.title, (case when $2 = ''all'' then (case when t.is_published then ''published'' else ''draft'' end) else $2 end) as status, to_jsonb(t) as jsonb_data from public.%I t where ($2 = ''all'' or (case when $2 = ''published'' then t.is_published else not t.is_published end)) order by t.title',
+      v_table
+    )
+    using p_entity, p_status;
+end;
+$$;
+
+grant execute on function public.admin_list_content(text, text) to authenticated;

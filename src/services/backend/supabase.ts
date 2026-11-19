@@ -3,6 +3,7 @@ import type {
   AuthSession,
   AdminAuditEntry,
   AdminContentInput,
+  AdminContentItem,
   AdminContentResult,
   AdminStats,
   Badge,
@@ -188,6 +189,14 @@ type AdminAuditRow = {
   timestamp: string;
   before: unknown;
   after: unknown;
+};
+
+type AdminContentRow = {
+  entity: string;
+  content_id: string;
+  title: string;
+  status: string;
+  jsonb_data: unknown;
 };
 
 function fail(scope: string, error: { message: string } | null): never {
@@ -1054,6 +1063,26 @@ export function createSupabaseBackend(): Backend {
             timestamp: String(row.timestamp),
             before: (row.before ?? null) as Record<string, unknown> | null,
             after: (row.after ?? null) as Record<string, unknown> | null,
+          }));
+        },
+
+        async listContent(
+          entity: string,
+          status: 'all' | 'published' | 'draft' = 'all',
+        ): Promise<AdminContentItem[]> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_list_content', {
+            p_entity: entity,
+            p_status: status,
+          });
+          if (error) fail('rpc.admin_list_content', error);
+          const rows = (data ?? []) as AdminContentRow[];
+          return rows.map((row) => ({
+            entity: String(row.entity),
+            contentId: String(row.content_id),
+            title: String(row.title),
+            status: String(row.status) === 'draft' ? 'draft' : 'published',
+            jsonbData: (row.jsonb_data ?? {}) as Record<string, unknown>,
           }));
         },
 
