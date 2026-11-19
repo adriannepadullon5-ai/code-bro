@@ -1,5 +1,5 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { FileText, FolderOpen, RefreshCw } from 'lucide-react-native';
+import { ChevronRight, FileText, FolderOpen, Plus, RefreshCw } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -88,13 +88,20 @@ export default function AdminContentScreen() {
         onBack={leave}
         backLabel="Admin"
         right={
-          <IconButton
-            icon={RefreshCw}
-            label="Refresh content"
-            onPress={() => {
-              void query.refetch();
-            }}
-          />
+          <View style={styles.headerActions}>
+            <IconButton
+              icon={Plus}
+              label={`New ${entity}`}
+              onPress={() => router.push(`/admin/content/${entity}/new`)}
+            />
+            <IconButton
+              icon={RefreshCw}
+              label="Refresh content"
+              onPress={() => {
+                void query.refetch();
+              }}
+            />
+          </View>
         }
       />
 
@@ -105,7 +112,7 @@ export default function AdminContentScreen() {
         <View style={styles.intro}>
           <Text variant="h1">Content library</Text>
           <Text variant="bodySmall" color="textSecondary">
-            Browse published content and drafts. Editors arrive in the next step.
+            Open any item to edit it, or add new content. Drafts stay hidden from learners.
           </Text>
         </View>
 
@@ -177,10 +184,14 @@ export default function AdminContentScreen() {
                 {index > 0 ? (
                   <View style={[styles.divider, { backgroundColor: colors.border }]} />
                 ) : null}
-                <View
-                  accessible
-                  accessibilityLabel={`${item.title}, ${item.status}`}
-                  style={styles.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${item.title}, ${item.status}`}
+                  onPress={() => router.push(`/admin/content/${item.entity}/${item.contentId}`)}
+                  style={({ pressed }) => [
+                    styles.row,
+                    pressed ? { backgroundColor: colors.surfaceSecondary } : null,
+                  ]}>
                   <View style={styles.rowCopy}>
                     <Text variant="bodySmallMedium" numberOfLines={2}>
                       {item.title}
@@ -193,7 +204,8 @@ export default function AdminContentScreen() {
                     label={item.status === 'draft' ? 'Draft' : 'Published'}
                     tone={item.status === 'draft' ? 'warning' : 'success'}
                   />
-                </View>
+                  <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
+                </Pressable>
               </View>
             ))}
           </Card>
@@ -217,6 +229,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderWidth: 1,
   },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

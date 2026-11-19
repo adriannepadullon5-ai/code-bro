@@ -1,8 +1,16 @@
 import type {
   AdminAuditEntry,
+  AdminBadgeInput,
+  AdminChallengeInput,
   AdminContentInput,
   AdminContentItem,
   AdminContentResult,
+  AdminExerciseInput,
+  AdminModuleInput,
+  AdminPublishEntity,
+  AdminQuestion,
+  AdminQuestionInput,
+  AdminQuizInput,
   AdminStats,
   AuthCredentials,
   AuthSession,
@@ -96,7 +104,15 @@ export interface AdminService {
   getDashboardStats(): Promise<AdminStats>;
   getAuditLog(limit?: number): Promise<AdminAuditEntry[]>;
   listContent(entity: string, status?: 'all' | 'published' | 'draft'): Promise<AdminContentItem[]>;
+  saveModule(input: AdminModuleInput): Promise<AdminContentItem>;
   saveLesson(input: AdminContentInput): Promise<AdminContentResult>;
+  saveQuiz(input: AdminQuizInput): Promise<AdminContentItem>;
+  getQuizQuestions(quizId: string): Promise<AdminQuestion[]>;
+  saveQuizQuestion(input: AdminQuestionInput): Promise<AdminQuestion>;
+  saveExercise(input: AdminExerciseInput): Promise<AdminContentItem>;
+  saveChallenge(input: AdminChallengeInput): Promise<AdminContentItem>;
+  saveBadge(input: AdminBadgeInput): Promise<AdminContentItem>;
+  setPublished(entity: AdminPublishEntity, id: string, published: boolean): Promise<AdminContentItem>;
   handleDeletionRequest(userId: string): Promise<void>;
 }
 

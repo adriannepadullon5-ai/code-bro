@@ -10,12 +10,18 @@ import {
   seedPaths,
   seedQuizQuestions,
   seedQuizzes,
+  type SeedBadge,
   type SeedChallenge,
+  type SeedExercise,
+  type SeedLesson,
+  type SeedModule,
+  type SeedPath,
   type SeedQuiz,
   type SeedQuizQuestion,
 } from '@/data/seed';
 import { challengeBadges, exerciseBadges, lessonBadges, quizBadges } from '@/lib/badges';
 import { runExercise, type ExerciseCheck } from '@/lib/exercise-runner';
+import { flagHash } from '@/lib/hash';
 import { sumWeeklyXp } from '@/lib/leaderboard';
 import { createProgression } from '@/lib/progression';
 import { scoreQuiz, isQuizExpired, isAnswerCorrect, type AnswerMap } from '@/lib/quiz';
@@ -29,9 +35,17 @@ import { applyXp, levelForXp } from '@/lib/xp';
 import { env } from '@/services/env';
 import type {
   AdminAuditEntry,
+  AdminBadgeInput,
+  AdminChallengeInput,
   AdminContentInput,
   AdminContentItem,
   AdminContentResult,
+  AdminExerciseInput,
+  AdminModuleInput,
+  AdminPublishEntity,
+  AdminQuestion,
+  AdminQuestionInput,
+  AdminQuizInput,
   AdminStats,
   AuthCredentials,
   AuthSession,
@@ -88,12 +102,57 @@ type DemoProgress = {
   challengeAttempts: Record<string, number[]>;
 };
 
+type DemoModule = SeedModule & { isPublished: boolean };
+type DemoLesson = SeedLesson & { isPublished: boolean };
+type DemoQuiz = SeedQuiz & { isPublished: boolean };
+type DemoExercise = SeedExercise & { isPublished: boolean };
+type DemoBadge = SeedBadge & { isPublished: boolean };
+/** Flags are hashed in the demo state too, mirroring the server. */
+type DemoChallenge = Omit<SeedChallenge, 'flag' | 'acceptedFlags'> & {
+  flagHash: string;
+  acceptedFlagHashes: string[];
+  isPublished: boolean;
+};
+
+type DemoContent = {
+  paths: SeedPath[];
+  modules: DemoModule[];
+  lessons: DemoLesson[];
+  quizzes: DemoQuiz[];
+  questions: SeedQuizQuestion[];
+  exercises: DemoExercise[];
+  challenges: DemoChallenge[];
+  badges: DemoBadge[];
+};
+
 type DemoState = {
   version: number;
   users: Record<string, DemoUser>;
   sessionEmail: string | null;
   progress: Record<string, DemoProgress>;
+  content: DemoContent;
 };
+
+function seedContent(): DemoContent {
+  return {
+    paths: seedPaths.map((path) => ({ ...path })),
+    modules: seedModules.map((module) => ({ ...module, isPublished: true })),
+    lessons: seedLessons.map((lesson) => ({ ...lesson, isPublished: true })),
+    quizzes: seedQuizzes.map((quiz) => ({ ...quiz, isPublished: true })),
+    questions: seedQuizQuestions.map((question) => ({ ...question })),
+    exercises: seedExercises.map((exercise) => ({ ...exercise, isPublished: true })),
+    challenges: seedChallenges.map((challenge) => {
+      const { flag, acceptedFlags, ...rest } = challenge;
+      return {
+        ...rest,
+        flagHash: flagHash(flag),
+        acceptedFlagHashes: (acceptedFlags ?? []).map(flagHash),
+        isPublished: true,
+      };
+    }),
+    badges: seedBadges.map((badge) => ({ ...badge, isPublished: true })),
+  };
+}
 
 function emptyProgress(): DemoProgress {
   return {
@@ -177,6 +236,7 @@ function createSeedState(): DemoState {
     users: { [email]: { profile, password: env.demoPassword } },
     sessionEmail: null,
     progress: { [email]: progress },
+    content: seedContent(),
   };
 }
 
@@ -201,6 +261,9 @@ async function loadState(): Promise<DemoState> {
         if (raw) {
           const parsed = JSON.parse(raw) as DemoState;
           if (parsed?.version === STATE_VERSION && parsed.users && parsed.progress) {
+            // Older demo states predate admin-managed content; add the seeded
+            // catalog without touching user progress.
+            parsed.content ??= seedContent();
             for (const progress of Object.values(parsed.progress)) {
               normalizeProgress(progress);
             }
@@ -269,27 +332,39 @@ function copyProfile(profile: Profile): Profile {
   return { ...profile, interests: [...profile.interests] };
 }
 
-const progression = createProgression({
-  paths: seedPaths,
-  modules: seedModules,
-  lessons: seedLessons,
-});
-
-function moduleCompleted(moduleId: string, progress: DemoProgress): boolean {
-  return progression.moduleCompleted(moduleId, progress.completedLessons);
+function progressionFor(content: DemoContent) {
+  return createProgression({
+    paths: content.paths,
+    modules: content.modules,
+    lessons: content.lessons,
+  });
 }
 
-function moduleUnlocked(moduleId: string, progress: DemoProgress): boolean {
-  return progression.moduleUnlocked(moduleId, progress.completedLessons);
+function moduleCompleted(
+  state: DemoState,
+  moduleId: string,
+  progress: DemoProgress,
+): boolean {
+  return progressionFor(state.content).moduleCompleted(moduleId, progress.completedLessons);
 }
 
-function lessonUnlocked(lessonId: string, progress: DemoProgress): boolean {
-  return progression.lessonUnlocked(lessonId, progress.completedLessons);
+function moduleUnlocked(state: DemoState, moduleId: string, progress: DemoProgress): boolean {
+  return progressionFor(state.content).moduleUnlocked(moduleId, progress.completedLessons);
 }
 
-function toLearningPath(path: (typeof seedPaths)[number], progress: DemoProgress): LearningPath {
-  const modules = seedModules.filter((module) => module.pathId === path.id);
-  const completedModules = modules.filter((module) => moduleCompleted(module.id, progress)).length;
+function lessonUnlocked(state: DemoState, lessonId: string, progress: DemoProgress): boolean {
+  return progressionFor(state.content).lessonUnlocked(lessonId, progress.completedLessons);
+}
+
+function toLearningPath(
+  state: DemoState,
+  path: SeedPath,
+  progress: DemoProgress,
+): LearningPath {
+  const modules = state.content.modules.filter((module) => module.pathId === path.id);
+  const completedModules = modules.filter((module) =>
+    moduleCompleted(state, module.id, progress),
+  ).length;
   return {
     ...path,
     moduleCount: modules.length,
@@ -298,29 +373,31 @@ function toLearningPath(path: (typeof seedPaths)[number], progress: DemoProgress
 }
 
 function toLearningModule(
-  module: (typeof seedModules)[number],
+  state: DemoState,
+  module: SeedModule,
   progress: DemoProgress,
 ): LearningModule {
-  const lessons = seedLessons.filter((lesson) => lesson.moduleId === module.id);
+  const lessons = state.content.lessons.filter((lesson) => lesson.moduleId === module.id);
   const completedLessons = lessons.filter((lesson) =>
     progress.completedLessons.includes(lesson.id),
   ).length;
-  const difficulty = seedPaths.find((entry) => entry.id === module.pathId)?.difficulty ?? 'beginner';
+  const difficulty =
+    state.content.paths.find((entry) => entry.id === module.pathId)?.difficulty ?? 'beginner';
   return {
     ...module,
     lessonCount: lessons.length,
     completedLessons,
     difficulty,
-    isLocked: !moduleUnlocked(module.id, progress),
+    isLocked: !moduleUnlocked(state, module.id, progress),
     isCompleted: lessons.length > 0 && completedLessons === lessons.length,
   };
 }
 
-function toLesson(lesson: (typeof seedLessons)[number], progress: DemoProgress): Lesson {
+function toLesson(state: DemoState, lesson: SeedLesson, progress: DemoProgress): Lesson {
   return {
     ...lesson,
     content: lesson.content,
-    isLocked: !lessonUnlocked(lesson.id, progress),
+    isLocked: !lessonUnlocked(state, lesson.id, progress),
     isCompleted: progress.completedLessons.includes(lesson.id),
   };
 }
@@ -337,17 +414,14 @@ function publicQuestion(question: SeedQuizQuestion): QuizQuestion {
   };
 }
 
-function toQuiz(quiz: SeedQuiz): Quiz {
+function toQuiz(state: DemoState, quiz: SeedQuiz): Quiz {
   return {
     ...quiz,
-    questionCount: seedQuizQuestions.filter((question) => question.quizId === quiz.id).length,
+    questionCount: state.content.questions.filter((question) => question.quizId === quiz.id).length,
   };
 }
 
-function toExercise(
-  exercise: (typeof seedExercises)[number],
-  progress: DemoProgress,
-): Exercise {
+function toExercise(state: DemoState, exercise: SeedExercise, progress: DemoProgress): Exercise {
   return {
     id: exercise.id,
     moduleId: exercise.moduleId,
@@ -362,7 +436,7 @@ function toExercise(
   };
 }
 
-function toChallenge(challenge: SeedChallenge, progress: DemoProgress): Challenge {
+function toChallenge(challenge: DemoChallenge, progress: DemoProgress): Challenge {
   const revealed = progress.revealedHints[challenge.id] ?? [];
   return {
     id: challenge.id,
@@ -384,7 +458,7 @@ function toChallenge(challenge: SeedChallenge, progress: DemoProgress): Challeng
   };
 }
 
-function toChallengeDetail(challenge: SeedChallenge, progress: DemoProgress): ChallengeDetail {
+function toChallengeDetail(challenge: DemoChallenge, progress: DemoProgress): ChallengeDetail {
   const isSolved = progress.solvedChallenges.includes(challenge.id);
   return {
     ...toChallenge(challenge, progress),
@@ -475,14 +549,148 @@ function grantBadges(progress: DemoProgress, badgeIds: readonly string[]): void 
   }
 }
 
-function findQuiz(quizId: string): SeedQuiz {
-  const quiz = seedQuizzes.find((entry) => entry.id === quizId);
+function findQuiz(state: DemoState, quizId: string): DemoQuiz {
+  const quiz = state.content.quizzes.find((entry) => entry.id === quizId);
   if (!quiz) throw new Error('That quiz does not exist.');
   return quiz;
 }
 
 function normalizeFlag(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function requireText(value: string | null | undefined, message: string): void {
+  if (!value || !value.trim()) throw new Error(message);
+}
+
+/** Challenge rows never expose flag hashes to the UI or the audit log. */
+function sanitizeChallenge(challenge: DemoChallenge): Record<string, unknown> {
+  const { flagHash: _hash, acceptedFlagHashes: _hashes, ...rest } = challenge;
+  return { ...rest };
+}
+
+type AdminRow = {
+  id: string;
+  title: string;
+  published: boolean;
+  data: Record<string, unknown>;
+};
+
+function adminRows(state: DemoState, entity: string): AdminRow[] {
+  switch (entity) {
+    case 'module':
+      return state.content.modules.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: { ...row },
+      }));
+    case 'lesson':
+      return state.content.lessons.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: { ...row },
+      }));
+    case 'quiz':
+      return state.content.quizzes.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: { ...row },
+      }));
+    case 'exercise':
+      return state.content.exercises.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: { ...row },
+      }));
+    case 'challenge':
+      return state.content.challenges.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: sanitizeChallenge(row),
+      }));
+    case 'badge':
+      return state.content.badges.map((row) => ({
+        id: row.id,
+        title: row.title,
+        published: row.isPublished,
+        data: { ...row },
+      }));
+    default:
+      throw new Error(`Unknown content entity: ${entity}`);
+  }
+}
+
+function adminItem(
+  entity: string,
+  id: string,
+  title: string,
+  published: boolean,
+  data: Record<string, unknown>,
+): AdminContentItem {
+  return {
+    entity,
+    contentId: id,
+    title,
+    status: published ? 'published' : 'draft',
+    jsonbData: data,
+  };
+}
+
+function setPublishedFlag(
+  state: DemoState,
+  entity: AdminPublishEntity,
+  id: string,
+  published: boolean,
+): void {
+  const apply = (rows: { id: string; isPublished: boolean }[]) => {
+    const row = rows.find((entry) => entry.id === id);
+    if (row) row.isPublished = published;
+  };
+  switch (entity) {
+    case 'module':
+      apply(state.content.modules);
+      return;
+    case 'lesson':
+      apply(state.content.lessons);
+      return;
+    case 'quiz':
+      apply(state.content.quizzes);
+      return;
+    case 'exercise':
+      apply(state.content.exercises);
+      return;
+    case 'challenge':
+      apply(state.content.challenges);
+      return;
+    case 'badge':
+      apply(state.content.badges);
+      return;
+  }
+}
+
+function pushAudit(
+  user: DemoUser,
+  action: string,
+  entity: string,
+  entityId: string,
+  before: unknown,
+  after: unknown,
+): void {
+  demoAdminAuditLog.unshift({
+    id: `audit-${Date.now()}-${demoAdminAuditLog.length + 1}`,
+    adminId: user.profile.id,
+    action,
+    entity,
+    entityId,
+    timestamp: new Date().toISOString(),
+    before: (before as Record<string, unknown> | null) ?? null,
+    after: (after as Record<string, unknown> | null) ?? null,
+  });
 }
 
 export function createDemoBackend(): Backend {
@@ -603,56 +811,62 @@ export function createDemoBackend(): Backend {
       async listPaths() {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        return [...seedPaths]
+        return [...state.content.paths]
           .sort((a, b) => a.orderIndex - b.orderIndex)
-          .map((path) => toLearningPath(path, progress));
+          .map((path) => toLearningPath(state, path, progress));
       },
 
       async getPath(pathId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        const path = seedPaths.find((entry) => entry.id === pathId);
-        return path ? toLearningPath(path, progress) : null;
+        const path = state.content.paths.find((entry) => entry.id === pathId);
+        return path ? toLearningPath(state, path, progress) : null;
       },
 
       async listModules(pathId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        return seedModules
-          .filter((module) => module.pathId === pathId)
+        return state.content.modules
+          .filter((module) => module.pathId === pathId && module.isPublished)
           .sort((a, b) => a.orderIndex - b.orderIndex)
-          .map((module) => toLearningModule(module, progress));
+          .map((module) => toLearningModule(state, module, progress));
       },
 
       async getModule(moduleId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        const module = seedModules.find((entry) => entry.id === moduleId);
-        return module ? toLearningModule(module, progress) : null;
+        const module = state.content.modules.find(
+          (entry) => entry.id === moduleId && entry.isPublished,
+        );
+        return module ? toLearningModule(state, module, progress) : null;
       },
 
       async listLessons(moduleId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        return seedLessons
-          .filter((lesson) => lesson.moduleId === moduleId)
+        return state.content.lessons
+          .filter((lesson) => lesson.moduleId === moduleId && lesson.isPublished)
           .sort((a, b) => a.orderIndex - b.orderIndex)
-          .map((lesson) => toLesson(lesson, progress));
+          .map((lesson) => toLesson(state, lesson, progress));
       },
 
       async getLesson(lessonId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        const lesson = seedLessons.find((entry) => entry.id === lessonId);
-        return lesson ? toLesson(lesson, progress) : null;
+        const lesson = state.content.lessons.find(
+          (entry) => entry.id === lessonId && entry.isPublished,
+        );
+        return lesson ? toLesson(state, lesson, progress) : null;
       },
 
       async completeLesson(lessonId: string) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
-        const lesson = seedLessons.find((entry) => entry.id === lessonId);
+        const lesson = state.content.lessons.find(
+          (entry) => entry.id === lessonId && entry.isPublished,
+        );
         if (!lesson) throw new Error('That lesson does not exist.');
-        if (!lessonUnlocked(lessonId, progress)) {
+        if (!lessonUnlocked(state, lessonId, progress)) {
           throw new Error('Finish the previous lesson to unlock this one.');
         }
         if (progress.completedLessons.includes(lessonId)) {
@@ -665,7 +879,7 @@ export function createDemoBackend(): Backend {
         grantBadges(
           progress,
           lessonBadges({
-            moduleCompleted: moduleCompleted(lesson.moduleId, progress),
+            moduleCompleted: moduleCompleted(state, lesson.moduleId, progress),
             streakCurrent: user.profile.streakCurrent,
           }),
         );
@@ -676,17 +890,24 @@ export function createDemoBackend(): Backend {
 
     quizzes: {
       async getQuiz(quizId: string) {
-        const quiz = seedQuizzes.find((entry) => entry.id === quizId);
-        return quiz ? toQuiz(quiz) : null;
+        const state = await loadState();
+        const quiz = state.content.quizzes.find(
+          (entry) => entry.id === quizId && entry.isPublished,
+        );
+        return quiz ? toQuiz(state, quiz) : null;
       },
 
       async getQuizForModule(moduleId: string) {
-        const quiz = seedQuizzes.find((entry) => entry.moduleId === moduleId);
-        return quiz ? toQuiz(quiz) : null;
+        const state = await loadState();
+        const quiz = state.content.quizzes.find(
+          (entry) => entry.moduleId === moduleId && entry.isPublished,
+        );
+        return quiz ? toQuiz(state, quiz) : null;
       },
 
       async getQuestions(quizId: string) {
-        return seedQuizQuestions
+        const state = await loadState();
+        return state.content.questions
           .filter((question) => question.quizId === quizId)
           .map(publicQuestion);
       },
@@ -694,13 +915,13 @@ export function createDemoBackend(): Backend {
       async startAttempt(quizId: string) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
-        const quiz = findQuiz(quizId);
+        const quiz = findQuiz(state, quizId);
 
-        if (quiz.moduleId && !moduleUnlocked(quiz.moduleId, progress)) {
+        if (quiz.moduleId && !moduleUnlocked(state, quiz.moduleId, progress)) {
           throw new Error('Finish the previous module to unlock this quiz.');
         }
 
-        const questions = seedQuizQuestions.filter((question) => question.quizId === quizId);
+        const questions = state.content.questions.filter((question) => question.quizId === quizId);
         const attempt: QuizAttempt = {
           id: `attempt-${Date.now()}-${progress.quizAttempts.length + 1}`,
           quizId,
@@ -725,7 +946,7 @@ export function createDemoBackend(): Backend {
         if (!attempt) throw new Error('That quiz attempt was not found.');
         if (attempt.completedAt) throw new Error('This quiz attempt was already submitted.');
 
-        const question = seedQuizQuestions.find(
+        const question = state.content.questions.find(
           (entry) => entry.id === questionId && entry.quizId === attempt.quizId,
         );
         if (!question) throw new Error('That question does not belong to this quiz.');
@@ -744,8 +965,8 @@ export function createDemoBackend(): Backend {
         if (!attempt) throw new Error('That quiz attempt was not found.');
         if (attempt.completedAt) throw new Error('This quiz attempt was already submitted.');
 
-        const quiz = findQuiz(attempt.quizId);
-        const questions = seedQuizQuestions.filter(
+        const quiz = findQuiz(state, attempt.quizId);
+        const questions = state.content.questions.filter(
           (question) => question.quizId === attempt.quizId,
         );
 
@@ -811,22 +1032,26 @@ export function createDemoBackend(): Backend {
       async listExercises(moduleId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        return seedExercises
-          .filter((exercise) => exercise.moduleId === moduleId)
-          .map((exercise) => toExercise(exercise, progress));
+        return state.content.exercises
+          .filter((exercise) => exercise.moduleId === moduleId && exercise.isPublished)
+          .map((exercise) => toExercise(state, exercise, progress));
       },
 
       async getExercise(exerciseId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        const exercise = seedExercises.find((entry) => entry.id === exerciseId);
-        return exercise ? toExercise(exercise, progress) : null;
+        const exercise = state.content.exercises.find(
+          (entry) => entry.id === exerciseId && entry.isPublished,
+        );
+        return exercise ? toExercise(state, exercise, progress) : null;
       },
 
       async submitExercise(exerciseId: string, code: string, _hintsUsed: number) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
-        const exercise = seedExercises.find((entry) => entry.id === exerciseId);
+        const exercise = state.content.exercises.find(
+          (entry) => entry.id === exerciseId && entry.isPublished,
+        );
         if (!exercise) throw new Error('That exercise does not exist.');
 
         const result: ExerciseCheck = runExercise(exercise.validator, code, exercise.xpReward);
@@ -855,20 +1080,26 @@ export function createDemoBackend(): Backend {
       async listChallenges() {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        return seedChallenges.map((challenge) => toChallenge(challenge, progress));
+        return state.content.challenges
+          .filter((challenge) => challenge.isPublished)
+          .map((challenge) => toChallenge(challenge, progress));
       },
 
       async getChallenge(challengeId: string) {
         const state = await loadState();
         const { progress } = await requireSession(state);
-        const challenge = seedChallenges.find((entry) => entry.id === challengeId);
+        const challenge = state.content.challenges.find(
+          (entry) => entry.id === challengeId && entry.isPublished,
+        );
         return challenge ? toChallengeDetail(challenge, progress) : null;
       },
 
       async submitFlag(challengeId: string, flag: string) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
-        const challenge = seedChallenges.find((entry) => entry.id === challengeId);
+        const challenge = state.content.challenges.find(
+          (entry) => entry.id === challengeId && entry.isPublished,
+        );
         if (!challenge) throw new Error('That challenge does not exist.');
 
         if (progress.solvedChallenges.includes(challengeId)) {
@@ -897,9 +1128,9 @@ export function createDemoBackend(): Backend {
         }
 
         const given = normalizeFlag(flag);
-        const accepted = [challenge.flag, ...(challenge.acceptedFlags ?? [])].map(normalizeFlag);
+        const accepted = [challenge.flagHash, ...challenge.acceptedFlagHashes];
 
-        if (!given || !accepted.includes(given)) {
+        if (!given || !accepted.includes(flagHash(given))) {
           progress.challengeAttempts[challengeId] = [...wrongAt, Date.now()];
           await persist(state);
           return {
@@ -926,7 +1157,9 @@ export function createDemoBackend(): Backend {
       async revealHint(challengeId: string, hintId: string) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
-        const challenge = seedChallenges.find((entry) => entry.id === challengeId);
+        const challenge = state.content.challenges.find(
+          (entry) => entry.id === challengeId && entry.isPublished,
+        );
         if (!challenge) throw new Error('That challenge does not exist.');
         const hint = challenge.hints.find((entry) => entry.id === hintId);
         if (!hint) throw new Error('That hint does not exist.');
@@ -1037,25 +1270,32 @@ export function createDemoBackend(): Backend {
           const learnersWithProgress = Object.values(state.progress).filter(
             (progress) => (progress.completedLessons?.length ?? 0) > 0,
           ).length;
+          const drafts =
+            state.content.modules.filter((row) => !row.isPublished).length +
+            state.content.lessons.filter((row) => !row.isPublished).length +
+            state.content.quizzes.filter((row) => !row.isPublished).length +
+            state.content.challenges.filter((row) => !row.isPublished).length +
+            state.content.exercises.filter((row) => !row.isPublished).length +
+            state.content.badges.filter((row) => !row.isPublished).length;
+          const pendingDeletions = Object.values(state.users).filter(
+            (user) => user.profile.deletionRequestedAt,
+          ).length;
           return {
             totalUsers,
-            totalLessons: seedLessons.length,
-            totalQuizzes: seedQuizzes.length,
-            totalChallenges: seedChallenges.length,
+            totalLessons: state.content.lessons.filter((row) => row.isPublished).length,
+            totalQuizzes: state.content.quizzes.filter((row) => row.isPublished).length,
+            totalChallenges: state.content.challenges.filter((row) => row.isPublished).length,
             activeLearners: learnerIds.size,
             completionRatePct:
-              totalUsers > 0
-                ? Math.round((learnersWithProgress / totalUsers) * 100)
-                : 0,
-            pendingReviews: 0,
+              totalUsers > 0 ? Math.round((learnersWithProgress / totalUsers) * 100) : 0,
+            pendingReviews: drafts + pendingDeletions,
           };
         },
 
         async getAuditLog(limit = 20): Promise<AdminAuditEntry[]> {
           const state = await loadState();
           await requireAdmin(state);
-          const rows = demoAdminAuditLog.slice(0, Math.max(1, limit));
-          return rows.map((entry) => ({ ...entry }));
+          return demoAdminAuditLog.slice(0, Math.max(1, limit)).map((entry) => ({ ...entry }));
         },
 
         async listContent(
@@ -1064,83 +1304,493 @@ export function createDemoBackend(): Backend {
         ): Promise<AdminContentItem[]> {
           const state = await loadState();
           await requireAdmin(state);
+          return adminRows(state, entity)
+            .filter((row) =>
+              status === 'all' ? true : status === 'published' ? row.published : !row.published,
+            )
+            .sort((a, b) => a.title.localeCompare(b.title))
+            .map((row) => ({
+              entity,
+              contentId: row.id,
+              title: row.title,
+              status: row.published ? 'published' : 'draft',
+              jsonbData: row.data,
+            }));
+        },
 
-          const catalog: Record<string, readonly { id: string; title: string }[]> = {
-            module: seedModules,
-            lesson: seedLessons,
-            quiz: seedQuizzes,
-            exercise: seedExercises,
-            challenge: seedChallenges,
-            badge: seedBadges,
+        async saveModule(input: AdminModuleInput): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Module id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+          if (!state.content.paths.some((path) => path.id === input.pathId)) {
+            throw new Error('Module path not found.');
+          }
+          if (!Number.isInteger(input.orderIndex) || input.orderIndex < 1) {
+            throw new Error('Module order must be a positive integer.');
+          }
+          if (input.xpReward < 0) throw new Error('XP reward cannot be negative.');
+          if (
+            state.content.modules.some(
+              (row) =>
+                row.pathId === input.pathId &&
+                row.orderIndex === input.orderIndex &&
+                row.id !== input.id,
+            )
+          ) {
+            throw new Error(`Another module already uses order ${input.orderIndex} in this path.`);
+          }
+
+          const existing = state.content.modules.find((row) => row.id === input.id);
+          const difficulty =
+            state.content.paths.find((path) => path.id === input.pathId)?.difficulty ?? 'beginner';
+          const row: DemoModule = {
+            id: input.id,
+            pathId: input.pathId,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
+            description: input.description,
+            icon: input.icon || 'book-open',
+            orderIndex: input.orderIndex,
+            xpReward: input.xpReward,
+            difficulty,
+            isPublished: input.published,
           };
-          const rows = catalog[entity];
-          if (!rows) {
-            throw new Error(`Unknown content entity: ${entity}`);
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.modules.push(row);
           }
-          if (status === 'draft') {
-            // Every seeded demo item is published.
-            return [];
-          }
-          return rows.map((row) => ({
-            entity,
-            contentId: row.id,
-            title: row.title,
-            status: 'published' as const,
-            jsonbData: { ...row },
-          }));
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'module',
+            row.id,
+            existing ? { ...existing } : null,
+            row,
+          );
+          await persist(state);
+          return adminItem('module', row.id, row.title, row.isPublished, { ...row });
         },
 
         async saveLesson(input: AdminContentInput): Promise<AdminContentResult> {
           const state = await loadState();
           const { user } = await requireAdmin(state);
-          demoAdminAuditLog.push({
-            id: `audit-${demoAdminAuditLog.length + 1}`,
-            adminId: user.profile.id,
-            action: input.id ? 'content_updated' : 'content_created',
-            entity: 'lesson',
-            entityId: input.id,
-            timestamp: new Date().toISOString(),
-            before: null,
-            after: {
-              id: input.id,
-              moduleId: input.moduleId,
-              slug: input.slug,
-              title: input.title,
-              summary: input.summary,
-              content: input.content,
-              orderIndex: input.orderIndex,
-              estimatedMinutes: input.estimatedMinutes,
-              xpReward: input.xpReward,
-              published: input.published,
-            },
-          });
-          return {
+          requireText(input.id, 'Lesson id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+          if (!state.content.modules.some((module) => module.id === input.moduleId)) {
+            throw new Error('Lesson module not found.');
+          }
+          if (!Number.isInteger(input.orderIndex) || input.orderIndex < 1) {
+            throw new Error('Lesson order must be a positive integer.');
+          }
+          if (input.estimatedMinutes < 1) throw new Error('Estimated minutes must be at least 1.');
+          if (input.xpReward < 0) throw new Error('XP reward cannot be negative.');
+          if (
+            state.content.lessons.some(
+              (row) =>
+                row.moduleId === input.moduleId &&
+                row.orderIndex === input.orderIndex &&
+                row.id !== input.id,
+            )
+          ) {
+            throw new Error(`Another lesson already uses order ${input.orderIndex} in this module.`);
+          }
+
+          const existing = state.content.lessons.find((row) => row.id === input.id);
+          const row: DemoLesson = {
             id: input.id,
             moduleId: input.moduleId,
-            slug: input.slug,
-            title: input.title,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
             summary: input.summary,
             content: input.content,
             orderIndex: input.orderIndex,
             estimatedMinutes: input.estimatedMinutes,
             xpReward: input.xpReward,
-            published: input.published,
+            isPublished: input.published,
           };
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.lessons.push(row);
+          }
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'lesson',
+            row.id,
+            existing ? { ...existing } : null,
+            row,
+          );
+          await persist(state);
+          return {
+            id: row.id,
+            moduleId: row.moduleId,
+            slug: row.slug,
+            title: row.title,
+            summary: row.summary,
+            content: row.content,
+            orderIndex: row.orderIndex,
+            estimatedMinutes: row.estimatedMinutes,
+            xpReward: row.xpReward,
+            published: row.isPublished,
+          };
+        },
+
+        async saveQuiz(input: AdminQuizInput): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Quiz id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+          if (input.kind !== 'module' && input.kind !== 'path') {
+            throw new Error('Quiz kind must be module or path.');
+          }
+          let moduleId: string | null = input.moduleId;
+          let pathId: string | null = input.pathId;
+          if (input.kind === 'module') {
+            if (!moduleId || !state.content.modules.some((row) => row.id === moduleId)) {
+              throw new Error('Quiz module not found.');
+            }
+            pathId = null;
+          } else {
+            if (!pathId || !state.content.paths.some((row) => row.id === pathId)) {
+              throw new Error('Quiz path not found.');
+            }
+            moduleId = null;
+          }
+          if (input.timeLimitSeconds !== null && input.timeLimitSeconds < 1) {
+            throw new Error('Time limit must be a positive number of seconds.');
+          }
+          if (input.passScore < 0 || input.passScore > 100) {
+            throw new Error('Pass score must be between 0 and 100.');
+          }
+          if (input.xpReward < 0) throw new Error('XP reward cannot be negative.');
+          if (
+            input.published &&
+            !state.content.questions.some((question) => question.quizId === input.id)
+          ) {
+            throw new Error('A quiz needs at least one question before publishing.');
+          }
+
+          const existing = state.content.quizzes.find((row) => row.id === input.id);
+          const row: DemoQuiz = {
+            id: input.id,
+            moduleId,
+            pathId,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
+            description: input.description,
+            kind: input.kind,
+            timeLimitSeconds: input.timeLimitSeconds,
+            passScore: input.passScore,
+            xpReward: input.xpReward,
+            isPublished: input.published,
+          };
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.quizzes.push(row);
+          }
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'quiz',
+            row.id,
+            existing ? { ...existing } : null,
+            row,
+          );
+          await persist(state);
+          return adminItem('quiz', row.id, row.title, row.isPublished, { ...row });
+        },
+
+        async getQuizQuestions(quizId: string): Promise<AdminQuestion[]> {
+          const state = await loadState();
+          await requireAdmin(state);
+          return state.content.questions
+            .filter((question) => question.quizId === quizId)
+            .map((question) => ({
+              id: question.id,
+              quizId: question.quizId,
+              type: question.type,
+              prompt: question.prompt,
+              codeSnippet: question.codeSnippet ?? null,
+              options: question.options ?? null,
+              points: question.points,
+              correctAnswer: question.correctAnswer,
+              acceptedAnswers: question.acceptedAnswers ?? null,
+              explanation: question.explanation,
+            }));
+        },
+
+        async saveQuizQuestion(input: AdminQuestionInput): Promise<AdminQuestion> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Question id is required.');
+          if (!state.content.quizzes.some((quiz) => quiz.id === input.quizId)) {
+            throw new Error('Question quiz not found.');
+          }
+          if (
+            input.type !== 'multiple_choice' &&
+            input.type !== 'true_false' &&
+            input.type !== 'fill_blank' &&
+            input.type !== 'code_output'
+          ) {
+            throw new Error(`Unknown question type: ${input.type}`);
+          }
+          requireText(input.prompt, 'Question prompt is required.');
+          if (!Number.isInteger(input.points) || input.points < 1) {
+            throw new Error('Question points must be at least 1.');
+          }
+          if (input.type === 'multiple_choice') {
+            if (!input.options || input.options.length < 2) {
+              throw new Error('Multiple choice questions need at least two options.');
+            }
+            if (typeof input.correctAnswer !== 'string' || !input.correctAnswer) {
+              throw new Error('Choose one of the options as the correct answer.');
+            }
+            if (!input.options.includes(input.correctAnswer)) {
+              throw new Error('The correct answer must match one of the options.');
+            }
+          } else if (input.type === 'true_false') {
+            if (typeof input.correctAnswer !== 'boolean') {
+              throw new Error('True/false questions need a boolean correct answer.');
+            }
+          } else if (
+            !String(input.correctAnswer ?? '').trim() &&
+            (!input.acceptedAnswers || input.acceptedAnswers.length === 0)
+          ) {
+            throw new Error('Add a correct answer or at least one accepted answer.');
+          }
+
+          const existing = state.content.questions.find((row) => row.id === input.id);
+          const row: SeedQuizQuestion = {
+            id: input.id,
+            quizId: input.quizId,
+            type: input.type,
+            prompt: input.prompt.trim(),
+            codeSnippet: input.codeSnippet ?? undefined,
+            options: input.options ?? undefined,
+            points: input.points,
+            correctAnswer: input.correctAnswer ?? '',
+            acceptedAnswers: input.acceptedAnswers ?? undefined,
+            explanation: input.explanation,
+          };
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.questions.push(row);
+          }
+          const safe = {
+            id: row.id,
+            quizId: row.quizId,
+            type: row.type,
+            prompt: row.prompt,
+            codeSnippet: row.codeSnippet ?? null,
+            options: row.options ?? null,
+            points: row.points,
+            explanation: row.explanation,
+          };
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'question',
+            row.id,
+            existing ? safe : null,
+            safe,
+          );
+          await persist(state);
+          return {
+            id: row.id,
+            quizId: row.quizId,
+            type: row.type,
+            prompt: row.prompt,
+            codeSnippet: row.codeSnippet ?? null,
+            options: row.options ?? null,
+            points: row.points,
+            correctAnswer: row.correctAnswer,
+            acceptedAnswers: row.acceptedAnswers ?? null,
+            explanation: row.explanation,
+          };
+        },
+
+        async saveExercise(input: AdminExerciseInput): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Exercise id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+          requireText(input.prompt, 'Exercise prompt is required.');
+          if (!state.content.modules.some((module) => module.id === input.moduleId)) {
+            throw new Error('Exercise module not found.');
+          }
+          if (input.xpReward < 0) throw new Error('XP reward cannot be negative.');
+
+          const existing = state.content.exercises.find((row) => row.id === input.id);
+          const row: DemoExercise = {
+            id: input.id,
+            moduleId: input.moduleId,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
+            language: input.language,
+            prompt: input.prompt,
+            starterCode: input.starterCode,
+            hints: [...input.hints],
+            xpReward: input.xpReward,
+            // The admin form does not edit validators in M9; keep the existing
+            // one, or accept any non-empty solution for new exercises.
+            validator: existing?.validator ?? { successMessage: 'Checks passed.' },
+            isPublished: input.published,
+          };
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.exercises.push(row);
+          }
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'exercise',
+            row.id,
+            existing ? { ...existing } : null,
+            row,
+          );
+          await persist(state);
+          return adminItem('exercise', row.id, row.title, row.isPublished, { ...row });
+        },
+
+        async saveChallenge(input: AdminChallengeInput): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Challenge id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+          requireText(input.prompt, 'Challenge prompt is required.');
+          if (input.estimatedMinutes < 1) {
+            throw new Error('Estimated minutes must be at least 1.');
+          }
+          if (input.points < 0) throw new Error('Challenge points cannot be negative.');
+
+          const existing = state.content.challenges.find((row) => row.id === input.id);
+          const trimmedFlag = input.flag.trim();
+          if (!trimmedFlag && !existing) {
+            throw new Error('A challenge needs at least one accepted flag.');
+          }
+          const hashes = input.acceptedFlags
+            .map((flag) => flag.trim())
+            .filter(Boolean)
+            .map(flagHash);
+
+          const row: DemoChallenge = {
+            id: input.id,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
+            category: input.category,
+            difficulty: input.difficulty,
+            points: input.points,
+            prompt: input.prompt,
+            payload: input.payload,
+            flagHash: trimmedFlag ? flagHash(trimmedFlag) : existing!.flagHash,
+            acceptedFlagHashes: Array.from(new Set(hashes)),
+            explanation: input.explanation,
+            estimatedMinutes: input.estimatedMinutes,
+            hints: existing?.hints ?? [],
+            isPublished: input.published,
+          };
+          if (!row.flagHash) {
+            throw new Error('A challenge needs at least one accepted flag.');
+          }
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.challenges.push(row);
+          }
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'challenge',
+            row.id,
+            existing ? sanitizeChallenge(existing) : null,
+            sanitizeChallenge(row),
+          );
+          await persist(state);
+          return adminItem('challenge', row.id, row.title, row.isPublished, sanitizeChallenge(row));
+        },
+
+        async saveBadge(input: AdminBadgeInput): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          requireText(input.id, 'Badge id is required.');
+          requireText(input.slug, 'Slug is required.');
+          requireText(input.title, 'Title is required.');
+
+          const existing = state.content.badges.find((row) => row.id === input.id);
+          const row: DemoBadge = {
+            id: input.id,
+            slug: input.slug.trim(),
+            title: input.title.trim(),
+            description: input.description,
+            icon: input.icon || 'award',
+            isPublished: input.published,
+          };
+          if (existing) {
+            Object.assign(existing, row);
+          } else {
+            state.content.badges.push(row);
+          }
+          pushAudit(
+            user,
+            existing ? 'content_updated' : 'content_created',
+            'badge',
+            row.id,
+            existing ? { ...existing } : null,
+            row,
+          );
+          await persist(state);
+          return adminItem('badge', row.id, row.title, row.isPublished, { ...row });
+        },
+
+        async setPublished(
+          entity: AdminPublishEntity,
+          id: string,
+          published: boolean,
+        ): Promise<AdminContentItem> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          const rows = adminRows(state, entity);
+          const match = rows.find((row) => row.id === id);
+          if (!match) throw new Error('Content not found.');
+          const before = { ...match.data };
+          setPublishedFlag(state, entity, id, published);
+          const after = adminRows(state, entity).find((row) => row.id === id);
+          pushAudit(
+            user,
+            published ? 'content_published' : 'content_unpublished',
+            entity,
+            id,
+            before,
+            after?.data ?? null,
+          );
+          await persist(state);
+          return adminItem(entity, id, match.title, published, after?.data ?? {});
         },
 
         async handleDeletionRequest(userId: string): Promise<void> {
           const state = await loadState();
           const { user } = await requireAdmin(state);
-          demoAdminAuditLog.push({
-            id: `audit-${demoAdminAuditLog.length + 1}`,
-            adminId: user.profile.id,
-            action: 'deletion_request_handled',
-            entity: 'profile',
-            entityId: userId,
-            timestamp: new Date().toISOString(),
-            before: null,
-            after: { userId, handledAt: new Date().toISOString() },
+          const target = Object.values(state.users).find((entry) => entry.profile.id === userId);
+          if (!target || !target.profile.deletionRequestedAt) {
+            throw new Error('No open deletion request for that learner.');
+          }
+          target.profile.deletionRequestedAt = null;
+          pushAudit(user, 'deletion_request_handled', 'profile', userId, null, {
+            userId,
+            handledAt: new Date().toISOString(),
           });
+          await persist(state);
         },
       },
   };

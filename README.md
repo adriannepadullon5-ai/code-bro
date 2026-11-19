@@ -343,10 +343,11 @@ hint text is released only through `list_challenge_hints` after a paid reveal.
    ```
    
    Then restart the dev server: `npx expo start -c`
-5. **Create the first admin user** — the app cannot set `is_admin` from the client (RLS + trigger protection). Use the Supabase dashboard:
-   - Go to *Table Editor → public.profiles* and find the user row you just created.
-   - Set `is_admin` to `true` for your account.
+5. **Create the first admin user** — the app cannot set `is_admin` from the client (RLS + trigger protection). Use the Supabase dashboard or SQL editor:
+   - Dashboard: *Table Editor → public.profiles*, find your row and set `is_admin` to `true`.
+   - SQL: `update public.profiles set is_admin = true where email = 'you@example.com';`
    - This is the only way an admin account is created — clients cannot edit this field.
+   - In demo mode the seeded `maya.chen@example.com` account is already an admin.
 6. **For EAS builds** — add the same two env vars to your EAS project:
    
    ```bash
@@ -385,7 +386,12 @@ Run this walkthrough against your real Supabase project to verify the full flow:
 8. **Leaderboard** — verify weekly tab (last 7 days xp_events sum, clamped at 0) and all-time tab (profile XP); verify current user is pinned when outside top eight.
 9. **Profile** — verify stats (XP, level, streak, badges), completed modules, theme preference, notifications toggle.
 10. **Account deletion request** — submit the request; verify `deletion_requested_at` is set in profiles; no automatic data erasure.
-11. **Admin suite** — sign in as the admin user (is_admin = true), verify admin screens can create/edit/publish lessons and challenges, and that edits invalidate the offline cache. *(pending M9)*
+11. **Admin suite** — sign in as the admin user (`is_admin = true`). Open *Settings → Admin*.
+    - Dashboard and Content library read real aggregates and rows; drafts are hidden from learners.
+    - Create or edit a module, lesson, quiz, question, exercise, challenge or badge. Every form validates required fields, unique order slots per parent, quiz questions before publishing, and challenge flags.
+    - Challenge flags are typed once and stored as SHA-256 hashes. The admin UI never shows an existing flag or a quiz answer outside the question editor.
+    - Unpublishing asks for confirmation and keeps learner progress. Saving an edit clears the offline content cache and invalidates the student queries.
+    - Sign in as a non-admin and deep-link to `/admin`; the app redirects to the student home, and the server rejects admin RPCs regardless.
 
 ## Scripts
 

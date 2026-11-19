@@ -224,3 +224,332 @@ begin
   end if;
 end
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Editors: non-admin denial on every content write, then admin validation.
+-- ---------------------------------------------------------------------------
+set request.jwt.claim.sub = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7';
+set role authenticated;
+
+do $$
+declare
+  v_result jsonb;
+begin
+  begin
+    select public.admin_save_module(
+      'mod-m9-nope', 'path-everyday-safety', 'm9-nope', 'Nope', '', 'book-open', 9, 150, true
+    ) into v_result;
+    raise exception 'Module save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_save_quiz(
+      'quiz-m9-nope', 'mod-phishing', null, 'm9-nope', 'Nope', '', 'module', null, 70, 100, true
+    ) into v_result;
+    raise exception 'Quiz save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_save_quiz_question(
+      'q-m9-nope', 'quiz-phishing', 'true_false', 'Nope', null, null, 10, 'true'::jsonb, null, ''
+    ) into v_result;
+    raise exception 'Question save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_save_exercise(
+      'ex-m9-nope', 'mod-phishing', 'm9-nope', 'Nope', 'javascript', 'Nope', '', '[]'::jsonb, 60, true
+    ) into v_result;
+    raise exception 'Exercise save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_save_challenge(
+      'chal-m9-nope', 'm9-nope', 'Nope', 'phishing', 'beginner', 100, 'Nope',
+      '{"type":"text","content":"nope"}'::jsonb, 'nope', '{}'::text[], '', 3, true
+    ) into v_result;
+    raise exception 'Challenge save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_save_badge('badge-m9-nope', 'm9-nope', 'Nope', '', 'award', true) into v_result;
+    raise exception 'Badge save must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    select public.admin_set_published('lesson', 'les-phish-1', false) into v_result;
+    raise exception 'Publish toggle must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    execute 'select * from public.admin_get_quiz_questions($1)' using 'quiz-phishing';
+    raise exception 'Question read must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
+set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
+set role authenticated;
+
+-- Modules: order slots are unique inside a path.
+do $$
+declare
+  v_result jsonb;
+  v_rejected boolean := false;
+begin
+  select public.admin_save_module(
+    'mod-m9-admin', 'path-everyday-safety', 'm9-admin-module', 'M9 Admin Module',
+    'Created by the admin suite', 'book-open', 3, 150, true
+  ) into v_result;
+
+  if (v_result ->> 'is_published') <> 'true' then
+    raise exception 'Admin module create must keep the requested publish state.';
+  end if;
+
+  begin
+    select public.admin_save_module(
+      'mod-m9-dup', 'path-everyday-safety', 'm9-dup-module', 'M9 Dup Module',
+      'Duplicate order', 'book-open', 3, 150, true
+    ) into v_result;
+    raise exception 'Module save must reject a duplicate order_index in the same path.';
+  exception when unique_violation then
+    v_rejected := true;
+  end;
+
+  if not v_rejected then
+    raise exception 'Module save must reject a duplicate order_index in the same path.';
+  end if;
+end
+$$;
+
+-- Challenges: flags are hashed, never returned or audited, and required.
+do $$
+declare
+  v_result jsonb;
+  v_audit jsonb;
+  v_rejected boolean := false;
+begin
+  select public.admin_save_challenge(
+    'chal-m9-admin', 'm9-admin-challenge', 'M9 Admin Challenge', 'phishing', 'beginner',
+    100, 'Enter the flag exactly.', '{"type":"text","content":"Inspect the header carefully."}'::jsonb,
+    'm9-secret', array['m9-secret', 'm9 secret'], 'Because the suite says so.', 3, true
+  ) into v_result;
+
+  if v_result ? 'flag_hash' or v_result ? 'accepted_flag_hashes' then
+    raise exception 'Challenge save must not return flag hashes.';
+  end if;
+
+  select "after" into v_audit from public.admin_get_audit_log(1);
+  if v_audit::text like '%m9-secret%' then
+    raise exception 'Challenge audit rows must not contain the flag.';
+  end if;
+
+  begin
+    select public.admin_save_challenge(
+      'chal-m9-noflag', 'm9-noflag', 'M9 No Flag', 'phishing', 'beginner',
+      100, 'No flag.', '{"type":"text","content":"none"}'::jsonb,
+      '', '{}'::text[], '', 3, true
+    ) into v_result;
+    raise exception 'Challenge save must require at least one accepted flag.';
+  exception when others then
+    if sqlerrm not like '%at least one accepted flag%' then
+      raise;
+    end if;
+    v_rejected := true;
+  end;
+
+  if not v_rejected then
+    raise exception 'Challenge save must require at least one accepted flag.';
+  end if;
+end
+$$;
+
+-- Verify the stored representation as the database owner: a hash only, and the
+-- old plaintext columns are gone.
+reset role;
+
+do $$
+declare
+  v_hash text;
+  v_hashes text[];
+begin
+  select flag_hash, accepted_flag_hashes
+    into v_hash, v_hashes
+    from public.challenges
+   where id = 'chal-m9-admin';
+
+  if v_hash <> encode(digest('m9-secret', 'sha256'), 'hex') then
+    raise exception 'Challenge flag must be stored as a normalised SHA-256 hash.';
+  end if;
+  if not (encode(digest('m9 secret', 'sha256'), 'hex') = any (v_hashes)) then
+    raise exception 'Accepted flags must be stored as normalised hashes.';
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public'
+       and table_name = 'challenges'
+       and column_name in ('flag', 'accepted_flags')
+  ) then
+    raise exception 'Challenge plaintext flag columns must be dropped.';
+  end if;
+end
+$$;
+
+set role authenticated;
+
+set request.jwt.claim.sub = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7';
+set role authenticated;
+
+do $$
+declare
+  v_result jsonb;
+begin
+  select public.submit_challenge_flag('chal-m9-admin', 'M9 Secret') into v_result;
+  if (v_result ->> 'correct')::boolean is not true then
+    raise exception 'The hashed flag must accept a normalised correct answer.';
+  end if;
+end
+$$;
+
+set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
+set role authenticated;
+
+-- Quizzes: cannot publish without a question; answers are validated and only
+-- readable through the admin RPC.
+do $$
+declare
+  v_result jsonb;
+  v_rows integer;
+  v_rejected boolean := false;
+begin
+  select public.admin_save_quiz(
+    'quiz-m9-admin', 'mod-phishing', null, 'm9-admin-quiz', 'M9 Admin Quiz',
+    'Created by the admin suite', 'module', null, 70, 100, false
+  ) into v_result;
+
+  begin
+    select public.admin_save_quiz(
+      'quiz-m9-admin', 'mod-phishing', null, 'm9-admin-quiz', 'M9 Admin Quiz',
+      'Created by the admin suite', 'module', null, 70, 100, true
+    ) into v_result;
+    raise exception 'A quiz without questions must not be published.';
+  exception when others then
+    if sqlerrm not like '%at least one question%' then
+      raise;
+    end if;
+    v_rejected := true;
+  end;
+
+  if not v_rejected then
+    raise exception 'A quiz without questions must not be published.';
+  end if;
+
+  select public.admin_save_quiz_question(
+    'q-m9-admin', 'quiz-m9-admin', 'multiple_choice', 'Pick the safe habit.',
+    null, '["Reuse passwords","Use a password manager"]'::jsonb, 10,
+    '"Use a password manager"'::jsonb, null, 'Managers keep unique passwords.'
+  ) into v_result;
+
+  begin
+    select public.admin_save_quiz_question(
+      'q-m9-bad', 'quiz-m9-admin', 'multiple_choice', 'Bad answer.',
+      null, '["A","B"]'::jsonb, 10, '"C"'::jsonb, null, ''
+    ) into v_result;
+    raise exception 'A correct answer outside the options must be rejected.';
+  exception when others then
+    if sqlerrm not like '%match one of the options%' then
+      raise;
+    end if;
+    v_rejected := true;
+  end;
+
+  if not v_rejected then
+    raise exception 'A correct answer outside the options must be rejected.';
+  end if;
+
+  select count(*) into v_rows from public.admin_get_quiz_questions('quiz-m9-admin');
+  if v_rows <> 1 then
+    raise exception 'Admin question read must return the saved question, got %.', v_rows;
+  end if;
+
+  select public.admin_save_quiz(
+    'quiz-m9-admin', 'mod-phishing', null, 'm9-admin-quiz', 'M9 Admin Quiz',
+    'Created by the admin suite', 'module', null, 70, 100, true
+  ) into v_result;
+
+  if (v_result ->> 'is_published') <> 'true' then
+    raise exception 'A quiz with a question must publish.';
+  end if;
+end
+$$;
+
+-- Exercises and badges can be created and published.
+do $$
+declare
+  v_result jsonb;
+begin
+  select public.admin_save_exercise(
+    'ex-m9-admin', 'mod-phishing', 'm9-admin-exercise', 'M9 Admin Exercise',
+    'javascript', 'Write a check.', 'const ok = true;', '["Keep it simple"]'::jsonb, 60, true
+  ) into v_result;
+
+  if (v_result ->> 'is_published') <> 'true' then
+    raise exception 'Admin exercise create must keep the requested publish state.';
+  end if;
+
+  select public.admin_save_badge(
+    'badge-m9-admin', 'm9-admin-badge', 'M9 Admin Badge', 'Created by the suite', 'award', true
+  ) into v_result;
+
+  if (v_result ->> 'is_published') <> 'true' then
+    raise exception 'Admin badge create must keep the requested publish state.';
+  end if;
+end
+$$;
+
+-- Publish toggle is the soft-delete path and is audited.
+do $$
+declare
+  v_result jsonb;
+  v_action text;
+begin
+  select public.admin_set_published('lesson', 'les-m9-admin-1', false) into v_result;
+  if (v_result ->> 'is_published') <> 'false' then
+    raise exception 'Unpublishing a lesson must set is_published to false.';
+  end if;
+
+  select action into v_action from public.admin_get_audit_log(1);
+  if v_action <> 'content_unpublished' then
+    raise exception 'Unpublish must be audited as content_unpublished, got %.', v_action;
+  end if;
+
+  select public.admin_set_published('lesson', 'les-m9-admin-1', true) into v_result;
+  if (v_result ->> 'is_published') <> 'true' then
+    raise exception 'Republishing a lesson must set is_published to true.';
+  end if;
+end
+$$;
+
+-- Students cannot read quiz answers directly, even with a column filter.
+set request.jwt.claim.sub = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7';
+set role authenticated;
+
+do $$
+declare
+  v_value jsonb;
+begin
+  begin
+    select correct_answer into v_value from public.quiz_questions limit 1;
+    raise exception 'Reading quiz answers must be denied.';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { getBackend } from '@/services/backend';
-import type { AdminAuditEntry, AdminContentItem, AdminStats } from '@/types';
+import type { AdminAuditEntry, AdminContentItem, AdminQuestion, AdminStats } from '@/types';
 
 export const adminKeys = {
   all: ['admin'] as const,
@@ -9,6 +9,7 @@ export const adminKeys = {
   audit: (limit: number) => [...adminKeys.all, 'audit', limit] as const,
   content: (entity: string, status: string) =>
     [...adminKeys.all, 'content', entity, status] as const,
+  questions: (quizId: string) => [...adminKeys.all, 'questions', quizId] as const,
 };
 
 export function useAdminStats() {
@@ -33,5 +34,13 @@ export function useAdminContent(
     queryKey: adminKeys.content(entity, status),
     queryFn: () => getBackend().admin.listContent(entity, status),
     enabled: Boolean(entity),
+  });
+}
+
+export function useAdminQuestions(quizId: string) {
+  return useQuery<AdminQuestion[]>({
+    queryKey: adminKeys.questions(quizId),
+    queryFn: () => getBackend().admin.getQuizQuestions(quizId),
+    enabled: Boolean(quizId) && quizId !== 'new',
   });
 }

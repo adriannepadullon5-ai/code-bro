@@ -2,9 +2,17 @@ import type {
   AuthCredentials,
   AuthSession,
   AdminAuditEntry,
+  AdminBadgeInput,
+  AdminChallengeInput,
   AdminContentInput,
   AdminContentItem,
   AdminContentResult,
+  AdminExerciseInput,
+  AdminModuleInput,
+  AdminPublishEntity,
+  AdminQuestion,
+  AdminQuestionInput,
+  AdminQuizInput,
   AdminStats,
   Badge,
   Challenge,
@@ -478,6 +486,114 @@ async function fetchQuestions(quizId: string): Promise<QuizQuestion[]> {
 function jsonData<T>(value: unknown, scope: string): T {
   if (value === null || value === undefined) fail(scope, null);
   return value as T;
+}
+
+function adminStr(value: unknown, fallback = ''): string {
+  return value === null || value === undefined ? fallback : String(value);
+}
+
+function adminNum(value: unknown, fallback = 0): number {
+  return value === null || value === undefined ? fallback : Number(value);
+}
+
+/**
+ * Canonical editor shape. The database speaks snake_case; the admin UI and the
+ * demo backend speak camelCase, so every content row passes through here.
+ */
+function normalizeAdminData(entity: string, raw: unknown): Record<string, unknown> {
+  const row = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown> | null;
+  const data = row ?? {};
+  const pick = (camel: string, snake: string) => data[camel] ?? data[snake];
+  switch (entity) {
+    case 'module':
+      return {
+        id: adminStr(pick('id', 'id')),
+        pathId: adminStr(pick('pathId', 'path_id')),
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        description: adminStr(pick('description', 'description')),
+        icon: adminStr(pick('icon', 'icon'), 'book-open'),
+        orderIndex: adminNum(pick('orderIndex', 'order_index')),
+        xpReward: adminNum(pick('xpReward', 'xp_reward')),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    case 'lesson':
+      return {
+        id: adminStr(pick('id', 'id')),
+        moduleId: adminStr(pick('moduleId', 'module_id')),
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        summary: adminStr(pick('summary', 'summary')),
+        content: pick('content', 'content') ?? [],
+        orderIndex: adminNum(pick('orderIndex', 'order_index')),
+        estimatedMinutes: adminNum(pick('estimatedMinutes', 'estimated_minutes'), 5),
+        xpReward: adminNum(pick('xpReward', 'xp_reward')),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    case 'quiz':
+      return {
+        id: adminStr(pick('id', 'id')),
+        moduleId: (pick('moduleId', 'module_id') as string | null) ?? null,
+        pathId: (pick('pathId', 'path_id') as string | null) ?? null,
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        description: adminStr(pick('description', 'description')),
+        kind: adminStr(pick('kind', 'kind'), 'module'),
+        timeLimitSeconds: (pick('timeLimitSeconds', 'time_limit_seconds') as number | null) ?? null,
+        passScore: adminNum(pick('passScore', 'pass_score'), 70),
+        xpReward: adminNum(pick('xpReward', 'xp_reward')),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    case 'exercise':
+      return {
+        id: adminStr(pick('id', 'id')),
+        moduleId: adminStr(pick('moduleId', 'module_id')),
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        language: adminStr(pick('language', 'language'), 'javascript'),
+        prompt: adminStr(pick('prompt', 'prompt')),
+        starterCode: adminStr(pick('starterCode', 'starter_code')),
+        hints: pick('hints', 'hints') ?? [],
+        xpReward: adminNum(pick('xpReward', 'xp_reward')),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    case 'challenge':
+      return {
+        id: adminStr(pick('id', 'id')),
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        category: adminStr(pick('category', 'category'), 'phishing'),
+        difficulty: adminStr(pick('difficulty', 'difficulty'), 'beginner'),
+        points: adminNum(pick('points', 'points')),
+        prompt: adminStr(pick('prompt', 'prompt')),
+        payload: pick('payload', 'payload') ?? {},
+        explanation: adminStr(pick('explanation', 'explanation')),
+        estimatedMinutes: adminNum(pick('estimatedMinutes', 'estimated_minutes'), 3),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    case 'badge':
+      return {
+        id: adminStr(pick('id', 'id')),
+        slug: adminStr(pick('slug', 'slug')),
+        title: adminStr(pick('title', 'title')),
+        description: adminStr(pick('description', 'description')),
+        icon: adminStr(pick('icon', 'icon'), 'award'),
+        isPublished: Boolean(pick('isPublished', 'is_published')),
+      };
+    default:
+      return data;
+  }
+}
+
+function adminItemFrom(entity: string, raw: unknown): AdminContentItem {
+  const data = normalizeAdminData(entity, raw);
+  return {
+    entity,
+    contentId: adminStr(data.id),
+    title: adminStr(data.title),
+    status: data.isPublished ? 'published' : 'draft',
+    jsonbData: data,
+  };
 }
 
 export function createSupabaseBackend(): Backend {
@@ -1082,7 +1198,7 @@ export function createSupabaseBackend(): Backend {
             contentId: String(row.content_id),
             title: String(row.title),
             status: String(row.status) === 'draft' ? 'draft' : 'published',
-            jsonbData: (row.jsonb_data ?? {}) as Record<string, unknown>,
+            jsonbData: normalizeAdminData(entity, row.jsonb_data),
           }));
         },
 
@@ -1115,6 +1231,173 @@ export function createSupabaseBackend(): Backend {
             xpReward: Number((payload.xp_reward as number | undefined) ?? input.xpReward),
             published: Boolean((payload.is_published as boolean | null | undefined) ?? input.published),
           };
+        },
+
+        async saveModule(input: AdminModuleInput): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_module', {
+            p_id: input.id,
+            p_path_id: input.pathId,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_description: input.description,
+            p_icon: input.icon,
+            p_order_index: input.orderIndex,
+            p_xp_reward: input.xpReward,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_module', error);
+          return adminItemFrom('module', jsonData<unknown>(data, 'rpc.admin_save_module'));
+        },
+
+        async saveQuiz(input: AdminQuizInput): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_quiz', {
+            p_id: input.id,
+            p_module_id: input.moduleId,
+            p_path_id: input.pathId,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_description: input.description,
+            p_kind: input.kind,
+            p_time_limit_seconds: input.timeLimitSeconds,
+            p_pass_score: input.passScore,
+            p_xp_reward: input.xpReward,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_quiz', error);
+          return adminItemFrom('quiz', jsonData<unknown>(data, 'rpc.admin_save_quiz'));
+        },
+
+        async getQuizQuestions(quizId: string): Promise<AdminQuestion[]> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_get_quiz_questions', {
+            p_quiz_id: quizId,
+          });
+          if (error) fail('rpc.admin_get_quiz_questions', error);
+          const rows = (data ?? []) as {
+            id: string;
+            quiz_id: string;
+            type: QuestionType;
+            prompt: string;
+            code_snippet: string | null;
+            options: string[] | null;
+            points: number;
+            correct_answer: string | boolean | null;
+            accepted_answers: string[] | null;
+            explanation: string;
+          }[];
+          return rows.map((row) => ({
+            id: row.id,
+            quizId: row.quiz_id,
+            type: row.type,
+            prompt: row.prompt,
+            codeSnippet: row.code_snippet,
+            options: row.options,
+            points: row.points,
+            correctAnswer: row.correct_answer,
+            acceptedAnswers: row.accepted_answers,
+            explanation: row.explanation ?? '',
+          }));
+        },
+
+        async saveQuizQuestion(input: AdminQuestionInput): Promise<AdminQuestion> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_quiz_question', {
+            p_id: input.id,
+            p_quiz_id: input.quizId,
+            p_type: input.type,
+            p_prompt: input.prompt,
+            p_code_snippet: input.codeSnippet,
+            p_options: input.options,
+            p_points: input.points,
+            p_correct_answer: input.correctAnswer,
+            p_accepted_answers: input.acceptedAnswers,
+            p_explanation: input.explanation,
+          });
+          if (error) fail('rpc.admin_save_quiz_question', error);
+          const row = jsonData<Record<string, unknown>>(data, 'rpc.admin_save_quiz_question');
+          return {
+            id: adminStr(row.id, input.id),
+            quizId: adminStr(row.quiz_id, input.quizId),
+            type: (row.type as QuestionType | undefined) ?? input.type,
+            prompt: adminStr(row.prompt, input.prompt),
+            codeSnippet: (row.code_snippet as string | null) ?? null,
+            options: (row.options as string[] | null) ?? null,
+            points: adminNum(row.points, input.points),
+            correctAnswer:
+              (row.correct_answer as string | boolean | null) ?? input.correctAnswer ?? null,
+            acceptedAnswers: (row.accepted_answers as string[] | null) ?? null,
+            explanation: adminStr(row.explanation, input.explanation),
+          };
+        },
+
+        async saveExercise(input: AdminExerciseInput): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_exercise', {
+            p_id: input.id,
+            p_module_id: input.moduleId,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_language: input.language,
+            p_prompt: input.prompt,
+            p_starter_code: input.starterCode,
+            p_hints: input.hints,
+            p_xp_reward: input.xpReward,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_exercise', error);
+          return adminItemFrom('exercise', jsonData<unknown>(data, 'rpc.admin_save_exercise'));
+        },
+
+        async saveChallenge(input: AdminChallengeInput): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_challenge', {
+            p_id: input.id,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_category: input.category,
+            p_difficulty: input.difficulty,
+            p_points: input.points,
+            p_prompt: input.prompt,
+            p_payload: input.payload,
+            p_flag: input.flag,
+            p_accepted_flags: input.acceptedFlags,
+            p_explanation: input.explanation,
+            p_estimated_minutes: input.estimatedMinutes,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_challenge', error);
+          return adminItemFrom('challenge', jsonData<unknown>(data, 'rpc.admin_save_challenge'));
+        },
+
+        async saveBadge(input: AdminBadgeInput): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_badge', {
+            p_id: input.id,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_description: input.description,
+            p_icon: input.icon,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_badge', error);
+          return adminItemFrom('badge', jsonData<unknown>(data, 'rpc.admin_save_badge'));
+        },
+
+        async setPublished(
+          entity: AdminPublishEntity,
+          id: string,
+          published: boolean,
+        ): Promise<AdminContentItem> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_set_published', {
+            p_entity: entity,
+            p_id: id,
+            p_published: published,
+          });
+          if (error) fail('rpc.admin_set_published', error);
+          return adminItemFrom(entity, jsonData<unknown>(data, 'rpc.admin_set_published'));
         },
 
         async handleDeletionRequest(userId: string): Promise<void> {

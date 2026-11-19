@@ -109,20 +109,241 @@ describe('demo admin service', () => {
 
     const audit = await backend.admin.getAuditLog(20);
     expect(audit).toHaveLength(1);
-    expect(audit[0]?.action).toBe('content_updated');
+    expect(audit[0]?.action).toBe('content_created');
     expect(audit[0]?.entity).toBe('lesson');
     expect(audit[0]?.entityId).toBe('les-m9-admin-1');
+
+    // Drafts stay invisible to learners.
+    const draft = await backend.content.getLesson('les-m9-admin-1');
+    expect(draft).toBeNull();
   });
 
   it('handles a deletion request through the admin interface and records the audit entry', async () => {
     const backend = makeBackend();
     await signInSeeded(backend);
+    await backend.auth.requestAccountDeletion();
 
     await backend.admin.handleDeletionRequest('demo-maya');
 
+    const stats = await backend.admin.getDashboardStats();
+    expect(stats.pendingReviews).toBe(0);
+
     const audit = await backend.admin.getAuditLog(20);
-    expect(audit.length).toBeGreaterThan(0);
-    expect(audit[audit.length - 1]?.action).toBe('deletion_request_handled');
-    expect(audit[audit.length - 1]?.entity).toBe('profile');
+    expect(audit[0]?.action).toBe('deletion_request_handled');
+    expect(audit[0]?.entity).toBe('profile');
+  });
+
+  it('rejects a module that reuses an order slot in the same path', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    const created = await backend.admin.saveModule({
+      id: 'mod-m9-admin',
+      pathId: 'path-everyday-safety',
+      slug: 'm9-admin-module',
+      title: 'M9 Admin Module',
+      description: 'Created by the suite',
+      icon: 'book-open',
+      orderIndex: 3,
+      xpReward: 150,
+      published: true,
+    });
+    expect(created.status).toBe('published');
+
+    await expect(
+      backend.admin.saveModule({
+        id: 'mod-m9-dup',
+        pathId: 'path-everyday-safety',
+        slug: 'm9-dup-module',
+        title: 'M9 Duplicate Module',
+        description: 'Duplicate order',
+        icon: 'book-open',
+        orderIndex: 3,
+        xpReward: 150,
+        published: true,
+      }),
+    ).rejects.toThrow('already uses order 3');
+  });
+
+  it('keeps quiz answers out of student reads and requires a question before publishing', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    await backend.admin.saveQuiz({
+      id: 'quiz-m9-admin',
+      moduleId: 'mod-phishing',
+      pathId: null,
+      slug: 'm9-admin-quiz',
+      title: 'M9 Admin Quiz',
+      description: 'Created by the suite',
+      kind: 'module',
+      timeLimitSeconds: null,
+      passScore: 70,
+      xpReward: 100,
+      published: false,
+    });
+
+    await expect(
+      backend.admin.saveQuiz({
+        id: 'quiz-m9-admin',
+        moduleId: 'mod-phishing',
+        pathId: null,
+        slug: 'm9-admin-quiz',
+        title: 'M9 Admin Quiz',
+        description: 'Created by the suite',
+        kind: 'module',
+        timeLimitSeconds: null,
+        passScore: 70,
+        xpReward: 100,
+        published: true,
+      }),
+    ).rejects.toThrow('at least one question');
+
+    await expect(
+      backend.admin.saveQuizQuestion({
+        id: 'q-m9-bad',
+        quizId: 'quiz-m9-admin',
+        type: 'multiple_choice',
+        prompt: 'Bad answer',
+        codeSnippet: null,
+        options: ['A', 'B'],
+        points: 10,
+        correctAnswer: 'C',
+        acceptedAnswers: null,
+        explanation: '',
+      }),
+    ).rejects.toThrow('match one of the options');
+
+    await backend.admin.saveQuizQuestion({
+      id: 'q-m9-admin',
+      quizId: 'quiz-m9-admin',
+      type: 'multiple_choice',
+      prompt: 'Pick the safe habit.',
+      codeSnippet: null,
+      options: ['Reuse passwords', 'Use a password manager'],
+      points: 10,
+      correctAnswer: 'Use a password manager',
+      acceptedAnswers: null,
+      explanation: 'Managers keep unique passwords.',
+    });
+
+    const adminQuestions = await backend.admin.getQuizQuestions('quiz-m9-admin');
+    expect(adminQuestions).toHaveLength(1);
+    expect(adminQuestions[0]?.correctAnswer).toBe('Use a password manager');
+
+    const published = await backend.admin.saveQuiz({
+      id: 'quiz-m9-admin',
+      moduleId: 'mod-phishing',
+      pathId: null,
+      slug: 'm9-admin-quiz',
+      title: 'M9 Admin Quiz',
+      description: 'Created by the suite',
+      kind: 'module',
+      timeLimitSeconds: null,
+      passScore: 70,
+      xpReward: 100,
+      published: true,
+    });
+    expect(published.status).toBe('published');
+
+    const studentQuestions = await backend.quizzes.getQuestions('quiz-m9-admin');
+    expect(studentQuestions).toHaveLength(1);
+    expect(studentQuestions[0]).not.toHaveProperty('correctAnswer');
+  });
+
+  it('hashes challenge flags, never returns them, and lets a student solve', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    await backend.admin.saveChallenge({
+      id: 'chal-m9-admin',
+      slug: 'm9-admin-challenge',
+      title: 'M9 Admin Challenge',
+      category: 'phishing',
+      difficulty: 'beginner',
+      points: 100,
+      prompt: 'Enter the flag exactly.',
+      payload: { type: 'text', content: 'Inspect the header carefully.' },
+      flag: 'm9-secret',
+      acceptedFlags: ['m9-secret', 'm9 secret'],
+      explanation: 'Because the suite says so.',
+      estimatedMinutes: 3,
+      published: true,
+    });
+
+    const listed = await backend.admin.listContent('challenge');
+    const item = listed.find((entry) => entry.contentId === 'chal-m9-admin');
+    expect(item).toBeDefined();
+    const serialized = JSON.stringify(item?.jsonbData);
+    expect(serialized).not.toContain('m9-secret');
+    expect(serialized).not.toContain('flagHash');
+    expect(serialized).not.toContain('acceptedFlagHashes');
+
+    const audit = await backend.admin.getAuditLog(20);
+    expect(JSON.stringify(audit)).not.toContain('m9-secret');
+
+    await expect(
+      backend.admin.saveChallenge({
+        id: 'chal-m9-noflag',
+        slug: 'm9-noflag',
+        title: 'M9 No Flag',
+        category: 'phishing',
+        difficulty: 'beginner',
+        points: 100,
+        prompt: 'No flag.',
+        payload: { type: 'text', content: 'none' },
+        flag: '',
+        acceptedFlags: [],
+        explanation: '',
+        estimatedMinutes: 3,
+        published: true,
+      }),
+    ).rejects.toThrow('at least one accepted flag');
+
+    const wrong = await backend.challenges.submitFlag('chal-m9-admin', 'not it');
+    expect(wrong.correct).toBe(false);
+
+    const right = await backend.challenges.submitFlag('chal-m9-admin', '  M9   Secret ');
+    expect(right.correct).toBe(true);
+    expect(right.xpAwarded).toBe(100);
+  });
+
+  it('creates exercises and badges and toggles publish state', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    const exercise = await backend.admin.saveExercise({
+      id: 'ex-m9-admin',
+      moduleId: 'mod-phishing',
+      slug: 'm9-admin-exercise',
+      title: 'M9 Admin Exercise',
+      language: 'javascript',
+      prompt: 'Write a check.',
+      starterCode: 'const ok = true;',
+      hints: ['Keep it simple'],
+      xpReward: 60,
+      published: false,
+    });
+    expect(exercise.status).toBe('draft');
+
+    const badge = await backend.admin.saveBadge({
+      id: 'badge-m9-admin',
+      slug: 'm9-admin-badge',
+      title: 'M9 Admin Badge',
+      description: 'Created by the suite',
+      icon: 'award',
+      published: true,
+    });
+    expect(badge.status).toBe('published');
+
+    const unpublished = await backend.admin.setPublished('exercise', 'ex-m9-admin', true);
+    expect(unpublished.status).toBe('published');
+
+    const audit = await backend.admin.getAuditLog(20);
+    expect(audit[0]?.action).toBe('content_published');
+    expect(audit[0]?.entity).toBe('exercise');
+
+    const learnerView = await backend.exercises.getExercise('ex-m9-admin');
+    expect(learnerView?.title).toBe('M9 Admin Exercise');
   });
 });

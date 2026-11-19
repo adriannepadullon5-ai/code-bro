@@ -563,9 +563,10 @@ Screens with no Figma frame are built from the same tokens and patterns:
   after jsonb) with an internal security-definer `admin_audit` writer; every admin write
   appends one row. No client grants on the table (RLS enabled, no client policy); reads go
   through the admin-only `admin_get_audit_log` RPC.
-- Admin RPCs (`admin_dashboard_stats`, `admin_get_audit_log`, `admin_save_lesson`,
-  `admin_handle_deletion_request`) are security definer with `set search_path = public` and
-  raise `insufficient_privilege` unless `public.is_admin()` (auth.uid() + protected
+- Every admin RPC (`admin_dashboard_stats`, `admin_get_audit_log`, `admin_list_content`,
+  `admin_save_*`, `admin_set_published`, `admin_get_quiz_questions`,
+  `admin_handle_deletion_request`) is security definer with `set search_path = public` and
+  raises `insufficient_privilege` unless `public.is_admin()` (auth.uid() + protected
   `profiles.is_admin`) is true.
 
 ### Analytics decisions
@@ -604,5 +605,56 @@ Screens with no Figma frame are built from the same tokens and patterns:
   on the student home, a signed-out deep link lands on welcome, and the draft filter
   shows its empty state. Screenshots were captured but not visually reviewed by the
   model; admin screens still need a pass on a real device.
+
+### Milestone (d) — editors and content writes
+
+- **Challenge flags are hashes only.** `public.challenges` stores `flag_hash` and
+  `accepted_flag_hashes text[]`; the plaintext `flag` / `accepted_flags` columns are
+  backfilled and dropped by the schema migration. Normalisation is
+  `sha256(lower(btrim(regexp_replace(flag, '\s+', ' ', 'g'))))`, shared by flag submission
+  and the admin write (`challenge_flag_hash` is revoked from clients). Hash columns are not
+  granted to `authenticated`, stripped from `admin_list_content` / `admin_set_published`
+  payloads, and never written to `admin_audit_log`. Editing a challenge with a blank flag
+  field keeps the existing hash; creating one requires a flag.
+- **Quiz answers stay admin-only.** `quiz_questions` is revoked from `authenticated` and
+  re-granted column by column without `correct_answer` / `accepted_answers`. Only
+  `admin_get_quiz_questions` returns the full row, and the question editor is the only place
+  those values are displayed.
+- **Editor routes.** Content editors live at `/admin/content/[entity]/[id]` (id `new` creates)
+  with a nested `/admin/content/quiz/[id]/questions/[questionId]` for questions. Content IDs
+  are derived from the title/slug while creating and are read-only afterwards, because the
+  id is the upsert key. Lesson bodies use a small block editor (paragraph, heading, code,
+  callout, list) over the existing `LessonBlock` union.
+- **Validation.** `src/lib/admin-validation.ts` mirrors the server checks for fast field
+  errors: required id/slug/title/parent, positive unique `order_index` inside the parent,
+  quiz needs at least one question before publishing, multiple-choice answer must be one of
+  the options, true/false needs a boolean, fill-in/code-output needs an answer, and a new
+  challenge needs a flag. The SQL RPC remains authoritative.
+- **No prerequisite graph.** The content model only has unlock order (path → module → lesson
+  order), so “no prerequisite cycles” reduces to “no duplicate `order_index` inside the same
+  parent”. Unique indexes enforce it for lessons per module and modules per path. If a real
+  prerequisite graph is added later, cycle detection belongs in SQL.
+- **Exercise validators are not editable in M9.** The form preserves an existing validator
+  on edit; a new exercise gets `{ successMessage: 'Checks passed.' }` in the demo backend and
+  `{}` in Supabase until a validator editor exists.
+- **Publishing is the destructive boundary.** There is no hard-delete RPC. Unpublishing asks
+  for confirmation, hides the row from learners, and keeps progress/XP. Publish and unpublish
+  both append an audit row.
+- **Cache invalidation.** `src/lib/admin-cache.ts` removes the offline keys `overview`,
+  `challenges`, `module:*`, `lesson:*`, `quiz:*`, `challenge:*` and invalidates the
+  `learning`, `challenges`, `quiz`, `gamification` and `admin` query caches after every
+  admin write, so offline devices cannot serve stale content or a stale publish state.
+- **Demo parity.** The demo backend stores admin-managed content in `DemoState.content`
+  (seeded lazily for older states), hashes flags with `src/lib/hash.ts`, filters unpublished
+  rows from every student read, and implements the same editor methods behind
+  `AdminService`. `src/services/backend/__tests__/admin-e2e.test.ts` drives an admin create +
+  publish, then a fresh learner sees and solves the content.
+- **Verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean (24 suites /
+  171 tests, including validation, cache invalidation, hashing and the admin→learner e2e).
+  All eight SQL suites pass on a fresh PostgreSQL 18 database. The web bundle rendered the
+  lesson, quiz and challenge editors at 390×844 and the new-module form and content library
+  at 360×640; creating a badge through the form, publishing it, and unpublishing it through
+  the confirmation dialog all updated the demo state. Screenshots were captured but not
+  visually reviewed by the model; the editors still need a pass on a real device.
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.

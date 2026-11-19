@@ -26,3 +26,15 @@ export async function writeOffline<T>(key: string, value: T): Promise<void> {
 export async function removeOffline(key: string): Promise<void> {
   await AsyncStorage.removeItem(`${PREFIX}${key}`);
 }
+
+/**
+ * Removes every cached entry whose key starts with `keyPrefix`, e.g.
+ * `module:` clears all module details after an admin edits content.
+ */
+export async function removeOfflinePrefix(keyPrefix: string): Promise<void> {
+  const keys = await AsyncStorage.getAllKeys();
+  const matches = keys.filter((key) => key.startsWith(`${PREFIX}${keyPrefix}`));
+  if (matches.length > 0) {
+    await AsyncStorage.multiRemove(matches);
+  }
+}

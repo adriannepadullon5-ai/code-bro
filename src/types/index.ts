@@ -399,3 +399,104 @@ export interface AdminContentItem {
   status: 'published' | 'draft';
   jsonbData: Record<string, unknown>;
 }
+
+export interface AdminModuleInput {
+  id: string;
+  pathId: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon: string;
+  orderIndex: number;
+  xpReward: number;
+  published: boolean;
+}
+
+export interface AdminQuizInput {
+  id: string;
+  moduleId: string | null;
+  pathId: string | null;
+  slug: string;
+  title: string;
+  description: string;
+  kind: 'module' | 'path';
+  timeLimitSeconds: number | null;
+  passScore: number;
+  xpReward: number;
+  published: boolean;
+}
+
+/** Full question row, including answers. Admin-only. */
+export interface AdminQuestion {
+  id: string;
+  quizId: string;
+  type: QuestionType;
+  prompt: string;
+  codeSnippet: string | null;
+  options: string[] | null;
+  points: number;
+  correctAnswer: string | boolean | null;
+  acceptedAnswers: string[] | null;
+  explanation: string;
+}
+
+export interface AdminQuestionInput {
+  id: string;
+  quizId: string;
+  type: QuestionType;
+  prompt: string;
+  codeSnippet: string | null;
+  options: string[] | null;
+  points: number;
+  correctAnswer: string | boolean | null;
+  acceptedAnswers: string[] | null;
+  explanation: string;
+}
+
+export interface AdminExerciseInput {
+  id: string;
+  moduleId: string;
+  slug: string;
+  title: string;
+  language: CodeLanguage;
+  prompt: string;
+  starterCode: string;
+  hints: string[];
+  xpReward: number;
+  published: boolean;
+}
+
+export interface AdminChallengeInput {
+  id: string;
+  slug: string;
+  title: string;
+  category: ChallengeCategory;
+  difficulty: Difficulty;
+  points: number;
+  prompt: string;
+  payload: ChallengePayload;
+  /** Plain text from the form; hashed before storage. Blank keeps the old hash on edit. */
+  flag: string;
+  acceptedFlags: string[];
+  explanation: string;
+  estimatedMinutes: number;
+  published: boolean;
+}
+
+export interface AdminBadgeInput {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  icon: string;
+  published: boolean;
+}
+
+/** Entities the admin editor can toggle published/draft on. */
+export type AdminPublishEntity =
+  | 'module'
+  | 'lesson'
+  | 'quiz'
+  | 'challenge'
+  | 'exercise'
+  | 'badge';

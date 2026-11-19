@@ -151,15 +151,15 @@ begin
   end if;
 
   begin
-    select flag into v_value from public.challenges where id = 'chal-web-padlock';
-    raise exception 'Reading challenge flags must be denied.';
+    select flag_hash into v_value from public.challenges where id = 'chal-web-padlock';
+    raise exception 'Reading challenge flag hashes must be denied.';
   exception
     when insufficient_privilege then null;
   end;
 
   begin
-    select accepted_flags::text into v_value from public.challenges where id = 'chal-web-padlock';
-    raise exception 'Reading accepted flags must be denied.';
+    select accepted_flag_hashes::text into v_value from public.challenges where id = 'chal-web-padlock';
+    raise exception 'Reading accepted flag hashes must be denied.';
   exception
     when insufficient_privilege then null;
   end;
