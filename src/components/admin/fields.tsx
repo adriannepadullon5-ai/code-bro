@@ -329,7 +329,7 @@ export function ListField({
       <Button
         title={addLabel}
         variant="outline"
-        size="sm"
+        size="md"
         fullWidth={false}
         icon={<Plus size={16} color={colors.textPrimary} strokeWidth={2} />}
         iconPosition="left"

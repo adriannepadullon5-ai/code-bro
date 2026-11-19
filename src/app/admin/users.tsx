@@ -138,7 +138,7 @@ function DeletionRequestCard({
       <Button
         title="Mark handled"
         variant="outline"
-        size="sm"
+        size="md"
         loading={handling}
         onPress={confirm}
       />

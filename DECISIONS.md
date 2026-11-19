@@ -685,4 +685,31 @@ Screens with no Figma frame are built from the same tokens and patterns:
   from the queue, and the dashboard pending count dropped to zero. Screenshots were captured
   but not visually reviewed by the model; the screen still needs a pass on a real device.
 
+### Milestone (f) — polish and final verification
+
+- **Theme and appearance reuse the student Settings screen.** The admin dashboard links back
+  to Settings and the admin entry lives there, so there is one theme source of truth and no
+  duplicated admin appearance screen. No drawer or extra admin screen exists beyond the
+  approved inventory; the navigation lists only screens that are actually routed.
+- **Touch targets.** Admin editors and the learners view use 44px controls: `IconButton` is
+  44px, picker chips are 44px tall, list remove buttons are 44×44, and admin-only actions
+  that used the 36px small button now use the 44px `md` size.
+- **Accessibility fix.** `Input` now prefers an explicit `accessibilityLabel` over its visual
+  label/placeholder, so the learners search field is announced as “Search learners” instead
+  of its placeholder.
+- **No destructive deletes.** Publishing/unpublishing is the destructive boundary; there is
+  no hard-delete RPC, and deletion requests only clear the review queue.
+- **Final verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean
+  (24 suites / 172 tests, including the admin→learner e2e, form validation, route guard,
+  cache invalidation, flag hashing and the demo admin service). All eight SQL suites pass on
+  a fresh PostgreSQL 18 database (`admin_suite.sql` covers non-admin denial on every admin
+  RPC, admin create/edit/publish, hashed-only flags, audit rows, protected `is_admin`,
+  ordering/validation and learner listing). The web bundle was smoke-tested at 390×844 and
+  360×640 across the dashboard, content library, lesson/quiz/challenge editors, new-module
+  and new-badge forms, publish/unpublish confirmation, the learners view (search and
+  deletion handling) and non-admin deep-link redirects.
+- **Not verified on a real device.** Screenshots were captured but not visually reviewed by
+  the model. Native hardware back, keyboard avoidance, haptics, screen-reader output and a
+  hosted Supabase project with real RLS still need a device pass.
+
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
