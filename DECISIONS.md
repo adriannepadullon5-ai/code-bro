@@ -580,7 +580,8 @@ Screens with no Figma frame are built from the same tokens and patterns:
   audit log, admin RPCs and grants. `supabase/tests/admin_suite.sql` covers non-admin denial
   on every admin RPC, admin create/publish audit flow, duplicate-order rejection and deletion
   handling. All eight SQL suites pass against a throwaway PostgreSQL 18 cluster.
-- Jest is 18 suites / 134 tests, typecheck and lint green after the M9 prep fixes (error-mode
-  backend, offline-sync guard, env mode tests). No M9 client code yet.
+- Jest is 19 suites / 137 tests (M9 prep error-mode backend, offline-sync guard, env mode
+  tests; M9 (b) admin service layer added with its own suite). Typecheck and lint green.
+  No M9 client code yet.
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
