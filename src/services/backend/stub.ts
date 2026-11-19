@@ -25,6 +25,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
       updateProfile: fail('auth.updateProfile'),
     },
     content: {
+      getVersion: fail('content.getVersion'),
       listPaths: fail('content.listPaths'),
       getPath: fail('content.getPath'),
       listModules: fail('content.listModules'),

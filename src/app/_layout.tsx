@@ -23,6 +23,7 @@ import { env, isErrorMode } from '@/services/env';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
 import { useOfflineSync } from '@/hooks/use-offline-sync';
+import { useContentVersionCheck } from '@/hooks/use-content-version';
 import { useSettingsHydrated } from '@/store/use-settings-hydrated';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -102,6 +103,9 @@ function RootNavigator() {
   const status = useAuthStore((state) => state.status);
   const profile = useProfile();
   const onboard = needsOnboarding(profile);
+
+  // Invalidate cached content when an admin changes it while this device runs.
+  useContentVersionCheck();
 
   useEffect(() => {
     if (status === 'loading') return;

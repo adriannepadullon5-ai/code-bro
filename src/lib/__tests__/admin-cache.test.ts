@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { invalidateContentCaches } from '../admin-cache';
 import { readOffline, removeOfflinePrefix, writeOffline } from '../offline-cache';
@@ -37,6 +37,10 @@ describe('invalidateContentCaches', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
     client = new QueryClient();
+  });
+
+  afterEach(() => {
+    client.clear();
   });
 
   it('clears the student content caches in both layers', async () => {

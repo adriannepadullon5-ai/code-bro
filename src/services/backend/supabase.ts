@@ -716,6 +716,13 @@ export function createSupabaseBackend(): Backend {
     },
 
     content: {
+      async getVersion() {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('content_version');
+        if (error) fail('rpc.content_version', error);
+        return Number(data ?? 0);
+      },
+
       async listPaths() {
         const { pathRows, moduleRows, lessonRows, completedLessons } = await loadContent();
         return pathRows

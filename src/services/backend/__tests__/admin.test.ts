@@ -39,6 +39,17 @@ describe('demo admin service', () => {
     expect(session.profile.isAdmin).toBe(true);
   });
 
+  it('changes the content version after an admin content write', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    const before = await backend.content.getVersion();
+    await backend.admin.setPublished('module', 'mod-phishing', false);
+    const after = await backend.content.getVersion();
+
+    expect(after).not.toBe(before);
+  });
+
   it('denies every admin read and write to a non-admin account', async () => {
     const backend = makeBackend();
     await signInSeeded(backend);

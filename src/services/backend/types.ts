@@ -51,6 +51,8 @@ export interface AuthService {
 }
 
 export interface ContentService {
+  /** Monotonic server-side counter bumped by every content write. */
+  getVersion(): Promise<number>;
   listPaths(): Promise<LearningPath[]>;
   getPath(pathId: string): Promise<LearningPath | null>;
   listModules(pathId: string): Promise<LearningModule[]>;

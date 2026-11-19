@@ -714,16 +714,16 @@ Screens with no Figma frame are built from the same tokens and patterns:
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
 
-### M9 plan disposition (superseded)
+### M9 plan disposition
 
-`M9_PLAN.md` was an early, unapproved proposal. It has been removed; the
-milestones (a)–(f) above and the shipped schema are the record of what M9
-actually does. Two proposals in that file were explicitly **not** implemented:
+`M9_PLAN.md` was an early proposal that has been removed; the milestones
+(a)–(f) above and the shipped schema are the record of what M9 actually does.
+The approved M9 requirements included a lightweight `content_version` (item 5
+of the revised plan). It was missed during the first acceptance pass and is now
+implemented (see “Content version and cache freshness” below).
 
-- **`content_version()` / `content_versions` / `profiles.content_version`** —
-  never approved or built. There is no version-gating table, column, RPC or
-  banner. Offline cache invalidation is implemented client-side in
-  `src/lib/admin-cache.ts` (milestone (d)).
+One proposal from that file was explicitly **not** implemented:
+
 - **`current_setting('request.jwt.claim.sub')` in `list_challenge_hints()`** —
   the plan described this as a fix, but it compared a uuid to text. The shipped
   function uses `auth.uid()`; the WIP change was reverted in `2fb95de`.
@@ -736,13 +736,42 @@ security-definer admin RPCs, with no client table grants (milestone (a)).
 
 - **Existing-project migration.** `supabase/migrations/m9_admin.sql` contains
   only the M9 delta (hashed flags, publish columns, ordering indexes, quiz
-  column grants, `admin_audit_log`, `is_admin()`, admin RPCs and grants). It was
-  applied twice to a PostgreSQL 18 database loaded from
+  column grants, `admin_audit_log`, `is_admin()`, admin RPCs, `content_version`
+  and grants). It was applied twice to a PostgreSQL 18 database loaded from
   `39a514a:supabase/schema.sql` + `39a514a:supabase/seed.sql`; the second run
   was a clean no-op. All eight SQL suites passed on that migrated database, and
   all eight also passed after loading the current `supabase/schema.sql` +
-  `supabase/seed.sql` into a fresh database. `content_version` is deliberately
-  absent (see the plan disposition above).
+  `supabase/seed.sql` into a fresh database.
+- **Content version and cache freshness.** A student’s phone now learns that
+  admin content changed from a single server counter rather than from a local
+  TTL. `public.content_versions` holds one row; statement-level triggers on
+  `paths`, `modules`, `lessons`, `quizzes`, `quiz_questions`, `challenges`,
+  `challenge_hints`, `exercises` and `badges` bump it on every insert, update
+  or delete. `public.content_version()` returns the counter to `anon` and
+  `authenticated`; the table itself has RLS enabled and no client grants.
+  `src/lib/content-version.ts` compares the RPC result with the last value
+  stored in AsyncStorage (`codebro.content.version`); on a change it clears the
+  offline content prefixes and invalidates the student query keys through
+  `invalidateContentCaches()`. A first successful check also clears any cache
+  left by an older app version that had no counter, then records the baseline. `src/hooks/use-content-version.ts` runs the
+  check on mount, on `AppState` `active` (foreground) and on an
+  `expo-network` reconnect, and is mounted by `src/app/_layout.tsx`.
+  The offline cache itself has no TTL, and `useOfflineQuery` deliberately
+  returns an AsyncStorage entry before calling the backend. Its 5-minute
+  `staleTime` (60 seconds for ordinary queries) therefore does **not** force a
+  server fetch while an offline entry exists. The version check is what makes
+  an admin change visible: launch, foreground or reconnect compares the
+  counter, clears the offline prefixes and invalidates the student queries, so
+  the next query run reaches the backend. Covered by
+  `src/lib/__tests__/content-version.test.ts`,
+  `src/hooks/__tests__/use-content-version.test.tsx`, the demo admin test and
+  `supabase/tests/admin_suite.sql`.
+- **Flag hashing uses built-in SHA-256.** `submit_challenge_flag()`,
+  `challenge_flag_hash()` and the one-time M9 flag migration call
+  `sha256(convert_to(..., 'UTF8'))`; no pgcrypto `digest()` call runs under
+  `search_path = public`, and `schema.sql` no longer creates the extension.
+  The output is byte-identical to the previous `digest(..., 'sha256')` for the
+  same UTF-8 text.
 - **Config error screen.** `src/components/config-error-screen.tsx` is rendered
   by `src/app/_layout.tsx` when `backendMode === 'error'` (Supabase requested
   but URL/anon key missing). It lists the missing variables instead of falling
@@ -764,7 +793,7 @@ security-definer admin RPCs, with no client table grants (milestone (a)).
   their JSON results; the admin suite also asserts the save result has no hash
   keys, and the stored values are checked directly in SQL.
 - **Verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean
-  (26 suites / 177 tests). All eight SQL suites pass both on the M8→M9
+  (28 suites / 186 tests). All eight SQL suites pass both on the M8→M9
   migration path and on a fresh schema. The web bundle was previously
   smoke-tested at 390×844 and 360×640; native-device checks (hardware back,
   keyboard avoidance, haptics, screen reader) remain unverified.

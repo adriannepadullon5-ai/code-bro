@@ -155,6 +155,20 @@ function seedContent(): DemoContent {
   };
 }
 
+/**
+ * Demo parity for the server's content_version counter: a stable fingerprint
+ * of the seeded content that changes after any admin content write.
+ */
+function contentFingerprint(content: DemoContent): number {
+  const json = JSON.stringify(content);
+  let hash = 2166136261;
+  for (let index = 0; index < json.length; index += 1) {
+    hash ^= json.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
 function emptyProgress(): DemoProgress {
   return {
     completedLessons: [],
@@ -809,6 +823,11 @@ export function createDemoBackend(): Backend {
     },
 
     content: {
+      async getVersion() {
+        const state = await loadState();
+        return contentFingerprint(state.content);
+      },
+
       async listPaths() {
         const state = await loadState();
         const { progress } = await requireSession(state);

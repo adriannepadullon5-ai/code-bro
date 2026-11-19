@@ -431,10 +431,10 @@ begin
     from public.challenges
    where id = 'chal-m9-admin';
 
-  if v_hash <> encode(digest('m9-secret', 'sha256'), 'hex') then
+  if v_hash <> encode(sha256(convert_to('m9-secret', 'UTF8')), 'hex') then
     raise exception 'Challenge flag must be stored as a normalised SHA-256 hash.';
   end if;
-  if not (encode(digest('m9 secret', 'sha256'), 'hex') = any (v_hashes)) then
+  if not (encode(sha256(convert_to('m9 secret', 'UTF8')), 'hex') = any (v_hashes)) then
     raise exception 'Accepted flags must be stored as normalised hashes.';
   end if;
   if exists (
@@ -594,6 +594,59 @@ begin
   begin
     select correct_answer into v_value from public.quiz_questions limit 1;
     raise exception 'Reading quiz answers must be denied.';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
+-- ---------------------------------------------------------------------------
+-- content_version: every content write bumps the counter; clients cannot
+-- read or write the backing table directly.
+-- ---------------------------------------------------------------------------
+set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
+set role authenticated;
+
+do $$
+declare
+  v_before bigint;
+  v_after bigint;
+  v_entity text;
+  v_id text;
+begin
+  select public.content_version() into v_before;
+  if v_before is null then
+    raise exception 'content_version() must return a counter.';
+  end if;
+
+  for v_entity, v_id in
+    select * from (values
+      ('module', 'mod-m9-admin'),
+      ('lesson', 'les-m9-admin-1'),
+      ('quiz', 'quiz-m9-admin'),
+      ('challenge', 'chal-m9-admin'),
+      ('exercise', 'ex-m9-admin'),
+      ('badge', 'badge-m9-admin')
+    ) as entries(entity, id)
+  loop
+    select public.content_version() into v_before;
+    perform public.admin_set_published(v_entity, v_id, false);
+    select public.content_version() into v_after;
+
+    if v_after <= v_before then
+      raise exception 'Publishing % must bump content_version (before %, after %).',
+        v_entity, v_before, v_after;
+    end if;
+  end loop;
+
+  begin
+    update public.content_versions set version = version + 1 where id = 1;
+    raise exception 'Direct content_versions writes must be denied.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    perform 1 from public.content_versions;
+    raise exception 'Direct content_versions reads must be denied.';
   exception when insufficient_privilege then null;
   end;
 end

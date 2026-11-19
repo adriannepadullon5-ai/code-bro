@@ -3,8 +3,6 @@
 -- All progress tables are protected by row level security; the RPCs below are the
 -- only write paths for XP, streaks, quiz grading, flags and hints.
 
-create extension if not exists "pgcrypto";
-
 -- ---------------------------------------------------------------------------
 -- Profiles
 -- ---------------------------------------------------------------------------
@@ -127,12 +125,12 @@ begin
   ) then
     update public.challenges
        set flag_hash = encode(
-             digest(lower(btrim(regexp_replace(flag, '\s+', ' ', 'g'))), 'sha256'),
+             sha256(convert_to(lower(btrim(regexp_replace(flag, '\s+', ' ', 'g'))), 'UTF8')),
              'hex'
            ),
            accepted_flag_hashes = coalesce((
              select array_agg(distinct encode(
-                      digest(lower(btrim(regexp_replace(f, '\s+', ' ', 'g'))), 'sha256'),
+                      sha256(convert_to(lower(btrim(regexp_replace(f, '\s+', ' ', 'g'))), 'UTF8')),
                       'hex'
                     ))
                from unnest(accepted_flags) as f
@@ -946,7 +944,7 @@ begin
   end if;
 
   v_norm := lower(btrim(regexp_replace(coalesce(p_flag, ''), '\s+', ' ', 'g')));
-  v_flag_hash := encode(digest(v_norm, 'sha256'), 'hex');
+  v_flag_hash := encode(sha256(convert_to(v_norm, 'UTF8')), 'hex');
   v_match := v_norm <> '' and (
     v_flag_hash = v_challenge.flag_hash
     or v_flag_hash = any (v_challenge.accepted_flag_hashes)
@@ -1731,7 +1729,7 @@ returns text
 language sql immutable set search_path = public
 as $$
   select encode(
-    digest(lower(btrim(regexp_replace(coalesce(p_flag, ''), '\s+', ' ', 'g'))), 'sha256'),
+    sha256(convert_to(lower(btrim(regexp_replace(coalesce(p_flag, ''), '\s+', ' ', 'g'))), 'UTF8')),
     'hex'
   );
 $$;
@@ -2424,3 +2422,96 @@ end;
 $$;
 
 grant execute on function public.admin_set_published(text, text, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Content version: a single counter bumped by every content-table write.
+-- ---------------------------------------------------------------------------
+-- Students' offline caches are invalidated when this counter changes. The app
+-- reads it through content_version() on launch, foreground and reconnect.
+create table if not exists public.content_versions (
+  id smallint primary key default 1 check (id = 1),
+  version bigint not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.content_versions (id)
+values (1)
+on conflict (id) do nothing;
+
+alter table public.content_versions enable row level security;
+-- Clients read the counter only through content_version(); no table access.
+revoke all on public.content_versions from anon, authenticated;
+
+-- Trigger body: one bump per statement, regardless of rows changed.
+create or replace function public.bump_content_version()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  update public.content_versions
+     set version = version + 1,
+         updated_at = now()
+   where id = 1;
+  return null;
+end;
+$$;
+
+revoke execute on function public.bump_content_version()
+  from public, authenticated, anon;
+
+-- Read RPC used by the app. Public content means anon can read it too.
+create or replace function public.content_version()
+returns bigint
+language sql stable security definer set search_path = public
+as $$
+  select coalesce((select version from public.content_versions where id = 1), 0);
+$$;
+
+revoke execute on function public.content_version() from public;
+grant execute on function public.content_version() to anon, authenticated;
+
+-- Any insert, update or delete of learner-visible content bumps the counter.
+drop trigger if exists content_version_paths on public.paths;
+create trigger content_version_paths
+  after insert or update or delete on public.paths
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_modules on public.modules;
+create trigger content_version_modules
+  after insert or update or delete on public.modules
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_lessons on public.lessons;
+create trigger content_version_lessons
+  after insert or update or delete on public.lessons
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_quizzes on public.quizzes;
+create trigger content_version_quizzes
+  after insert or update or delete on public.quizzes
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_quiz_questions on public.quiz_questions;
+create trigger content_version_quiz_questions
+  after insert or update or delete on public.quiz_questions
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_challenges on public.challenges;
+create trigger content_version_challenges
+  after insert or update or delete on public.challenges
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_challenge_hints on public.challenge_hints;
+create trigger content_version_challenge_hints
+  after insert or update or delete on public.challenge_hints
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_exercises on public.exercises;
+create trigger content_version_exercises
+  after insert or update or delete on public.exercises
+  for each statement execute function public.bump_content_version();
+
+drop trigger if exists content_version_badges on public.badges;
+create trigger content_version_badges
+  after insert or update or delete on public.badges
+  for each statement execute function public.bump_content_version();

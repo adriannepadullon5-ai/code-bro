@@ -361,7 +361,8 @@ not drop the database or re-create your users.
      from pg_proc
     where pronamespace = 'public'::regnamespace
       and proname in ('is_admin', 'admin_dashboard_stats', 'admin_list_users',
-                      'admin_get_audit_log', 'admin_save_lesson');
+                      'admin_get_audit_log', 'admin_save_lesson',
+                      'content_version');
    select column_name
      from information_schema.columns
     where table_schema = 'public' and table_name = 'admin_audit_log';
@@ -370,9 +371,12 @@ not drop the database or re-create your users.
 Fresh projects should keep using `supabase/schema.sql` + `supabase/seed.sql`;
 the migration is only for databases that already contain M8 data.
 
-> M9 does **not** add a `content_versions` table or `content_version()` RPC. That
-> idea appeared in an early, unapproved plan; cache invalidation is handled in
-> the client by `src/lib/admin-cache.ts`.
+> M9 adds a single-row `public.content_versions` counter, bumped by triggers on
+> every content-table write. The `public.content_version()` RPC is checked by
+> the app on launch, foreground and reconnect; when it changes, the offline
+> content cache and student query caches are cleared. Immediate invalidation
+> after an admin write on the same device is still handled by
+> `src/lib/admin-cache.ts`.
 
 ### Make the first admin
 
