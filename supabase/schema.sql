@@ -1299,3 +1299,275 @@ revoke execute on function public.award_xp(uuid, integer, text, text)
 revoke execute on function public.zero_award() from public, authenticated, anon;
 revoke execute on function public.touch_streak(uuid, date) from public, authenticated, anon;
 revoke execute on function public.grant_badge(uuid, text) from public, authenticated, anon;
+
+-- ===========================================================================
+-- M9 — Admin suite: server-side admin enforcement, audit log, content writes
+-- ===========================================================================
+-- Admin access is enforced on the server: every admin RPC below is security
+-- definer, resolves auth.uid() itself and raises `insufficient_privilege`
+-- unless the caller has is_admin = true (checked via the protected
+-- profiles.is_admin column). Hiding admin screens in the client is only a
+-- convenience; these RPCs are the real boundary.
+
+-- Content publish state (drafts are is_published = false).
+alter table public.paths add column if not exists is_published boolean not null default true;
+alter table public.modules add column if not exists is_published boolean not null default true;
+alter table public.lessons add column if not exists is_published boolean not null default true;
+alter table public.quizzes add column if not exists is_published boolean not null default true;
+alter table public.challenges add column if not exists is_published boolean not null default true;
+alter table public.exercises add column if not exists is_published boolean not null default true;
+alter table public.badges add column if not exists is_published boolean not null default true;
+
+-- Admin handling marker for queued deletion requests.
+alter table public.profiles add column if not exists deletion_request_handled_at timestamptz;
+
+-- order_index is unique within a parent (module scope for lessons).
+create unique index if not exists lessons_module_order_uidx on public.lessons (module_id, order_index);
+
+-- Admin audit log: append-only record of admin content and deletion actions.
+create table if not exists public.admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  admin_id uuid not null references public.profiles (id) on delete cascade,
+  action text not null,
+  entity text not null,
+  entity_id text not null,
+  "timestamp" timestamptz not null default now(),
+  "before" jsonb,
+  "after" jsonb
+);
+
+create index if not exists admin_audit_log_entity_idx
+  on public.admin_audit_log (entity, entity_id, "timestamp" desc);
+create index if not exists admin_audit_log_timestamp_idx
+  on public.admin_audit_log ("timestamp" desc);
+
+alter table public.admin_audit_log enable row level security;
+-- The audit log is read only through the admin_get_audit_log RPC; no client
+-- table access is granted (admins read via the security-definer RPC below).
+revoke all on public.admin_audit_log from anon, authenticated;
+
+-- Internal audit writer: only security-definer admin RPCs may call it.
+create or replace function public.admin_audit(
+  p_admin uuid,
+  p_action text,
+  p_entity text,
+  p_entity_id text,
+  p_before jsonb,
+  p_after jsonb
+)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  insert into public.admin_audit_log (admin_id, action, entity, entity_id, "before", "after")
+  values (p_admin, p_action, p_entity, p_entity_id, p_before, p_after);
+end;
+$$;
+
+revoke execute on function public.admin_audit(uuid, text, text, text, jsonb, jsonb)
+  from public, authenticated, anon;
+
+-- Server-side admin predicate: true only when auth.uid() is an admin.
+-- Backed by the protected public.profiles.is_admin column.
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles p where p.id = auth.uid() and p.is_admin);
+$$;
+
+grant execute on function public.is_admin() to authenticated;
+
+-- Admin dashboard stats: real counts from the database plus derived metrics.
+create or replace function public.admin_dashboard_stats()
+returns table (
+  total_users integer,
+  total_lessons integer,
+  total_quizzes integer,
+  total_challenges integer,
+  active_learners integer,
+  completion_rate_pct integer,
+  pending_reviews integer
+)
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+    select
+      (select count(*)::integer from public.profiles),
+      (select count(*)::integer from public.lessons),
+      (select count(*)::integer from public.quizzes),
+      (select count(*)::integer from public.challenges),
+      (select count(distinct user_id)::integer from public.xp_events
+         where created_at >= now() - interval '7 days'),
+      (
+        select coalesce(
+          (100.0 * count(distinct user_id) / greatest((select count(*)::integer from public.profiles), 1))::integer,
+          0
+        )
+        from public.lesson_completions
+      ),
+      (
+        (select count(*)::integer from public.paths where is_published = false)
+        + (select count(*)::integer from public.modules where is_published = false)
+        + (select count(*)::integer from public.lessons where is_published = false)
+        + (select count(*)::integer from public.quizzes where is_published = false)
+        + (select count(*)::integer from public.challenges where is_published = false)
+        + (select count(*)::integer from public.exercises where is_published = false)
+        + (select count(*)::integer from public.badges where is_published = false)
+        + (select count(*)::integer from public.profiles
+             where deletion_requested_at is not null
+               and deletion_request_handled_at is null)
+      )::integer
+    ;
+end;
+$$;
+
+grant execute on function public.admin_dashboard_stats() to authenticated;
+
+-- Admin audit log read: newest-first entries, limited.
+create or replace function public.admin_get_audit_log(p_limit integer default 20)
+returns table (
+  id uuid,
+  admin_id uuid,
+  action text,
+  entity text,
+  entity_id text,
+  "timestamp" timestamptz,
+  "before" jsonb,
+  "after" jsonb
+)
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_column
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+    select a.id, a.admin_id, a.action, a.entity, a.entity_id, a."timestamp", a."before", a."after"
+      from public.admin_audit_log a
+     order by a."timestamp" desc
+     limit greatest(p_limit, 1);
+end;
+$$;
+
+grant execute on function public.admin_get_audit_log(integer) to authenticated;
+
+-- Admin content write: create or update a lesson (with its publish state).
+-- Every admin write appends an admin_audit_log row within the same transaction.
+create or replace function public.admin_save_lesson(
+  p_id text,
+  p_module_id text,
+  p_slug text,
+  p_title text,
+  p_summary text,
+  p_content jsonb,
+  p_order_index integer,
+  p_estimated_minutes integer,
+  p_xp_reward integer,
+  p_published boolean
+)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_lesson public.lessons%rowtype;
+  v_before jsonb;
+  v_after jsonb;
+  v_existed boolean;
+  v_action text;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_module_id is null or not exists (select 1 from public.modules m where m.id = p_module_id) then
+    raise exception 'Lesson module not found';
+  end if;
+  if p_order_index is null or p_order_index < 1 then
+    raise exception 'Lesson order_index must be a positive integer';
+  end if;
+  if p_estimated_minutes is null or p_estimated_minutes < 1 then
+    raise exception 'Estimated minutes must be at least 1';
+  end if;
+  if p_xp_reward is null or p_xp_reward < 0 then
+    raise exception 'XP reward cannot be negative';
+  end if;
+
+  select exists (select 1 from public.lessons l where l.id = p_id) into v_existed;
+  v_before := null;
+  if v_existed then
+    select to_jsonb(l) into v_before from public.lessons l where l.id = p_id;
+  end if;
+
+  if v_existed then
+    update public.lessons
+       set module_id = p_module_id,
+           slug = p_slug,
+           title = p_title,
+           summary = p_summary,
+           content = coalesce(p_content, '[]'::jsonb),
+           order_index = p_order_index,
+           estimated_minutes = p_estimated_minutes,
+           xp_reward = p_xp_reward,
+           is_published = p_published
+     where id = p_id;
+  else
+    insert into public.lessons
+      (id, module_id, slug, title, summary, content, order_index, estimated_minutes, xp_reward, is_published)
+    values
+      (p_id, p_module_id, p_slug, p_title, p_summary, coalesce(p_content, '[]'::jsonb), p_order_index, p_estimated_minutes, p_xp_reward, p_published);
+  end if;
+
+  select * into v_lesson from public.lessons where id = p_id;
+  v_after := to_jsonb(v_lesson);
+  v_action := case when v_existed then 'content_updated' else 'content_created' end;
+
+  perform public.admin_audit(auth.uid(), v_action, 'lesson', p_id, v_before, v_after);
+
+  return v_after;
+end;
+$$;
+
+grant execute on function public.admin_save_lesson(
+  text, text, text, text, text, jsonb, integer, integer, integer, boolean
+) to authenticated;
+
+-- Admin handles a queued account-deletion request (mark handled; no erasure).
+create or replace function public.admin_handle_deletion_request(p_user uuid)
+returns timestamptz
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_handled_at timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  update public.profiles
+     set deletion_request_handled_at = now()
+   where id = p_user
+     and deletion_requested_at is not null;
+
+  perform public.admin_audit(
+    auth.uid(),
+    'deletion_request_handled',
+    'profile',
+    p_user::text,
+    null,
+    jsonb_build_object('handled_at', now())
+  );
+
+  return now();
+end;
+$$;
+
+grant execute on function public.admin_handle_deletion_request(uuid) to authenticated;

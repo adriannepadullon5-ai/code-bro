@@ -543,4 +543,44 @@ Screens with no Figma frame are built from the same tokens and patterns:
 - Jest is 17 suites / 122 tests (added offline cache/queue suites and the `LevelUpBanner`
   suite). Typecheck, lint and Jest are green; all seven SQL suites pass against a throwaway
   PostgreSQL 18 cluster (M8 changed no SQL).
+
+## M9 — Admin suite
+
+### Scope decisions (approved intake)
+
+- Admin entry: in-app only for users with `is_admin = true` (set via the Supabase dashboard
+  on `public.profiles.is_admin`; clients cannot self-assign). Deep-links to admin routes
+  redirect non-admins. Hiding screens is a convenience only — the server enforces.
+- Editors (lesson, quiz, question, exercise, challenge, badge) are built as Module-editor
+  extensions reusing the module editor pattern and the student design tokens. Recorded as
+  "not in Figma".
+- Pending reviews = draft content (`is_published = false`) + unhandled account-deletion
+  requests (`deletion_requested_at` set and `deletion_request_handled_at` still null).
+
+### Security rules (implemented in M9 SQL milestone)
+
+- `public.admin_audit_log` table (admin id, action, entity, entity id, timestamp, before /
+  after jsonb) with an internal security-definer `admin_audit` writer; every admin write
+  appends one row. No client grants on the table (RLS enabled, no client policy); reads go
+  through the admin-only `admin_get_audit_log` RPC.
+- Admin RPCs (`admin_dashboard_stats`, `admin_get_audit_log`, `admin_save_lesson`,
+  `admin_handle_deletion_request`) are security definer with `set search_path = public` and
+  raise `insufficient_privilege` unless `public.is_admin()` (auth.uid() + protected
+  `profiles.is_admin`) is true.
+
+### Analytics decisions
+
+- Active learner = any `xp_events` row in the last 7 days.
+- Completion rate = share of users with at least one lesson completion.
+
+### Verification
+
+- `supabase/schema.sql` (M9) adds content `is_published` columns (default true), profiles
+  `deletion_request_handled_at`, the unique lesson `order_index` index per module, the admin
+  audit log, admin RPCs and grants. `supabase/tests/admin_suite.sql` covers non-admin denial
+  on every admin RPC, admin create/publish audit flow, duplicate-order rejection and deletion
+  handling. All eight SQL suites pass against a throwaway PostgreSQL 18 cluster.
+- Jest is 18 suites / 134 tests, typecheck and lint green after the M9 prep fixes (error-mode
+  backend, offline-sync guard, env mode tests). No M9 client code yet.
+
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
