@@ -364,7 +364,9 @@ security-definer RPCs, so a client cannot grant itself XP — and the internal h
 (`award_xp`, `grant_badge`, `touch_streak`, `zero_award`) are additionally revoked
 from the `authenticated` role so a client cannot call them directly. Challenge flags,
 accepted answers and explanations are not granted to `authenticated` at all, and
-hint text is released only through `list_challenge_hints` after a paid reveal.`seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
+hint text is released only through `list_challenge_hints` after a paid reveal.
+
+`seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
 
 ## Manual checklist (real-Supabase walkthrough)
 

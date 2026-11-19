@@ -10,6 +10,22 @@ import { getBackend } from '@/services/backend';
  */
 export function useOfflineSync() {
   useEffect(() => {
-    void flushOfflineQueue(getBackend());
+    let cancelled = false;
+
+    const run = async () => {
+      if (cancelled) return;
+      try {
+        const backend = getBackend();
+        await flushOfflineQueue(backend);
+      } catch {
+        // Backend is not configured (error mode) or unreachable; nothing to sync.
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 }
