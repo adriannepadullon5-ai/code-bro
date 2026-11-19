@@ -564,6 +564,7 @@ Screens with no Figma frame are built from the same tokens and patterns:
   appends one row. No client grants on the table (RLS enabled, no client policy); reads go
   through the admin-only `admin_get_audit_log` RPC.
 - Every admin RPC (`admin_dashboard_stats`, `admin_get_audit_log`, `admin_list_content`,
+  `admin_list_users`,
   `admin_save_*`, `admin_set_published`, `admin_get_quiz_questions`,
   `admin_handle_deletion_request`) is security definer with `set search_path = public` and
   raises `insufficient_privilege` unless `public.is_admin()` (auth.uid() + protected
@@ -656,5 +657,32 @@ Screens with no Figma frame are built from the same tokens and patterns:
   at 360×640; creating a badge through the form, publishing it, and unpublishing it through
   the confirmation dialog all updated the demo state. Screenshots were captured but not
   visually reviewed by the model; the editors still need a pass on a real device.
+
+### Milestone (e) — learners and deletion requests
+
+- **Users view data comes from one admin-only RPC.** `admin_list_users(p_search)` returns
+  display name, level, XP, current streak, completed lessons, published-lesson total, join
+  date, the deletion-request timestamps and `is_admin`. It deliberately omits email and any
+  write surface: admins can review accounts, never impersonate a learner or edit XP. Search
+  matches display names only (`ilike`), and rows with an open request sort first.
+- **Progress is derived, not stored.** Completed lessons are counted from
+  `lesson_completions`; the denominator is the number of published lessons, so the same
+  numbers hold after content is unpublished. A learner with zero completions still appears.
+- **Handling a request does not delete anything.** `admin_handle_deletion_request` only
+  stamps `deletion_request_handled_at` and appends an audit row, matching the Settings copy
+  (“support will confirm before anything is erased”). The confirmation dialog says the same
+  thing, and the request disappears from the queue once handled.
+- **No XP or role editing.** `is_admin` stays dashboard/SQL only and XP is earned through the
+  gamification RPCs; the users view has no controls for either.
+- **Demo parity.** The demo backend derives the same rows from `DemoState` (published lesson
+  count, per-user progress), sorts open requests first and clears the request on handling.
+  `src/services/backend/__tests__/admin.test.ts` covers non-admin denial, search, derived
+  progress and the pending → handled transition.
+- **Verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean (24 suites /
+  172 tests); all eight SQL suites pass on a fresh PostgreSQL 18 database. The web bundle
+  rendered `/admin/users` at 390×844 and 360×640: search filtered to one learner, the open
+  deletion request showed the confirmation dialog, marking it handled removed the request
+  from the queue, and the dashboard pending count dropped to zero. Screenshots were captured
+  but not visually reviewed by the model; the screen still needs a pass on a real device.
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.

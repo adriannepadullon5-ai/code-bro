@@ -391,6 +391,7 @@ Run this walkthrough against your real Supabase project to verify the full flow:
     - Create or edit a module, lesson, quiz, question, exercise, challenge or badge. Every form validates required fields, unique order slots per parent, quiz questions before publishing, and challenge flags.
     - Challenge flags are typed once and stored as SHA-256 hashes. The admin UI never shows an existing flag or a quiz answer outside the question editor.
     - Unpublishing asks for confirmation and keeps learner progress. Saving an edit clears the offline content cache and invalidates the student queries.
+    - **Learners** lists every account with display name, level, XP, streak, lesson progress and join date, and searches by display name. Admins can mark an account-deletion request handled after a confirmation; the request is cleared but the account and progress are left untouched. There is no impersonation and no XP editing.
     - Sign in as a non-admin and deep-link to `/admin`; the app redirects to the student home, and the server rejects admin RPCs regardless.
 
 ## Scripts

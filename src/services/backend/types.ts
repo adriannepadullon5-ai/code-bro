@@ -12,6 +12,7 @@ import type {
   AdminQuestionInput,
   AdminQuizInput,
   AdminStats,
+  AdminUserRow,
   AuthCredentials,
   AuthSession,
   Badge,
@@ -113,6 +114,8 @@ export interface AdminService {
   saveChallenge(input: AdminChallengeInput): Promise<AdminContentItem>;
   saveBadge(input: AdminBadgeInput): Promise<AdminContentItem>;
   setPublished(entity: AdminPublishEntity, id: string, published: boolean): Promise<AdminContentItem>;
+  /** Learner rows for the users view; search matches display names. */
+  listUsers(search?: string): Promise<AdminUserRow[]>;
   handleDeletionRequest(userId: string): Promise<void>;
 }
 

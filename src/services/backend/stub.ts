@@ -71,6 +71,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
       saveChallenge: fail('admin.saveChallenge'),
       saveBadge: fail('admin.saveBadge'),
       setPublished: fail('admin.setPublished'),
+      listUsers: fail('admin.listUsers'),
       handleDeletionRequest: fail('admin.handleDeletionRequest'),
     },
   };

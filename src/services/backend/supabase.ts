@@ -14,6 +14,7 @@ import type {
   AdminQuestionInput,
   AdminQuizInput,
   AdminStats,
+  AdminUserRow,
   Badge,
   Challenge,
   ChallengeCategory,
@@ -205,6 +206,20 @@ type AdminContentRow = {
   title: string;
   status: string;
   jsonb_data: unknown;
+};
+
+type AdminUserDataRow = {
+  id: string;
+  display_name: string;
+  level: number;
+  xp: number;
+  streak_current: number;
+  lessons_completed: number;
+  lessons_total: number;
+  joined_at: string;
+  deletion_requested_at: string | null;
+  deletion_request_handled_at: string | null;
+  is_admin: boolean;
 };
 
 function fail(scope: string, error: { message: string } | null): never {
@@ -1398,6 +1413,28 @@ export function createSupabaseBackend(): Backend {
           });
           if (error) fail('rpc.admin_set_published', error);
           return adminItemFrom(entity, jsonData<unknown>(data, 'rpc.admin_set_published'));
+        },
+
+        async listUsers(search = ''): Promise<AdminUserRow[]> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_list_users', {
+            p_search: search,
+          });
+          if (error) fail('rpc.admin_list_users', error);
+          const rows = (data ?? []) as AdminUserDataRow[];
+          return rows.map((row) => ({
+            id: String(row.id),
+            displayName: String(row.display_name),
+            level: Number(row.level),
+            xp: Number(row.xp),
+            streakCurrent: Number(row.streak_current),
+            lessonsCompleted: Number(row.lessons_completed),
+            lessonsTotal: Number(row.lessons_total),
+            joinedAt: String(row.joined_at),
+            deletionRequestedAt: row.deletion_requested_at ?? null,
+            deletionRequestHandledAt: row.deletion_request_handled_at ?? null,
+            isAdmin: Boolean(row.is_admin),
+          }));
         },
 
         async handleDeletionRequest(userId: string): Promise<void> {

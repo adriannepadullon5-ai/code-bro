@@ -1504,6 +1504,60 @@ $$;
 
 grant execute on function public.admin_get_audit_log(integer) to authenticated;
 
+-- Admin learner list: display name, level, XP, streak, lesson progress, join
+-- date and the deletion-request state. Deliberately no email or XP editing:
+-- admins can see and handle requests, never impersonate a learner.
+create or replace function public.admin_list_users(p_search text default '')
+returns table (
+  id uuid,
+  display_name text,
+  level integer,
+  xp integer,
+  streak_current integer,
+  lessons_completed integer,
+  lessons_total integer,
+  joined_at timestamptz,
+  deletion_requested_at timestamptz,
+  deletion_request_handled_at timestamptz,
+  is_admin boolean
+)
+language plpgsql security definer set search_path = public
+as $$
+#variable_conflict use_column
+declare
+  v_search text := nullif(btrim(coalesce(p_search, '')), '');
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  return query
+    select
+      p.id,
+      p.display_name,
+      p.level,
+      p.xp,
+      p.streak_current,
+      (select count(*)::integer
+         from public.lesson_completions lc
+        where lc.user_id = p.id),
+      (select count(*)::integer from public.lessons l where l.is_published),
+      p.created_at,
+      p.deletion_requested_at,
+      p.deletion_request_handled_at,
+      p.is_admin
+    from public.profiles p
+    where v_search is null
+       or p.display_name ilike '%' || v_search || '%'
+    order by
+      (p.deletion_requested_at is not null
+        and p.deletion_request_handled_at is null) desc,
+      p.display_name asc;
+end;
+$$;
+
+grant execute on function public.admin_list_users(text) to authenticated;
+
 -- Admin content write: create or update a lesson (with its publish state).
 -- Every admin write appends an admin_audit_log row within the same transaction.
 create or replace function public.admin_save_lesson(

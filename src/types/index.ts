@@ -366,6 +366,24 @@ export interface AdminAuditEntry {
   after: Record<string, unknown> | null;
 }
 
+/**
+ * One learner row in the admin users view. Deliberately limited to what admins
+ * need for support: no email, no XP editing and no impersonation.
+ */
+export interface AdminUserRow {
+  id: string;
+  displayName: string;
+  level: number;
+  xp: number;
+  streakCurrent: number;
+  lessonsCompleted: number;
+  lessonsTotal: number;
+  joinedAt: string;
+  deletionRequestedAt: string | null;
+  deletionRequestHandledAt: string | null;
+  isAdmin: boolean;
+}
+
 export interface AdminContentInput {
   id: string;
   moduleId: string;

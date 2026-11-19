@@ -52,6 +52,7 @@ describe('demo admin service', () => {
     await expect(backend.admin.getDashboardStats()).rejects.toThrow('Admin access required.');
     await expect(backend.admin.getAuditLog(5)).rejects.toThrow('Admin access required.');
     await expect(backend.admin.listContent('lesson')).rejects.toThrow('Admin access required.');
+    await expect(backend.admin.listUsers('Maya')).rejects.toThrow('Admin access required.');
     await expect(
       backend.admin.saveLesson({
         id: 'les-denied',
@@ -116,6 +117,32 @@ describe('demo admin service', () => {
     // Drafts stay invisible to learners.
     const draft = await backend.content.getLesson('les-m9-admin-1');
     expect(draft).toBeNull();
+  });
+
+  it('lists learners with progress and surfaces open deletion requests', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    const all = await backend.admin.listUsers();
+    const maya = all.find((row) => row.displayName === 'Maya Chen');
+    expect(maya).toBeDefined();
+    expect(maya?.isAdmin).toBe(true);
+    expect(maya?.lessonsCompleted).toBeGreaterThan(0);
+    expect(maya?.lessonsTotal).toBeGreaterThanOrEqual(maya?.lessonsCompleted ?? 0);
+    expect(maya?.joinedAt).toBeTruthy();
+
+    const search = await backend.admin.listUsers('maya');
+    expect(search.map((row) => row.displayName)).toEqual(['Maya Chen']);
+    await expect(backend.admin.listUsers('nobody')).resolves.toEqual([]);
+
+    await backend.auth.requestAccountDeletion();
+    const pending = await backend.admin.listUsers();
+    expect(pending[0]?.displayName).toBe('Maya Chen');
+    expect(pending[0]?.deletionRequestedAt).toBeTruthy();
+
+    await backend.admin.handleDeletionRequest('demo-maya');
+    const handled = await backend.admin.listUsers();
+    expect(handled[0]?.deletionRequestedAt).toBeNull();
   });
 
   it('handles a deletion request through the admin interface and records the audit entry', async () => {

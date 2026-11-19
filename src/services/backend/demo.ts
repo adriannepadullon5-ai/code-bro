@@ -47,6 +47,7 @@ import type {
   AdminQuestionInput,
   AdminQuizInput,
   AdminStats,
+  AdminUserRow,
   AuthCredentials,
   AuthSession,
   Badge,
@@ -1776,6 +1777,41 @@ export function createDemoBackend(): Backend {
           );
           await persist(state);
           return adminItem(entity, id, match.title, published, after?.data ?? {});
+        },
+
+        async listUsers(search = ''): Promise<AdminUserRow[]> {
+          const state = await loadState();
+          await requireAdmin(state);
+          const query = search.trim().toLowerCase();
+          const lessonsTotal = state.content.lessons.filter(
+            (lesson) => lesson.isPublished,
+          ).length;
+          return Object.values(state.users)
+            .map((user) => {
+              const progress = state.progress[user.profile.email] ?? emptyProgress();
+              return {
+                id: user.profile.id,
+                displayName: user.profile.displayName,
+                level: user.profile.level,
+                xp: user.profile.xp,
+                streakCurrent: user.profile.streakCurrent,
+                lessonsCompleted: progress.completedLessons.length,
+                lessonsTotal,
+                joinedAt: user.profile.createdAt,
+                deletionRequestedAt: user.profile.deletionRequestedAt,
+                deletionRequestHandledAt: null,
+                isAdmin: Boolean(user.profile.isAdmin),
+              };
+            })
+            .filter(
+              (row) => query === '' || row.displayName.toLowerCase().includes(query),
+            )
+            .sort((a, b) => {
+              const aPending = a.deletionRequestedAt ? 1 : 0;
+              const bPending = b.deletionRequestedAt ? 1 : 0;
+              if (aPending !== bPending) return bPending - aPending;
+              return a.displayName.localeCompare(b.displayName);
+            });
         },
 
         async handleDeletionRequest(userId: string): Promise<void> {

@@ -67,7 +67,7 @@ export function Input({
           secureTextEntry={isSecure ? hidden : false}
           placeholderTextColor={colors.textTertiary}
           selectionColor={colors.brandPrimary}
-          accessibilityLabel={label ?? rest.placeholder}
+          accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
           onFocus={(event) => {
             setFocused(true);
             onFocus?.(event);

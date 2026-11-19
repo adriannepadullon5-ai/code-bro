@@ -51,6 +51,12 @@ begin
   end;
 
   begin
+    execute 'select * from public.admin_list_users(''M9'')';
+    raise exception 'Admin user list must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
     select public.admin_save_lesson(
       'les-m9-nope', 'mod-phishing', 'm9-nope', 'Nope', 'Nope',
       '[]'::jsonb, 98, 5, 40, true
@@ -165,13 +171,47 @@ begin
 end
 $$;
 
+-- Admin learner list: open requests surface, search filters by display name and
+-- progress totals come from published lessons.
 set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
 set role authenticated;
 
 do $$
 declare
+  v_user record;
+  v_rows integer;
+  v_total integer;
+begin
+  select * into v_user from public.admin_list_users('M9 Student');
+  if v_user.display_name <> 'M9 Student' then
+    raise exception 'Admin user search must match the display name, got %.', v_user.display_name;
+  end if;
+  if v_user.deletion_requested_at is null or v_user.deletion_request_handled_at is not null then
+    raise exception 'Admin user list must surface the open deletion request.';
+  end if;
+
+  select count(*) into v_total from public.lessons where is_published;
+  if v_user.lessons_total <> v_total then
+    raise exception 'Admin user list lessons_total must be %, got %.', v_total, v_user.lessons_total;
+  end if;
+
+  select count(*) into v_rows from public.admin_list_users('no-such-learner');
+  if v_rows <> 0 then
+    raise exception 'Admin user search must filter non-matches, got %.', v_rows;
+  end if;
+
+  select count(*) into v_rows from public.admin_list_users('');
+  if v_rows < 2 then
+    raise exception 'Admin user list must return every learner, got %.', v_rows;
+  end if;
+end
+$$;
+
+do $$
+declare
   v_handled timestamptz;
   v_stats record;
+  v_user record;
   v_rows integer;
   v_action text;
 begin
@@ -190,6 +230,11 @@ begin
   select * into v_stats from public.admin_dashboard_stats();
   if v_stats.pending_reviews <> 0 then
     raise exception 'Pending reviews must be 0 after handling the deletion request, got %.', v_stats.pending_reviews;
+  end if;
+
+  select * into v_user from public.admin_list_users('M9 Student');
+  if v_user.deletion_request_handled_at is null then
+    raise exception 'Handled deletion requests must stop counting as open in the learner list.';
   end if;
 end
 $$;

@@ -193,6 +193,20 @@ export default function AdminDashboardScreen() {
             <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
           </View>
         </Card>
+        <Card padded={false} onPress={() => router.push('/admin/users')}>
+          <View style={styles.linkRow}>
+            <View style={[styles.iconCircle, { backgroundColor: colors.successSoft }]}>
+              <Users size={18} color={colors.success} strokeWidth={1.8} />
+            </View>
+            <View style={styles.linkCopy}>
+              <Text variant="bodyMedium">Learners</Text>
+              <Text variant="caption" color="textSecondary">
+                Progress, search and account-deletion requests
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
+          </View>
+        </Card>
 
         <View style={styles.sectionHead}>
           <Text variant="subtitle">Recent admin activity</Text>
