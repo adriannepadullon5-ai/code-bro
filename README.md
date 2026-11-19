@@ -291,19 +291,26 @@ Press `a` for Android, `i` for iOS (macOS) or `w` for web.
 
 ## Environment
 
-The app runs with **no configuration** by default (demo mode). All backend access
-goes through one interface (`src/services/backend`), so switching is env-only:
+All backend access goes through one interface (`src/services/backend`), so
+switching is env-only:
 
 ```dotenv
 # .env
-EXPO_PUBLIC_BACKEND_MODE=demo        # or "supabase"
 EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_ANON_KEY=
+# Optional: "supabase" or "demo". Inferred as "supabase" when both keys are set.
+EXPO_PUBLIC_BACKEND_MODE=
 ```
 
-If `EXPO_PUBLIC_BACKEND_MODE=supabase` but the URL/key are missing, the app shows
-a configuration error screen listing the missing variables instead of silently
-falling back to demo mode.
+| Configuration | Result |
+|---|---|
+| Both Supabase keys set (mode unset or `supabase`) | Supabase backend |
+| `EXPO_PUBLIC_BACKEND_MODE=demo` | Offline demo backend; every screen header shows a **Demo mode** label |
+| No Supabase keys and no explicit `demo` | Configuration error screen listing the missing variables |
+| Unrecognized `EXPO_PUBLIC_BACKEND_MODE` value | Configuration error screen |
+
+A build never falls back to demo mode. Demo mode is only active when
+`EXPO_PUBLIC_BACKEND_MODE=demo` is set explicitly.
 
 Never commit `.env` or real keys. `.env.example` documents every variable.
 
@@ -311,8 +318,10 @@ Never commit `.env` or real keys. `.env.example` documents every variable.
 
 1. Create a Supabase project.
 2. In the SQL editor, run `supabase/schema.sql`, then `supabase/seed.sql`.
-3. Copy the project URL and anon key into `.env` and set
-   `EXPO_PUBLIC_BACKEND_MODE=supabase`.
+3. Copy the project URL and anon key into `.env` (`EXPO_PUBLIC_SUPABASE_URL`,
+   `EXPO_PUBLIC_SUPABASE_ANON_KEY`). `EXPO_PUBLIC_BACKEND_MODE` is optional:
+   Supabase is inferred when both keys are present, and a missing key shows the
+   configuration error screen either way.
 4. For local development, turn **off** email confirmation under
    *Authentication → Providers → Email*, or confirm the address before signing in.
    With confirmation on, sign-up returns no session and the app shows
@@ -403,9 +412,10 @@ then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
 4. **Set environment variables** — add the project URL and anon key to your `.env`:
    
    ```dotenv
-   EXPO_PUBLIC_BACKEND_MODE=supabase
    EXPO_PUBLIC_SUPABASE_URL=<your-project-url>
    EXPO_PUBLIC_SUPABASE_ANON_KEY=<your-anon-key>
+   # Optional; inferred when both keys are set.
+   EXPO_PUBLIC_BACKEND_MODE=supabase
    ```
    
    Then restart the dev server: `npx expo start -c`
@@ -414,18 +424,27 @@ then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
    - SQL: `update public.profiles set is_admin = true where email = 'you@example.com';`
    - This is the only way an admin account is created — clients cannot edit this field.
    - In demo mode the seeded `maya.chen@example.com` account is already an admin.
-6. **For EAS builds** — add the same two env vars to your EAS project:
-   
+6. **For EAS builds** — add the Supabase variables to your EAS project. Only
+   these two are required:
+
    ```bash
    npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_URL <value>
    npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
    ```
-   (The older `eas secret:create` is deprecated; use `eas env:create` with the new EAS CLI.)
+
+   `EXPO_PUBLIC_BACKEND_MODE` is optional. Set it to `supabase` if you want the
+   intent recorded explicitly; a build with no Supabase variables shows the
+   configuration error screen, never demo mode. Use `--environment preview` /
+   `--environment production` to match the profile, or add each variable to both
+   environments. (The older `eas secret:create` is deprecated; use
+   `eas env:create` with the new EAS CLI.)
 7. **Build and test** — run `npx eas-cli@latest build -p android --profile preview` to create the APK.
    The app will connect to your real Supabase project, enabling real accounts, real leaderboard data,
    and admin edits reaching students.
-8. **Password-reset redirect** — if you want password resets to go somewhere specific, configure
-   *Authentication → URL Configuration* in the Supabase dashboard to set the `redirect_to` URL.
+8. **Password-reset redirect** — set *Authentication → URL Configuration → Site URL*
+   and add the same URL to *Redirect URLs*. Supabase sends reset links there; the
+   app currently shows a "check your inbox" screen and does not consume the
+   recovery token itself, so point this at a page you control.
 
 `schema.sql` creates the tables, RLS policies, triggers and RPCs. Progress tables
 are readable only by their owner; XP, levels, streaks, badges and admin flags are
@@ -437,6 +456,28 @@ accepted answers and explanations are not granted to `authenticated` at all, and
 hint text is released only through `list_challenge_hints` after a paid reveal.
 
 `seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
+
+## Supabase dashboard release checklist
+
+Do these in the Supabase dashboard before real students use the app:
+
+- [ ] **Email confirmation ON** — *Authentication → Providers → Email → Confirm email*.
+      Keep it off only for local testing.
+- [ ] **Minimum password length 12** — *Authentication → Providers → Email → Password settings*.
+      This matches the client-side validation.
+- [ ] **Password-reset redirect URL** — *Authentication → URL Configuration*: set
+      *Site URL* and add it to *Redirect URLs*. The app shows a "check your inbox"
+      screen and does not consume the recovery token, so use a page you control.
+- [ ] **CAPTCHA / attack protection** — *Authentication → Attack Protection*. Enable
+      CAPTCHA (Turnstile/hCaptcha) only if your auth flow sends a CAPTCHA token;
+      otherwise keep it off so sign-in and sign-up keep working, and rely on the
+      rate limits below.
+- [ ] **Rate limits** — *Authentication → Rate Limits*: set limits for sign-ups,
+      token refreshes and email sends that fit expected class size. The defaults
+      are tuned for demos, not a full classroom.
+- [ ] **Backups** — confirm *Database → Backups* is on and note the retention window.
+- [ ] **Admin flag** — set `profiles.is_admin = true` for the teacher account only
+      (see *Make the first admin*).
 
 ## Manual checklist (real-Supabase walkthrough)
 
@@ -499,13 +540,21 @@ npx eas-cli@latest init
 Build and install the preview APK:
 
 ```bash
+npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_URL <value>
+npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
 npx eas-cli@latest build -p android --profile preview
 ```
+
+A preview build with no Supabase variables shows the configuration error screen.
+For a demo build, add `EXPO_PUBLIC_BACKEND_MODE=demo` (the header then shows a
+**Demo mode** label); demo builds are not the default.
 
 Download the APK from the link EAS prints, then install it on the device. Build the
 Play Store bundle with:
 
 ```bash
+npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_URL <value>
+npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
 npx eas-cli@latest build -p android --profile production
 ```
 

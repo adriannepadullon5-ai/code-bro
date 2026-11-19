@@ -22,9 +22,9 @@ export function getBackend(): Backend {
   if (!activeBackend) {
     if (backendMode === 'error') {
       throw new Error(
-        'Supabase backend is not configured: EXPO_PUBLIC_BACKEND_MODE=supabase requires both ' +
-          'EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. Set them, or switch ' +
-          'EXPO_PUBLIC_BACKEND_MODE back to "demo".',
+        'Backend is not configured. Set EXPO_PUBLIC_SUPABASE_URL and ' +
+          'EXPO_PUBLIC_SUPABASE_ANON_KEY to use Supabase, or set ' +
+          'EXPO_PUBLIC_BACKEND_MODE=demo to use the offline demo backend.',
       );
     }
     activeBackend = backendMode === 'supabase' ? createSupabaseBackend() : createDemoBackend();

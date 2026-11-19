@@ -2,9 +2,11 @@ import { ArrowLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { isDemoMode } from '@/services/env';
 import { useTheme } from '@/theme';
 
 import { BrandBadge } from '../brand';
+import { DemoModeBadge } from '../demo-mode-badge';
 import { IconButton } from './icon-button';
 import { Text } from './text';
 
@@ -35,6 +37,7 @@ export function ScreenHeader({ title, onBack, left, right, backLabel = 'Go back'
       <Text variant="title" numberOfLines={1} style={styles.title}>
         {title}
       </Text>
+      {isDemoMode ? <DemoModeBadge /> : null}
       <View style={[styles.slot, styles.right]}>{right}</View>
     </View>
   );

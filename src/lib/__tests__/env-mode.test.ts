@@ -21,15 +21,18 @@ const ENV_KEYS = [
 
 describe('env.ts mode table', () => {
   const savedEnv: Record<string, string | undefined> = {};
+  let errorSpy: jest.SpiedFunction<typeof console.error>;
 
   beforeEach(() => {
     for (const key of ENV_KEYS) {
       savedEnv[key] = process.env[key];
       delete process.env[key];
     }
+    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    errorSpy.mockRestore();
     for (const key of ENV_KEYS) {
       const value = savedEnv[key];
       if (value === undefined) {
@@ -40,12 +43,16 @@ describe('env.ts mode table', () => {
     }
   });
 
-  it('defaults to demo mode when no env vars set', () => {
+  it('fails closed when no env vars are set', () => {
     const env = loadEnv();
-    expect(env.requestedMode).toBe('demo');
-    expect(env.backendMode).toBe('demo');
-    expect(env.isDemoMode).toBe(true);
-    expect(env.isErrorMode).toBe(false);
+    expect(env.requestedMode).toBe('error');
+    expect(env.backendMode).toBe('error');
+    expect(env.isDemoMode).toBe(false);
+    expect(env.isErrorMode).toBe(true);
+    expect(env.missingSupabaseKeys).toEqual([
+      'EXPO_PUBLIC_SUPABASE_URL',
+      'EXPO_PUBLIC_SUPABASE_ANON_KEY',
+    ]);
   });
 
   it('uses supabase mode when both URL and anon key present', () => {
@@ -57,6 +64,16 @@ describe('env.ts mode table', () => {
     expect(env.backendMode).toBe('supabase');
     expect(env.isDemoMode).toBe(false);
     expect(env.isErrorMode).toBe(false);
+    expect(env.missingSupabaseKeys).toEqual([]);
+  });
+
+  it('infers supabase mode when keys are present and mode is unset', () => {
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://supabase.example.com';
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+    const env = loadEnv();
+    expect(env.requestedMode).toBe('supabase');
+    expect(env.backendMode).toBe('supabase');
+    expect(env.isErrorMode).toBe(false);
   });
 
   it('uses error mode when supabase mode requested but keys missing', () => {
@@ -67,9 +84,10 @@ describe('env.ts mode table', () => {
     expect(env.backendMode).toBe('error');
     expect(env.isErrorMode).toBe(true);
     expect(env.isDemoMode).toBe(false);
+    expect(env.missingSupabaseKeys).toEqual(['EXPO_PUBLIC_SUPABASE_ANON_KEY']);
   });
 
-  it('uses demo mode when EXPO_PUBLIC_BACKEND_MODE=demo', () => {
+  it('uses demo mode only when EXPO_PUBLIC_BACKEND_MODE=demo', () => {
     process.env.EXPO_PUBLIC_BACKEND_MODE = 'demo';
     const env = loadEnv();
     expect(env.requestedMode).toBe('demo');
@@ -78,14 +96,35 @@ describe('env.ts mode table', () => {
     expect(env.isErrorMode).toBe(false);
   });
 
-  it('uses demo mode when env vars are empty strings', () => {
+  it('keeps explicit demo mode even when Supabase keys are present', () => {
+    process.env.EXPO_PUBLIC_BACKEND_MODE = 'demo';
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://supabase.example.com';
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+    const env = loadEnv();
+    expect(env.backendMode).toBe('demo');
+    expect(env.isDemoMode).toBe(true);
+  });
+
+  it('fails closed when env vars are empty strings', () => {
     process.env.EXPO_PUBLIC_BACKEND_MODE = '';
     process.env.EXPO_PUBLIC_SUPABASE_URL = '';
     process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = '';
     const env = loadEnv();
-    expect(env.requestedMode).toBe('demo');
-    expect(env.backendMode).toBe('demo');
-    expect(env.isDemoMode).toBe(true);
+    expect(env.requestedMode).toBe('error');
+    expect(env.backendMode).toBe('error');
+    expect(env.isDemoMode).toBe(false);
+    expect(env.isErrorMode).toBe(true);
+  });
+
+  it('fails closed for an unrecognized mode even when keys are present', () => {
+    process.env.EXPO_PUBLIC_BACKEND_MODE = 'staging';
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://supabase.example.com';
+    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'anon-key-123';
+    const env = loadEnv();
+    expect(env.requestedMode).toBe('error');
+    expect(env.backendMode).toBe('error');
+    expect(env.isErrorMode).toBe(true);
+    expect(env.missingSupabaseKeys).toEqual([]);
   });
 
   it('isSupabaseConfigured requires both URL and anon key', () => {
@@ -101,8 +140,11 @@ describe('env.ts mode table', () => {
     const envWithKeyOnly = loadEnv();
     expect(envWithKeyOnly.isSupabaseConfigured).toBe(false);
 
+    process.env.EXPO_PUBLIC_SUPABASE_URL = '   ';
+    const envWithBlankUrl = loadEnv();
+    expect(envWithBlankUrl.isSupabaseConfigured).toBe(false);
+
     process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://supabase.example.com';
-    process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'key';
     const envFull = loadEnv();
     expect(envFull.isSupabaseConfigured).toBe(true);
   });

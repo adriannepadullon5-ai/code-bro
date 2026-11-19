@@ -19,7 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfigErrorScreen } from '@/components/config-error-screen';
 import { adminRouteRedirect } from '@/lib/admin-access';
-import { env, isErrorMode } from '@/services/env';
+import { isErrorMode, missingSupabaseKeys } from '@/services/env';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
 import { useOfflineSync } from '@/hooks/use-offline-sync';
@@ -65,15 +65,10 @@ export default function RootLayout() {
   // Configuration errors are shown before the router mounts so a missing
   // Supabase URL or anon key never falls through to a half-working app.
   if (isErrorMode) {
-    const missingKeys = [
-      !env.supabaseUrl ? 'EXPO_PUBLIC_SUPABASE_URL' : null,
-      !env.supabaseAnonKey ? 'EXPO_PUBLIC_SUPABASE_ANON_KEY' : null,
-    ].filter((key): key is string => Boolean(key));
-
     return (
       <SafeAreaProvider>
         <ThemeProvider>
-          <ConfigErrorScreen missingKeys={missingKeys} />
+          <ConfigErrorScreen missingKeys={missingSupabaseKeys} />
         </ThemeProvider>
       </SafeAreaProvider>
     );

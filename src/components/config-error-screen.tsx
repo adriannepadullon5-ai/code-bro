@@ -15,13 +15,14 @@ export type ConfigErrorScreenProps = {
 };
 
 /**
- * Shown instead of the app when EXPO_PUBLIC_BACKEND_MODE=supabase is set but
- * the Supabase URL or anon key is missing. This is a configuration error, not
- * a runtime failure, so there is no retry action: the env vars must be set and
- * the app rebuilt.
+ * Shown instead of the app when the backend configuration is incomplete: no
+ * Supabase URL/anon key, or an unrecognized EXPO_PUBLIC_BACKEND_MODE. This is a
+ * configuration error, not a runtime failure, so there is no retry action: the
+ * env vars must be set and the app rebuilt.
  */
 export function ConfigErrorScreen({ missingKeys = DEFAULT_MISSING_KEYS }: ConfigErrorScreenProps) {
   const { colors } = useTheme();
+  const hasMissingKeys = missingKeys.length > 0;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
@@ -30,21 +31,24 @@ export function ConfigErrorScreen({ missingKeys = DEFAULT_MISSING_KEYS }: Config
       </View>
 
       <Text variant="h1" align="center">
-        Supabase is not configured
+        Backend is not configured
       </Text>
 
       <Text variant="body" color="textSecondary" align="center" style={styles.body}>
-        EXPO_PUBLIC_BACKEND_MODE is set to “supabase”, but the required environment
-        variables are missing. Set them and rebuild the app.
+        {hasMissingKeys
+          ? 'The required Supabase environment variables are missing. Set them and rebuild the app.'
+          : 'EXPO_PUBLIC_BACKEND_MODE is not a valid value. Use “supabase” with the required keys, or “demo”.'}
       </Text>
 
-      <View style={[styles.keys, { backgroundColor: colors.surfaceSecondary }]}>
-        {missingKeys.map((key) => (
-          <Text key={key} variant="mono" align="center">
-            {key}
-          </Text>
-        ))}
-      </View>
+      {hasMissingKeys ? (
+        <View style={[styles.keys, { backgroundColor: colors.surfaceSecondary }]}>
+          {missingKeys.map((key) => (
+            <Text key={key} variant="mono" align="center">
+              {key}
+            </Text>
+          ))}
+        </View>
+      ) : null}
 
       <Text variant="caption" color="textTertiary" align="center">
         For local development, set EXPO_PUBLIC_BACKEND_MODE=demo to use the offline

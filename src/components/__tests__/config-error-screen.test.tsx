@@ -22,9 +22,9 @@ function renderScreen(props?: { missingKeys?: string[] }): string {
 }
 
 describe('ConfigErrorScreen', () => {
-  it('explains that Supabase is not configured and lists both missing keys', () => {
+  it('explains that the backend is not configured and lists both missing keys', () => {
     const json = renderScreen();
-    expect(json).toContain('Supabase is not configured');
+    expect(json).toContain('Backend is not configured');
     expect(json).toContain('EXPO_PUBLIC_SUPABASE_URL');
     expect(json).toContain('EXPO_PUBLIC_SUPABASE_ANON_KEY');
     expect(json).toContain('EXPO_PUBLIC_BACKEND_MODE=demo');
@@ -34,5 +34,12 @@ describe('ConfigErrorScreen', () => {
     const json = renderScreen({ missingKeys: ['EXPO_PUBLIC_SUPABASE_ANON_KEY'] });
     expect(json).toContain('EXPO_PUBLIC_SUPABASE_ANON_KEY');
     expect(json).not.toContain('EXPO_PUBLIC_SUPABASE_URL');
+  });
+
+  it('explains an invalid mode when no keys are missing', () => {
+    const json = renderScreen({ missingKeys: [] });
+    expect(json).toContain('Backend is not configured');
+    expect(json).toContain('EXPO_PUBLIC_BACKEND_MODE');
+    expect(json).not.toContain('EXPO_PUBLIC_SUPABASE_ANON_KEY');
   });
 });
