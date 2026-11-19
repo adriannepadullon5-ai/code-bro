@@ -301,8 +301,9 @@ EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-If `EXPO_PUBLIC_BACKEND_MODE=supabase` but the URL/key are missing, the app falls
-back to demo mode instead of crashing at startup.
+If `EXPO_PUBLIC_BACKEND_MODE=supabase` but the URL/key are missing, the app shows
+a configuration error screen listing the missing variables instead of silently
+falling back to demo mode.
 
 Never commit `.env` or real keys. `.env.example` documents every variable.
 
@@ -328,6 +329,67 @@ accepted answers and explanations are not granted to `authenticated` at all, and
 hint text is released only through `list_challenge_hints` after a paid reveal.
 
 `seed.sql` is generated from `src/data/seed.ts` and is idempotent (upsert by id).
+
+## Applying M9 to an existing Supabase project
+
+If your project already has the M8 schema and seed, apply only the M9 delta. Do
+not drop the database or re-create your users.
+
+1. **Back up first.** In the dashboard, use *Database → Backups*, or take a
+   `pg_dump` of the project.
+2. **Run the migration.** Open the SQL editor and execute
+   `supabase/migrations/m9_admin.sql`; or connect with `psql`:
+
+   ```bash
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m9_admin.sql
+   ```
+
+   The migration is idempotent, so re-running it is safe. It:
+   - hashes every existing challenge flag into `flag_hash` /
+     `accepted_flag_hashes` and drops the old plain-text `flag` and
+     `accepted_flags` columns;
+   - adds the `is_published` columns, the module/lesson ordering indexes and
+     the `profiles.deletion_request_handled_at` column;
+   - creates `public.admin_audit_log`, `public.is_admin()`, the `admin_*` RPCs
+     and their grants;
+   - restricts `quiz_questions` reads to the presentation columns so correct
+     answers stay server-side.
+3. **Verify.** These queries should return the new objects:
+
+   ```sql
+   select proname
+     from pg_proc
+    where pronamespace = 'public'::regnamespace
+      and proname in ('is_admin', 'admin_dashboard_stats', 'admin_list_users',
+                      'admin_get_audit_log', 'admin_save_lesson');
+   select column_name
+     from information_schema.columns
+    where table_schema = 'public' and table_name = 'admin_audit_log';
+   ```
+
+Fresh projects should keep using `supabase/schema.sql` + `supabase/seed.sql`;
+the migration is only for databases that already contain M8 data.
+
+> M9 does **not** add a `content_versions` table or `content_version()` RPC. That
+> idea appeared in an early, unapproved plan; cache invalidation is handled in
+> the client by `src/lib/admin-cache.ts`.
+
+### Make the first admin
+
+The client cannot set `is_admin` (it is protected by RLS and a trigger). After
+signing up normally:
+
+- **Dashboard:** *Table Editor → public.profiles*, find your row and set
+  `is_admin` to `true`.
+- **SQL:**
+
+  ```sql
+  update public.profiles set is_admin = true where email = 'you@example.com';
+  ```
+
+Sign out and back in (or refresh the profile) so the app picks up the new role,
+then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
+`maya.chen@example.com` account is already an admin.
 
 ## Go live on Supabase
 

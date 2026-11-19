@@ -713,3 +713,58 @@ Screens with no Figma frame are built from the same tokens and patterns:
   hosted Supabase project with real RLS still need a device pass.
 
 - Final state on master: `npx tsc --noEmit`, `npx expo lint`, `npx jest` all clean.
+
+### M9 plan disposition (superseded)
+
+`M9_PLAN.md` was an early, unapproved proposal. It has been removed; the
+milestones (a)–(f) above and the shipped schema are the record of what M9
+actually does. Two proposals in that file were explicitly **not** implemented:
+
+- **`content_version()` / `content_versions` / `profiles.content_version`** —
+  never approved or built. There is no version-gating table, column, RPC or
+  banner. Offline cache invalidation is implemented client-side in
+  `src/lib/admin-cache.ts` (milestone (d)).
+- **`current_setting('request.jwt.claim.sub')` in `list_challenge_hints()`** —
+  the plan described this as a fix, but it compared a uuid to text. The shipped
+  function uses `auth.uid()`; the WIP change was reverted in `2fb95de`.
+
+The plan's trigger-based `audit_log` and service_role read policy were also not
+used. M9 ships a single append-only `admin_audit_log` written by
+security-definer admin RPCs, with no client table grants (milestone (a)).
+
+### M9 acceptance follow-up
+
+- **Existing-project migration.** `supabase/migrations/m9_admin.sql` contains
+  only the M9 delta (hashed flags, publish columns, ordering indexes, quiz
+  column grants, `admin_audit_log`, `is_admin()`, admin RPCs and grants). It was
+  applied twice to a PostgreSQL 18 database loaded from
+  `39a514a:supabase/schema.sql` + `39a514a:supabase/seed.sql`; the second run
+  was a clean no-op. All eight SQL suites passed on that migrated database, and
+  all eight also passed after loading the current `supabase/schema.sql` +
+  `supabase/seed.sql` into a fresh database. `content_version` is deliberately
+  absent (see the plan disposition above).
+- **Config error screen.** `src/components/config-error-screen.tsx` is rendered
+  by `src/app/_layout.tsx` when `backendMode === 'error'` (Supabase requested
+  but URL/anon key missing). It lists the missing variables instead of falling
+  through to a broken app. Covered by
+  `src/components/__tests__/config-error-screen.test.tsx`; env-mode selection
+  remains covered by `src/lib/__tests__/env-mode.test.ts`.
+- **Leaderboard screen states.** `src/components/__tests__/leaderboard-screen.test.tsx`
+  renders the real screen with mocked hooks and covers the empty state
+  (“No rankings yet”), a current user outside the top eight (pinned under
+  “Your position”) and a current user already in the top eight (not repeated).
+- **Audit log is append-only.** On the migrated database, as an authenticated
+  admin, direct `update`, `delete` and `insert` on `public.admin_audit_log`
+  were all rejected with “permission denied for table admin_audit_log”; the
+  table has RLS enabled, no grants to `anon`/`authenticated`, and no function
+  body updates or deletes its rows. Admins read it through
+  `admin_get_audit_log()`.
+- **Flags never leave the server.** `admin_list_content('challenge', …)` and
+  `admin_save_challenge()` strip `flag_hash` and `accepted_flag_hashes` from
+  their JSON results; the admin suite also asserts the save result has no hash
+  keys, and the stored values are checked directly in SQL.
+- **Verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean
+  (26 suites / 177 tests). All eight SQL suites pass both on the M8→M9
+  migration path and on a fresh schema. The web bundle was previously
+  smoke-tested at 390×844 and 360×640; native-device checks (hardware back,
+  keyboard avoidance, haptics, screen reader) remain unverified.
