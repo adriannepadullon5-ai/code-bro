@@ -1,6 +1,10 @@
 import type {
   AuthCredentials,
   AuthSession,
+  AdminAuditEntry,
+  AdminContentInput,
+  AdminContentResult,
+  AdminStats,
   Badge,
   Challenge,
   ChallengeDetail,
@@ -87,6 +91,13 @@ export interface GamificationService {
   getStreak(): Promise<StreakSummary>;
 }
 
+export interface AdminService {
+  getDashboardStats(): Promise<AdminStats>;
+  getAuditLog(limit?: number): Promise<AdminAuditEntry[]>;
+  saveLesson(input: AdminContentInput): Promise<AdminContentResult>;
+  handleDeletionRequest(userId: string): Promise<void>;
+}
+
 export interface Backend {
   mode: 'demo' | 'supabase';
   auth: AuthService;
@@ -95,6 +106,7 @@ export interface Backend {
   exercises: ExerciseService;
   challenges: ChallengeService;
   gamification: GamificationService;
+  admin: AdminService;
 }
 
 export class BackendNotImplementedError extends Error {

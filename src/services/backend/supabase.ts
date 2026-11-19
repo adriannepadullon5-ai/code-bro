@@ -1,6 +1,10 @@
 import type {
   AuthCredentials,
   AuthSession,
+  AdminAuditEntry,
+  AdminContentInput,
+  AdminContentResult,
+  AdminStats,
   Badge,
   Challenge,
   ChallengeCategory,
@@ -173,6 +177,17 @@ type LeaderboardRow = {
   initials: string;
   xp: number;
   is_current_user: boolean;
+};
+
+type AdminAuditRow = {
+  id: string;
+  admin_id: string;
+  action: string;
+  entity: string;
+  entity_id: string;
+  timestamp: string;
+  before: unknown;
+  after: unknown;
 };
 
 function fail(scope: string, error: { message: string } | null): never {
@@ -1004,5 +1019,82 @@ export function createSupabaseBackend(): Backend {
         return payload;
       },
     },
+
+      admin: {
+        async getDashboardStats(): Promise<AdminStats> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_dashboard_stats');
+          if (error) fail('rpc.admin_dashboard_stats', error);
+          const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+          if (!row) fail('rpc.admin_dashboard_stats', null);
+          return {
+            totalUsers: Number(row.total_users ?? 0),
+            totalLessons: Number(row.total_lessons ?? 0),
+            totalQuizzes: Number(row.total_quizzes ?? 0),
+            totalChallenges: Number(row.total_challenges ?? 0),
+            activeLearners: Number(row.active_learners ?? 0),
+            completionRatePct: Number(row.completion_rate_pct ?? 0),
+            pendingReviews: Number(row.pending_reviews ?? 0),
+          };
+        },
+
+        async getAuditLog(limit = 20): Promise<AdminAuditEntry[]> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_get_audit_log', {
+            p_limit: limit,
+          });
+          if (error) fail('rpc.admin_get_audit_log', error);
+          const rows = (data ?? []) as AdminAuditRow[];
+          return rows.map((row) => ({
+            id: String(row.id),
+            adminId: String(row.admin_id),
+            action: String(row.action),
+            entity: String(row.entity),
+            entityId: String(row.entity_id),
+            timestamp: String(row.timestamp),
+            before: (row.before ?? null) as Record<string, unknown> | null,
+            after: (row.after ?? null) as Record<string, unknown> | null,
+          }));
+        },
+
+        async saveLesson(input: AdminContentInput): Promise<AdminContentResult> {
+          const client = getSupabaseClient();
+          const { data, error } = await client.rpc('admin_save_lesson', {
+            p_id: input.id,
+            p_module_id: input.moduleId,
+            p_slug: input.slug,
+            p_title: input.title,
+            p_summary: input.summary,
+            p_content: input.content,
+            p_order_index: input.orderIndex,
+            p_estimated_minutes: input.estimatedMinutes,
+            p_xp_reward: input.xpReward,
+            p_published: input.published,
+          });
+          if (error) fail('rpc.admin_save_lesson', error);
+          const raw = jsonData<AdminContentResult | string>(data, 'rpc.admin_save_lesson') as AdminContentResult | string;
+          const payload = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown>;
+          return {
+            id: String((payload.id as string | undefined) ?? input.id),
+            moduleId: String((payload.module_id as string | undefined) ?? input.moduleId),
+            slug: String((payload.slug as string | undefined) ?? input.slug),
+            title: String((payload.title as string | undefined) ?? input.title),
+            summary: String((payload.summary as string | undefined) ?? input.summary),
+            content: ((payload.content as LessonBlock[] | null) ?? input.content) as LessonBlock[],
+            orderIndex: Number((payload.order_index as number | undefined) ?? input.orderIndex),
+            estimatedMinutes: Number((payload.estimated_minutes as number | undefined) ?? input.estimatedMinutes),
+            xpReward: Number((payload.xp_reward as number | undefined) ?? input.xpReward),
+            published: Boolean((payload.is_published as boolean | null | undefined) ?? input.published),
+          };
+        },
+
+        async handleDeletionRequest(userId: string): Promise<void> {
+          const client = getSupabaseClient();
+          const { error } = await client.rpc('admin_handle_deletion_request', {
+            p_user: userId,
+          });
+          if (error) fail('rpc.admin_handle_deletion_request', error);
+        },
+      },
   };
 }

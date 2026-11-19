@@ -58,5 +58,11 @@ export function createStubBackend(mode: Backend['mode']): Backend {
       listBadges: fail('gamification.listBadges'),
       getStreak: fail('gamification.getStreak'),
     },
+    admin: {
+      getDashboardStats: fail('admin.getDashboardStats'),
+      getAuditLog: fail('admin.getAuditLog'),
+      saveLesson: fail('admin.saveLesson'),
+      handleDeletionRequest: fail('admin.handleDeletionRequest'),
+    },
   };
 }

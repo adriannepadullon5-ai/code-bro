@@ -6,6 +6,7 @@ import type { Backend } from './types';
 
 export { BackendNotImplementedError } from './types';
 export type {
+  AdminService,
   AuthService,
   Backend,
   ChallengeService,

@@ -28,6 +28,10 @@ import {
 import { applyXp, levelForXp } from '@/lib/xp';
 import { env } from '@/services/env';
 import type {
+  AdminAuditEntry,
+  AdminContentInput,
+  AdminContentResult,
+  AdminStats,
   AuthCredentials,
   AuthSession,
   Badge,
@@ -59,6 +63,9 @@ import type { Backend } from './types';
 
 const STORAGE_KEY = 'codebro.demo.state.v1';
 const STATE_VERSION = 1;
+
+/** In-memory admin audit trail for demo admin writes. */
+const demoAdminAuditLog: AdminAuditEntry[] = [];
 
 type DemoUser = {
   profile: Profile;
@@ -998,6 +1005,92 @@ export function createDemoBackend(): Backend {
         ) satisfies StreakSummary;
       },
     },
+
+      admin: {
+        async getDashboardStats(): Promise<AdminStats> {
+          const state = await loadState();
+          const totalUsers = Object.keys(state.users).length;
+          const learnerIds = new Set<string>();
+          for (const progress of Object.values(state.progress)) {
+            for (const event of progress.xpEvents) {
+              learnerIds.add(event.userId);
+            }
+          }
+          const learnersWithProgress = Object.values(state.progress).filter(
+            (progress) => (progress.completedLessons?.length ?? 0) > 0,
+          ).length;
+          return {
+            totalUsers,
+            totalLessons: seedLessons.length,
+            totalQuizzes: seedQuizzes.length,
+            totalChallenges: seedChallenges.length,
+            activeLearners: learnerIds.size,
+            completionRatePct:
+              totalUsers > 0
+                ? Math.round((learnersWithProgress / totalUsers) * 100)
+                : 0,
+            pendingReviews: 0,
+          };
+        },
+
+        async getAuditLog(limit = 20): Promise<AdminAuditEntry[]> {
+          const rows = demoAdminAuditLog.slice(0, Math.max(1, limit));
+          return rows.map((entry) => ({ ...entry }));
+        },
+
+        async saveLesson(input: AdminContentInput): Promise<AdminContentResult> {
+          const state = await loadState();
+          const { user } = await requireSession(state);
+          demoAdminAuditLog.push({
+            id: `audit-${demoAdminAuditLog.length + 1}`,
+            adminId: user.profile.id,
+            action: input.id ? 'content_updated' : 'content_created',
+            entity: 'lesson',
+            entityId: input.id,
+            timestamp: new Date().toISOString(),
+            before: null,
+            after: {
+              id: input.id,
+              moduleId: input.moduleId,
+              slug: input.slug,
+              title: input.title,
+              summary: input.summary,
+              content: input.content,
+              orderIndex: input.orderIndex,
+              estimatedMinutes: input.estimatedMinutes,
+              xpReward: input.xpReward,
+              published: input.published,
+            },
+          });
+          return {
+            id: input.id,
+            moduleId: input.moduleId,
+            slug: input.slug,
+            title: input.title,
+            summary: input.summary,
+            content: input.content,
+            orderIndex: input.orderIndex,
+            estimatedMinutes: input.estimatedMinutes,
+            xpReward: input.xpReward,
+            published: input.published,
+          };
+        },
+
+        async handleDeletionRequest(userId: string): Promise<void> {
+          const state = await loadState();
+          const { user } = await requireSession(state);
+          demoAdminAuditLog.push({
+            id: `audit-${demoAdminAuditLog.length + 1}`,
+            adminId: user.profile.id,
+            action: 'deletion_request_handled',
+            entity: 'profile',
+            entityId: userId,
+            timestamp: new Date().toISOString(),
+            before: null,
+            after: { userId, handledAt: new Date().toISOString() },
+          });
+        },
+      },
   };
 }
 

@@ -342,3 +342,52 @@ export interface ProfileUpdate {
   themePreference?: ThemePreference;
   notificationsEnabled?: boolean;
 }
+
+export interface AdminStats {
+  totalUsers: number;
+  totalLessons: number;
+  totalQuizzes: number;
+  totalChallenges: number;
+  activeLearners: number;
+  /** Share of users with at least one completed lesson, percent. */
+  completionRatePct: number;
+  /** Draft content plus unhandled deletion requests awaiting admin action. */
+  pendingReviews: number;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  adminId: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  timestamp: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+}
+
+export interface AdminContentInput {
+  id: string;
+  moduleId: string;
+  slug: string;
+  title: string;
+  summary: string;
+  content: LessonBlock[];
+  orderIndex: number;
+  estimatedMinutes: number;
+  xpReward: number;
+  published: boolean;
+}
+
+export interface AdminContentResult {
+  id: string;
+  moduleId: string;
+  slug: string;
+  title: string;
+  summary: string;
+  content: LessonBlock[];
+  orderIndex: number;
+  estimatedMinutes: number;
+  xpReward: number;
+  published: boolean;
+}
