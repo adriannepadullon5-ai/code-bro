@@ -441,6 +441,64 @@ client call is `challenges.submitAnswer(challengeId, answer)`; `submitFlag()`
 remains a compatibility alias. Fresh projects already have the final definitions
 in `supabase/schema.sql` and `supabase/seed.sql`.
 
+### Anon lockdown (M13)
+
+Supabase grants `anon` and `authenticated` broad default privileges in
+`public`: `ALL` on new tables (including every column) and `EXECUTE` on new
+functions. On a live project this left signed-out clients able to select
+`public.challenges.correct_option_id` (the hidden answer), other answer/hash
+columns, `challenge_hints`, `xp_events`, `profiles`, and to call admin and
+grader RPCs. Apply the lockdown after `m12_challenge_types.sql`:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m13_anon_lockdown.sql
+```
+
+It is one pasteable, transactional, idempotent script. It:
+
+- revokes `ALL` on every table/view/sequence in `public` from `anon` **and
+  `PUBLIC`** (PUBLIC grants apply to anon too, so a direct revoke alone is not
+  enough);
+- revokes every column ACL explicitly (`pg_attribute.attacl` is separate from
+  table ACLs and survives a table-level `REVOKE`);
+- revokes `EXECUTE` on every function in `public` from `anon` and `PUBLIC`;
+- re-grants exactly one function, `public.content_version()` — the only RPC the
+  signed-out welcome/auth flow needs. `RootNavigator` calls
+  `useContentVersionCheck()` on mount and on foreground/reconnect even while
+  signed out to invalidate the offline cache. **No signed-out flow reads a
+  table.** All other RPCs (`get_progress`, `submit_challenge_flag`,
+  `admin_*`, `request_account_deletion`, …) require a session;
+- revokes Supabase-style default privileges for `anon`/`PUBLIC` so future
+  tables and functions are not granted back automatically. Defaults for
+  `authenticated` are untouched.
+
+`supabase/schema.sql` applies the same block, so fresh installs start locked
+down. `supabase/tests/anon_lockdown.sql` asserts that anon has no table,
+column or function privilege in `public` (except `content_version()`), that
+real reads as anon fail or return no rows, and that `authenticated` still
+cannot read hidden answer columns. The SQL harness emulates Supabase's
+default grants before loading `schema.sql`, so a regression is visible.
+
+**RLS audit.** Every table in `public` has RLS enabled. The audit query in
+`anon_lockdown.sql` reports these policy categories:
+
+- 9 policies use `using (true)` — `content {paths,modules,lessons,quizzes,
+  challenges,exercises,badges,questions read}` — but all are explicitly
+  `to authenticated`, so they never expose rows to anon.
+- 12 policies have no `to` role (`profiles read/update own`, and the own-row
+  policies for `lesson_completions`, `challenge_solves`, `challenge_attempts`,
+  `hint_reveals`, `exercise_submissions`, `user_badges`, `xp_events`,
+  `activity_days`, `quiz_attempts`); they are gated by `auth.uid() = user_id`
+  (or a `with check` for insert), which is NULL/false for anon.
+- `admin_audit_log` and `content_versions` have RLS enabled with **zero**
+  policies — fail-closed, and no table grant to clients.
+
+With M13 removing anon's table/column privileges, none of these policies
+exposes rows to anon. `progress-live-readonly.sql` is now a **single** query
+returning one `(name, ok)` row per check (26 checks), including the exact
+reported `challenges.correct_option_id` anon gap and the allow-list exception
+for `content_version()`.
+
 ### Guidance and responsive polish (Part 3)
 
 - **Help is available where learners need it.** A shared `HelpGuide` modal shows
@@ -471,8 +529,12 @@ in `supabase/schema.sql` and `supabase/seed.sql`.
 
   - a lint pass over every migration (no leading backslash or `pg_temp`, and a
     `begin;`/`commit;` wrapper);
-  - the baseline chain (`BASE_REF=4dc502c` by default) with m9, m11 and m12 each
-    applied twice, and the current fresh schema with m12 applied twice;
+  - Supabase-style default grants (`grant usage on schema public`, default
+    `ALL` on tables and `EXECUTE` on functions to anon/authenticated) applied
+    before `schema.sql`, so privilege gaps look like a real project;
+  - the baseline chain (`BASE_REF=4dc502c` by default) with m9, m11, m12 and
+    m13 each applied twice, and the current fresh schema with m12 and m13
+    applied twice;
   - a populated user (solve, two hint reveals, lesson completion, XP events):
     their rows and XP stay unchanged, and the second pass changes nothing at
     all, including `content_versions`;
@@ -480,8 +542,8 @@ in `supabase/schema.sql` and `supabase/seed.sql`.
     (`split-sql.py` strips only the transaction wrapper), proving no session
     dependence;
   - a deliberately broken m12 run that must roll back every change;
-  - all ten SQL suites on both databases, plus a syntax run of the read-only
-    live verification script.
+  - eleven SQL suites on both databases (including `anon_lockdown.sql`), plus
+    a syntax run of the single-query read-only verification script.
 
   It runs unprivileged and touches no system files.
 
@@ -610,11 +672,13 @@ Migration steps for an existing Supabase project (in this order):
 3. `supabase/migrations/m11_progress.sql` — single `get_progress` RPC.
 4. `supabase/migrations/m12_challenge_types.sql` — challenge answer types and
    secure grading RPCs.
-5. Confirm with `supabase/tests/progress-live-readonly.sql` (SELECT only, safe
-   on a live project). Do **not** run `supabase/tests/progress.sql` on live: it
+5. `supabase/migrations/m13_anon_lockdown.sql` — revoke signed-out access to
+   tables, columns and RPCs, keeping only `content_version()`.
+6. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
+   a live project). Do **not** run `supabase/tests/progress.sql` on live: it
    deletes and inserts rows for fixed test users and toggles
-   `lessons.is_published`. Parts 3–5 add **no** further migrations. Fresh
-   projects use `supabase/schema.sql` and `supabase/seed.sql` directly.
+   `lessons.is_published`. Fresh projects use `supabase/schema.sql` and
+   `supabase/seed.sql` directly.
 
 ### Make the first admin
 

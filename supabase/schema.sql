@@ -3212,3 +3212,64 @@ grant execute on function public.admin_save_challenge(
   text, text, text, text, text, integer, text, jsonb,
   text, text[], text, integer, boolean
 ) to authenticated;
+
+-- ===========================================================================
+-- M13 — anon lockdown (keep in sync with supabase/migrations/m13_anon_lockdown.sql)
+-- ===========================================================================
+-- Supabase grants anon/authenticated broad default privileges in `public`,
+-- including column-level SELECT and function EXECUTE. The signed-out welcome/
+-- auth flow needs exactly one public RPC: content_version(). Revoke everything
+-- else from anon (and PUBLIC, since PUBLIC grants apply to anon too), then
+-- restore that single function. PUBLIC is included deliberately: PostgreSQL
+-- grants EXECUTE on functions to PUBLIC by default.
+
+revoke all on all tables in schema public from anon;
+revoke all on all tables in schema public from public;
+revoke all on all sequences in schema public from anon;
+revoke all on all sequences in schema public from public;
+
+-- Column ACLs live in pg_attribute.attacl; a table-level REVOKE does not clear
+-- them, so revoke every column of every public relation explicitly.
+do $$
+declare
+  v_rel record;
+  v_col record;
+begin
+  for v_rel in
+    select c.oid, c.relname
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = 'public'
+       and c.relkind in ('r', 'p', 'v', 'f')
+  loop
+    for v_col in
+      select a.attname
+        from pg_attribute a
+       where a.attrelid = v_rel.oid
+         and a.attnum > 0
+         and not a.attisdropped
+    loop
+      execute format(
+        'revoke select, insert, update, references (%I) on public.%I from anon',
+        v_col.attname, v_rel.relname
+      );
+      execute format(
+        'revoke select, insert, update, references (%I) on public.%I from public',
+        v_col.attname, v_rel.relname
+      );
+    end loop;
+  end loop;
+end $$;
+
+revoke all on all functions in schema public from anon;
+revoke all on all functions in schema public from public;
+
+grant execute on function public.content_version() to anon;
+
+-- Prevent future objects from being granted back to anon by Supabase defaults.
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on tables from public;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke all on sequences from public;
+alter default privileges in schema public revoke execute on functions from anon;
+alter default privileges in schema public revoke execute on functions from public;
