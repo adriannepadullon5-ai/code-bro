@@ -550,6 +550,45 @@ checks (0 failures). No SQL, backend logic, security rules or Figma color/type
 tokens changed in Part 5. Native-device capture, EAS build/submit and hosted
 Supabase checks are **NOT RUN**.
 
+### Final verification (Part 6)
+
+Commands run on the final tree (all passed):
+
+| Command | Result |
+|---|---|
+| `npx tsc --noEmit` | clean |
+| `npx expo lint` | clean, no warnings |
+| `npx jest --runInBand` | 52 suites / 285 tests |
+| `npx expo-doctor` | 20/20 checks passed |
+| `npx expo export --platform android` | exported successfully |
+| `git diff --stat 50a3d50..HEAD -- supabase/ src/services/backend/` | empty — Parts 4–5 changed no SQL or backend files |
+
+Commit hashes (fix-first pairs for Parts 1–4):
+
+| Step | Failing-test commit | Implementation commit |
+|---|---|---|
+| Part 1 | `505a224` | `4c0685b` |
+| Part 2 | `4dc502c` | `a6cee34` |
+| Part 3 | `0ec539d` | `50a3d50` |
+| Part 4 | `56f0c2b` | `2809210` |
+| Part 5 | — | `ea4b067` |
+
+**NOT RUN:** EAS login / `eas build` / `eas submit`, hosted Supabase verification
+(or any real-project SQL execution), native-device screenshot capture and
+native-device drawer-swipe testing. See `DECISIONS.md` for the itemised fixed-test
+report.
+
+Migration steps for an existing Supabase project (in this order):
+
+1. Back up the project (`Database → Backups` or `pg_dump`).
+2. `supabase/migrations/m9_admin.sql` — admin schema/RPC delta.
+3. `supabase/migrations/m11_progress.sql` — single `get_progress` RPC.
+4. `supabase/migrations/m12_challenge_types.sql` — challenge answer types and
+   secure grading RPCs.
+5. Confirm with `supabase/tests/progress.sql` against your project. Parts 3–5
+   add **no** further migrations. Fresh projects use `supabase/schema.sql` and
+   `supabase/seed.sql` directly.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

@@ -1293,3 +1293,64 @@ docs.
   completed in the demo UI so the real `results-mascot` state is captured.
 - Native-device capture, EAS build/submit, hosted Supabase checks and a visual
   review of every screenshot by a human are **NOT RUN**.
+
+## Part 6 — Final checks and report
+
+### What was fixed, and the tests that prove it
+
+| Area | Fixed | Covering tests |
+|---|---|---|
+| Part 1 progress truth | Hardcoded counts and multiple per-screen reads replaced by one `get_progress` payload and derived progress; solved challenges became read-only reviews | `deriveProgress — single source of truth formulas` (`derives module and path counts…`, `uses XP_PER_LEVEL…`, `handles a missed day…`); `progress screens share one source of truth` (`shows identical module/XP/challenge/streak numbers…`, `opens a solved challenge as a read-only review…`); `useOfflineQuery — stale-while-revalidate` (3 tests); backend `returns one coherent progress snapshot for the account`, `uses a single progress query rather than many screen-level reads` |
+| Part 2 answer types | Only identification challenges use typed answers; multiple-choice/true-false grade by opaque option id; hidden correct id never leaves the server | `challenge answer types` (5 seed tests); `challenge answer grading` (4 tests, including `grades multiple choice by option id, never by option text` and `never returns the hidden correct option id…`); `reads public answer fields but never the hidden correct option id`; `sends answer-type fields to the admin save RPC`; `challenge answer UI` (3 tests); `admin challenge answer editor` |
+| Part 3 guidance / inputs / responsive | Shared help guide and first-run card, single input outline and stable focus ring, equal-width segmented control, JSX whitespace cleanup | `Part 3 guidance wiring` (4 tests); `shared How it works guide` (3); `first-run Challenges guide card`; `shared Input web focus behaviour` (4); `shared SegmentedControl responsive layout` (3); `SettingsScreen JSX hygiene` |
+| Part 4 navigation | Custom bottom tabs replaced by width-based drawer/top bar; live resize keeps route; admin reuses shell; back order fixed; quiz web-leave guard | `phone drawer` (5 tests, including `keeps the edge swipe available only when the route allows it` and `exposes a 44px hamburger…`); `web top bar` (3); `admin route guard` (4); `src/lib/__tests__/navigation-config.test.ts` breakpoint/destination/back-order tests |
+| Part 5 visual polish | Original mark/mascot and regenerated assets; welcome carousel; Bro on empty/results/success; skeletons; capped pausable motion; drawer z-index fix | `Ambient motion accessibility` (6 tests, including `caps code rain to a handful of glyphs and renders a static fallback under reduce motion`); `LoadingState skeleton` (2); `EmptyState mascot` (2); `WelcomeScreen intro carousel` (2); `Quiz feedback accessibility` (2) |
+
+### Commands actually run on the final tree
+
+- `npx tsc --noEmit` — clean.
+- `npx expo lint` — clean, no warnings.
+- `npx jest --runInBand` — **52 suites / 285 tests** passed.
+- `npx expo-doctor` — **20/20 checks passed**.
+- `npx expo export --platform android` — exported successfully.
+- `EXPO_PUBLIC_BACKEND_MODE=demo npx expo export --platform web` — exported
+  successfully (used for the Part 5 DOM checks and screenshots).
+- `git diff --check` — clean.
+- `git diff --stat 50a3d50..HEAD -- supabase/ src/services/backend/` — **empty**;
+  Parts 4 and 5 changed no SQL or backend files.
+
+### Commit hashes
+
+| Step | Failing test | Implementation |
+|---|---|---|
+| Part 1 | `505a224` | `4c0685b` |
+| Part 2 | `4dc502c` | `a6cee34` |
+| Part 3 | `0ec539d` | `50a3d50` |
+| Part 4 | `56f0c2b` | `2809210` |
+| Part 5 | — | `ea4b067` |
+| Part 6 | — | final documentation commit |
+
+### NOT RUN
+
+- EAS login, `eas build`, `eas submit` and any OTA `eas update`.
+- Hosted Supabase checks: no SQL was executed against a live project and no
+  real-backend end-to-end flow was verified.
+- Native-device capture, native drawer-swipe testing and human visual review of
+  the screenshots. All "web" verification came from the built demo export in
+  headless/virtual-display Chromium.
+
+### Supabase migration steps for your project
+
+Parts 3–5 add no migrations. For an existing M8 project, in order:
+
+1. Back up the database.
+2. `supabase/migrations/m9_admin.sql` — admin tables, RPCs and RLS.
+3. `supabase/migrations/m11_progress.sql` — the `get_progress` RPC.
+4. `supabase/migrations/m12_challenge_types.sql` — public answer fields,
+   server-only correct option id and secure grading.
+5. Verify with `supabase/tests/progress.sql` against the live database.
+
+All three migrations are idempotent. Fresh projects run `supabase/schema.sql`
+then `supabase/seed.sql` instead. See the README sections "Applying M9 to an
+existing Supabase project", "Single progress read" and "Challenge answer types"
+for the full commands and verification queries.
