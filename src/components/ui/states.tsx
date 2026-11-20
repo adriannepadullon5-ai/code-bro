@@ -1,10 +1,57 @@
 import { CircleAlert, type LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, type ReactNode } from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
 import { useTheme } from '@/theme';
 
 import { Button } from './button';
 import { Text } from './text';
+
+/**
+ * One gentle opacity pulse shared by the whole skeleton group. This is a
+ * single UI-thread animation (not one per bar), pauses when the app leaves the
+ * foreground and becomes a static shape under reduce motion. The fixed bar
+ * sizes keep the loading-to-content swap from shifting the layout.
+ */
+function SkeletonGroup({
+  children,
+  testID,
+}: {
+  children: ReactNode;
+  testID: string;
+}) {
+  const { active, staticFallback } = useAmbientMotion();
+  const opacity = useSharedValue(staticFallback ? 0.6 : 0.45);
+
+  useEffect(() => {
+    if (!active || staticFallback) {
+      cancelAnimation(opacity);
+      opacity.value = 0.6;
+      return;
+    }
+    opacity.value = withRepeat(withTiming(0.9, { duration: 900 }), -1, true);
+    return () => cancelAnimation(opacity);
+  }, [active, staticFallback, opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  return (
+    <Animated.View
+      testID={staticFallback ? `${testID}-static` : testID}
+      pointerEvents="none"
+      style={[styles.skeletonGroup, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 export type LoadingStateProps = {
   message?: string;
@@ -12,10 +59,20 @@ export type LoadingStateProps = {
 };
 
 export function LoadingState({ message = 'Loading…', style }: LoadingStateProps) {
-  const { colors } = useTheme();
+  const { colors, radii } = useTheme();
+
   return (
-    <View style={[styles.container, style]}>
-      <ActivityIndicator size="large" color={colors.brandPrimary} />
+    <View
+      style={[styles.container, style]}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={message}>
+      <SkeletonGroup testID="loading-skeleton">
+        <View style={[styles.bar, { width: '78%', backgroundColor: colors.surfaceSecondary, borderRadius: radii.sm }]} />
+        <View style={[styles.bar, { width: '94%', backgroundColor: colors.surfaceSecondary, borderRadius: radii.sm }]} />
+        <View style={[styles.bar, { width: '62%', backgroundColor: colors.surfaceSecondary, borderRadius: radii.sm }]} />
+        <View style={[styles.block, { backgroundColor: colors.surfaceSecondary, borderRadius: radii.lg }]} />
+      </SkeletonGroup>
       <Text variant="bodySmall" color="textSecondary">
         {message}
       </Text>
@@ -107,6 +164,19 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 24,
     paddingVertical: 32,
+  },
+  skeletonGroup: {
+    width: '100%',
+    maxWidth: 360,
+    gap: 10,
+    marginBottom: 6,
+  },
+  bar: {
+    height: 14,
+  },
+  block: {
+    height: 72,
+    marginTop: 6,
   },
   iconCircle: {
     width: 64,
