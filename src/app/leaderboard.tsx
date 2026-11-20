@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
+import { BadgePop } from '@/components/motion/badge-pop';
 import {
   Avatar,
   Card,
@@ -177,19 +178,21 @@ export default function LeaderboardScreen() {
                 const earned = Boolean(badge.earnedAt);
                 return (
                   <Card key={badge.id} tone={earned ? 'brand' : 'surface'} padded style={styles.badgeCard}>
-                    <View
-                      style={[
-                        styles.badgeIcon,
-                        {
-                          backgroundColor: earned ? colors.surface : colors.surfaceSecondary,
-                        },
-                      ]}>
-                      <Icon
-                        size={18}
-                        color={earned ? colors.brandPrimary : colors.textTertiary}
-                        strokeWidth={1.8}
-                      />
-                    </View>
+                    <BadgePop earned={earned} testID={`leaderboard-badge-${badge.id}`}>
+                      <View
+                        style={[
+                          styles.badgeIcon,
+                          {
+                            backgroundColor: earned ? colors.surface : colors.surfaceSecondary,
+                          },
+                        ]}>
+                        <Icon
+                          size={18}
+                          color={earned ? colors.brandPrimary : colors.textTertiary}
+                          strokeWidth={1.8}
+                        />
+                      </View>
+                    </BadgePop>
                     <Text variant="captionMedium" numberOfLines={2} align="center">
                       {badge.title}
                     </Text>

@@ -11,12 +11,13 @@ import {
 } from 'lucide-react-native';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { AnimatedProgress } from '@/components/motion/animated-progress';
+import { CountUpNumber } from '@/components/motion/count-up';
 import {
   Avatar,
   Button,
   Card,
   IconButton,
-  ProgressBar,
   Screen,
   ScreenHeader,
   SectionHeading,
@@ -73,17 +74,19 @@ export default function HomeScreen() {
               icon={Flame}
               iconColor={colors.warning}
             />
-            <StatTile
-              value={(profile?.xp ?? 0).toLocaleString('en-US')}
-              label="total XP"
-            />
+            <View style={styles.stat}>
+              <CountUpNumber value={profile?.xp ?? 0} testID="home-xp-count" />
+              <Text variant="caption" color="textSecondary">
+                total XP
+              </Text>
+            </View>
             <StatTile
               value={`${demoStudent.modulesDone}/${demoStudent.modulesTotal}`}
               label="modules done"
             />
           </View>
 
-          <ProgressBar
+          <AnimatedProgress
             value={demoStudent.pathProgress}
             accessibilityLabel="Beginner path progress"
           />
@@ -115,7 +118,7 @@ export default function HomeScreen() {
           <Text variant="bodySmall" color="textSecondary">
             Lesson 3 · Look beyond the message
           </Text>
-          <ProgressBar
+          <AnimatedProgress
             value={demoStudent.lessonProgress}
             accessibilityLabel="Lesson progress"
           />
@@ -202,6 +205,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  stat: {
+    flex: 1,
+    gap: 6,
   },
   noTracking: {
     letterSpacing: 0,

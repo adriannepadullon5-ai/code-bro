@@ -23,6 +23,8 @@ import {
 import { ChallengeIcon } from '@/components/challenge-icon';
 import { ChallengePayloadView } from '@/components/challenge-payload';
 import { LevelUpBanner } from '@/components/level-up-banner';
+import { Celebration } from '@/components/motion/celebration';
+import { CountUpNumber } from '@/components/motion/count-up';
 import {
   Button,
   Card,
@@ -168,6 +170,7 @@ function ChallengeRunner({
         catalog={catalog}
         result={result}
         onContinue={leave}
+        focused={isFocused}
       />
     );
   }
@@ -340,11 +343,13 @@ function ChallengeSuccess({
   catalog,
   result,
   onContinue,
+  focused,
 }: {
   challenge: ChallengeDetail;
   catalog: Challenge[];
   result: ChallengeResult;
   onContinue: () => void;
+  focused: boolean;
 }) {
   const router = useRouter();
   const { colors } = useTheme();
@@ -373,6 +378,7 @@ function ChallengeSuccess({
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
         <View style={styles.emblemWrap}>
+          <Celebration active focused={focused} testID="challenge-solved-celebration" />
           <View
             style={[
               styles.emblem,
@@ -390,13 +396,17 @@ function ChallengeSuccess({
           </Text>
         </View>
 
-        <LevelUpBanner award={result} testID="challenge-level-up" />
+        <LevelUpBanner award={result} testID="challenge-level-up" motionActive={focused} />
 
         <Card tone="surface" padded style={styles.statsCard}>
           <View style={styles.statRow}>
             <View style={styles.stat}>
               <Zap size={20} color={colors.textSecondary} strokeWidth={1.8} />
-              <Text variant="mono">+{result.xpAwarded}</Text>
+              <CountUpNumber
+                value={result.xpAwarded}
+                format={(entry) => `+${entry}`}
+                testID="challenge-xp-count"
+              />
               <Text variant="caption" color="textSecondary">
                 XP earned
               </Text>
@@ -538,7 +548,7 @@ const styles = StyleSheet.create({
   },
   hintCard: { gap: 10 },
   hintRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  emblemWrap: { alignItems: 'center', gap: 12, paddingVertical: 8 },
+  emblemWrap: { position: 'relative', alignItems: 'center', gap: 12, paddingVertical: 8 },
   emblem: {
     width: 96,
     height: 96,

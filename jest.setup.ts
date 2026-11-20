@@ -22,3 +22,55 @@ jest.mock('expo-haptics', () => ({
 jest.mock('expo-system-ui', () => ({
   setBackgroundColorAsync: jest.fn(() => Promise.resolve()),
 }));
+
+// Lightweight Reanimated stand-in: real worklets need the native module, which
+// is not available under Jest. Components keep their testIDs and accessibility
+// props so behaviour tests remain meaningful.
+jest.mock('react-native-reanimated', () => {
+  const reactNative = jest.requireActual('react-native') as typeof import('react-native');
+  const layoutAnimation = {
+    duration: () => layoutAnimation,
+    delay: () => layoutAnimation,
+    easing: () => layoutAnimation,
+    springify: () => layoutAnimation,
+    damping: () => layoutAnimation,
+    stiffness: () => layoutAnimation,
+    withInitialValues: () => layoutAnimation,
+  };
+  const chainableAnimation = () => layoutAnimation;
+
+  return {
+    __esModule: true,
+    default: {
+      View: reactNative.View,
+      Text: reactNative.Text,
+      ScrollView: reactNative.ScrollView,
+      Image: reactNative.Image,
+      FlatList: reactNative.FlatList,
+      createAnimatedComponent: (component: unknown) => component,
+    },
+    useSharedValue: <Value,>(initial: Value) => ({ value: initial }),
+    useAnimatedStyle: (factory: () => unknown) => factory(),
+    useAnimatedProps: (factory: () => unknown) => factory(),
+    useDerivedValue: (factory: () => unknown) => ({ value: factory() }),
+    useAnimatedReaction: jest.fn(),
+    useFrameCallback: () => ({ setActive: jest.fn(), isActive: false }),
+    useReducedMotion: () => false,
+    withTiming: (value: unknown) => value,
+    withSpring: (value: unknown) => value,
+    withRepeat: (value: unknown) => value,
+    withSequence: (...values: unknown[]) => values[values.length - 1],
+    withDelay: (_delay: number, value: unknown) => value,
+    cancelAnimation: jest.fn(),
+    runOnJS: (callback: (...args: unknown[]) => void) => callback,
+    Easing: {
+      linear: (value: unknown) => value,
+      ease: (value: unknown) => value,
+      inOut: (value: unknown) => value,
+    },
+    FadeIn: chainableAnimation,
+    FadeInDown: chainableAnimation,
+    FadeInUp: chainableAnimation,
+    ZoomIn: chainableAnimation,
+  };
+});

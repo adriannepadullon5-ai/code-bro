@@ -2,13 +2,13 @@ import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
+import { AnimatedPressable } from '@/components/motion/animated-pressable';
 import { useSettingsStore } from '@/store/settings-store';
 import { useTheme } from '@/theme';
 
@@ -68,7 +68,7 @@ export function Button({
   };
 
   return (
-    <Pressable
+    <AnimatedPressable
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={title}
@@ -99,7 +99,7 @@ export function Button({
           {icon}
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

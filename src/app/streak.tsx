@@ -3,6 +3,7 @@ import { ArrowRight, Flame, Lock, Target, Trophy } from 'lucide-react-native';
 import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { FlamePulse } from '@/components/motion/flame-pulse';
 import {
   Button,
   Card,
@@ -91,9 +92,11 @@ function StreakContent({
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
         <Card tone="brand" padded style={styles.hero}>
-          <View style={[styles.flame, { backgroundColor: colors.surface }]}>
-            <Flame size={30} color={colors.warning} strokeWidth={1.8} />
-          </View>
+          <FlamePulse testID="streak-flame">
+            <View style={[styles.flame, { backgroundColor: colors.surface }]}>
+              <Flame size={30} color={colors.warning} strokeWidth={1.8} />
+            </View>
+          </FlamePulse>
           <Text variant="h1">{summary.streakCurrent}-day streak</Text>
           <Text variant="subtitle">Keep your streak alive!</Text>
           <Text variant="bodySmall" color="textSecondary">

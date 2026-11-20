@@ -5,6 +5,9 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View, ScrollView } from 'react-native';
 
 import { LevelUpBanner } from '@/components/level-up-banner';
+import { Celebration } from '@/components/motion/celebration';
+import { CountUpNumber } from '@/components/motion/count-up';
+import { useScreenAmbientMotion } from '@/components/motion/use-screen-ambient-motion';
 import {
   Button,
   Card,
@@ -139,6 +142,7 @@ export default function QuizResultsScreen() {
   const params = useLocalSearchParams<{ quizId?: string; attemptId?: string }>();
   const quizId = params.quizId ?? '';
   const { colors } = useTheme();
+  const { active: motionActive } = useScreenAmbientMotion();
 
   const quizQuery = useQuiz(quizId);
   const resultQuery = useQuizResult(params.attemptId ?? undefined);
@@ -198,14 +202,19 @@ export default function QuizResultsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
-        <Text variant="h1" style={styles.heading}>
-        {heading}
-      </Text>
-      <Text variant="body" color="textSecondary" style={styles.body}>
-        {body}
-      </Text>
+        <View style={styles.headingWrap}>
+          {passed ? (
+            <Celebration active focused={motionActive} testID="quiz-pass-celebration" />
+          ) : null}
+          <Text variant="h1" style={styles.heading}>
+            {heading}
+          </Text>
+          <Text variant="body" color="textSecondary" style={styles.body}>
+            {body}
+          </Text>
+        </View>
 
-      <LevelUpBanner award={result} testID="quiz-level-up" />
+      <LevelUpBanner award={result} testID="quiz-level-up" motionActive={motionActive} />
 
       <Card tone="surface" padded style={styles.scoreCard}>
         <ScoreRing percentage={percentage} correctCount={correctCount} total={questions.length} passed={passed} />
@@ -220,7 +229,15 @@ export default function QuizResultsScreen() {
 
       <Card tone="surface" padded style={styles.statsCard}>
         <View style={styles.statsRow}>
-          <StatTile value={`+${xpAwarded}`} label="XP earned" icon={Zap} iconColor={colors.actionPrimary} />
+          <View style={styles.xpStat}>
+            <View style={styles.xpValueRow}>
+              <CountUpNumber value={xpAwarded} format={(entry) => `+${entry}`} testID="quiz-xp-count" />
+              <Zap size={28} color={colors.actionPrimary} strokeWidth={1.8} />
+            </View>
+            <Text variant="caption" color="textSecondary">
+              XP earned
+            </Text>
+          </View>
           <StatTile
             value={`${correctCount}/${questions.length}`}
             label="correct answers"
@@ -291,12 +308,15 @@ export default function QuizResultsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
+  headingWrap: { position: 'relative', gap: 6 },
   heading: { fontSize: 28, letterSpacing: -0.3 },
   body: { marginTop: -6 },
   scoreCard: { alignItems: 'center', gap: 10, paddingVertical: 20 },
   scoreCaption: { textAlign: 'center' },
   statsCard: { paddingVertical: 16 },
   statsRow: { flexDirection: 'row', gap: 12 },
+  xpStat: { flex: 1, gap: 6 },
+  xpValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   recommendationCard: { gap: 12 },
   recommendationRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   recommendationIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },

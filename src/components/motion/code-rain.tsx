@@ -8,7 +8,7 @@ import Animated, {
 
 import { useTheme } from '@/theme';
 
-import { useAmbientMotion } from './use-ambient-motion';
+import { useScreenAmbientMotion } from './use-screen-ambient-motion';
 
 /**
  * Six short glyphs only — deliberately capped so the effect stays cheap on
@@ -73,7 +73,7 @@ function CodeDrop({
 /** Faint cybersecurity-themed backdrop with a static fallback for reduce motion. */
 export function CodeRain() {
   const { colors, fonts } = useTheme();
-  const { active, staticFallback } = useAmbientMotion();
+  const { active, staticFallback } = useScreenAmbientMotion();
   const tick = useSharedValue(0);
   const frame = useFrameCallback((info) => {
     tick.value += (info.timeSincePreviousFrame ?? 0) / 1000;

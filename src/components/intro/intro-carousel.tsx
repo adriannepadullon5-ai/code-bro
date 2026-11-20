@@ -14,7 +14,7 @@ import {
 import { Button, Card, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
-import { useAmbientMotion } from '../motion/use-ambient-motion';
+import { useScreenAmbientMotion } from '../motion/use-screen-ambient-motion';
 
 export type IntroCard = {
   key: string;
@@ -35,7 +35,7 @@ export type IntroCarouselProps = {
  */
 export function IntroCarousel({ cards, finishLabel = 'Done', onFinish }: IntroCarouselProps) {
   const { colors, radii, sizes } = useTheme();
-  const { reduceMotion } = useAmbientMotion();
+  const { reduceMotion } = useScreenAmbientMotion();
   const { width: windowWidth } = useWindowDimensions();
   const [width, setWidth] = useState(Math.max(200, Math.min(windowWidth, 480) - sizes.screenPadding * 2));
   const [page, setPage] = useState(0);

@@ -12,12 +12,14 @@ import {
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
+import { AnimatedProgress } from '@/components/motion/animated-progress';
+import { BadgePop } from '@/components/motion/badge-pop';
+import { CountUpNumber } from '@/components/motion/count-up';
 import {
   Avatar,
   Card,
   Divider,
   IconButton,
-  ProgressBar,
   Screen,
   ScreenHeader,
   StatTile,
@@ -111,7 +113,12 @@ export default function ProfileScreen() {
               icon={Flame}
               iconColor={colors.warning}
             />
-            <StatTile value={formatXp(xp)} label="total XP" />
+            <View style={styles.stat}>
+              <CountUpNumber value={xp} format={formatXp} testID="profile-xp-count" />
+              <Text variant="caption" color="textSecondary">
+                total XP
+              </Text>
+            </View>
             <StatTile
               value={String(earnedBadges)}
               label="badges"
@@ -131,7 +138,7 @@ export default function ProfileScreen() {
               {nextLevelXp} XP to level {(profile?.level ?? 1) + 1}
             </Text>
           </View>
-          <ProgressBar
+          <AnimatedProgress
             value={intoLevel / 500}
             accessibilityLabel="Progress to the next level"
           />
@@ -150,7 +157,7 @@ export default function ProfileScreen() {
               {modules.data ? `${modules.data.completed} of ${modules.data.total}` : '—'}
             </Text>
           </View>
-          <ProgressBar
+          <AnimatedProgress
             value={moduleProgress}
             color={colors.brandAccent}
             accessibilityLabel="Completed modules"
@@ -190,17 +197,19 @@ export default function ProfileScreen() {
                   tone={earned ? 'brand' : 'surface'}
                   padded
                   style={styles.badgeCard}>
-                  <View
-                    style={[
-                      styles.badgeIcon,
-                      { backgroundColor: earned ? colors.surface : colors.surfaceSecondary },
-                    ]}>
-                    <Icon
-                      size={20}
-                      color={earned ? colors.brandPrimary : colors.textTertiary}
-                      strokeWidth={1.8}
-                    />
-                  </View>
+                  <BadgePop earned={earned} testID={`profile-badge-${badge.id}`}>
+                    <View
+                      style={[
+                        styles.badgeIcon,
+                        { backgroundColor: earned ? colors.surface : colors.surfaceSecondary },
+                      ]}>
+                      <Icon
+                        size={20}
+                        color={earned ? colors.brandPrimary : colors.textTertiary}
+                        strokeWidth={1.8}
+                      />
+                    </View>
+                  </BadgePop>
                   <Text variant="bodySmallMedium">{badge.title}</Text>
                   <Text variant="caption" color="textSecondary">
                     {badge.description}
@@ -251,6 +260,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  stat: {
+    flex: 1,
+    gap: 6,
   },
   levelCard: { gap: 10 },
   modulesCard: { gap: 10 },

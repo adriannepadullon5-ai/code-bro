@@ -1,10 +1,9 @@
-import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 export type AmbientMotion = {
-  /** Motion may play: screen focused, app foregrounded, reduce motion off. */
+  /** Animation may play: app foregrounded and reduce motion off. */
   active: boolean;
   /** The OS "reduce motion" setting. */
   reduceMotion: boolean;
@@ -12,11 +11,6 @@ export type AmbientMotion = {
   staticFallback: boolean;
 };
 
-/**
- * Shared gate for decorative/ambient animation. Pausing when the screen is
- * unfocused or the app is backgrounded keeps low-end Android devices cool, and
- * reduce motion switches callers to a cheap static fallback.
- */
 function toAppStateStatus(value: string | null | undefined): AppStateStatus {
   return value === 'background' ||
     value === 'inactive' ||
@@ -26,8 +20,12 @@ function toAppStateStatus(value: string | null | undefined): AppStateStatus {
     : 'active';
 }
 
+/**
+ * App-level gate for decorative animation. This deliberately does not import
+ * expo-router so shared UI components remain usable outside a route tree;
+ * screen-level focus is added by `useScreenAmbientMotion`.
+ */
 export function useAmbientMotion(): AmbientMotion {
-  const isFocused = useIsFocused();
   const reduceMotion = useReducedMotion();
   const [appState, setAppState] = useState<AppStateStatus>(
     toAppStateStatus(AppState.currentState),
@@ -38,7 +36,7 @@ export function useAmbientMotion(): AmbientMotion {
     return () => subscription.remove();
   }, []);
 
-  const active = isFocused && appState === 'active' && !reduceMotion;
+  const active = appState === 'active' && !reduceMotion;
 
   return { active, reduceMotion, staticFallback: reduceMotion };
 }

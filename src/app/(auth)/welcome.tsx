@@ -14,7 +14,7 @@ import { Circle, Defs, RadialGradient, Stop, Svg } from 'react-native-svg';
 import { BroMascot, CodeBroMark } from '@/components/brand';
 import { IntroCarousel, type IntroCard } from '@/components/intro/intro-carousel';
 import { CodeRain } from '@/components/motion/code-rain';
-import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
+import { useScreenAmbientMotion } from '@/components/motion/use-screen-ambient-motion';
 import { Button, Card, Screen, Tag, Text, Wordmark } from '@/components/ui';
 import { useTheme } from '@/theme';
 
@@ -48,7 +48,7 @@ const INTRO_CARDS: IntroCard[] = [
 const GLOW_SIZE = 190;
 
 function HeroMark() {
-  const { active } = useAmbientMotion();
+  const { active } = useScreenAmbientMotion();
   const scale = useSharedValue(1);
 
   useEffect(() => {

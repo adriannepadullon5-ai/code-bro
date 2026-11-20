@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -22,6 +21,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { AnimatedFeedback } from '@/components/motion/animated-feedback';
+import { AnimatedPressable } from '@/components/motion/animated-pressable';
 import {
   Button,
   Card,
@@ -334,7 +335,7 @@ export default function QuizTakingScreen() {
             {currentQuestion.options.map((option) => {
               const isSelected = selectedAnswer === option;
               return (
-                <Pressable
+                <AnimatedPressable
                   key={option}
                   accessibilityRole="radio"
                   accessibilityLabel={option}
@@ -351,7 +352,7 @@ export default function QuizTakingScreen() {
                   <Text variant="body" style={optionLabelStyle(isSelected)}>
                     {option}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </View>
@@ -365,7 +366,7 @@ export default function QuizTakingScreen() {
             ].map((option) => {
               const isSelected = selectedAnswer === option.value;
               return (
-                <Pressable
+                <AnimatedPressable
                   key={String(option.value)}
                   accessibilityRole="radio"
                   accessibilityLabel={option.label}
@@ -382,7 +383,7 @@ export default function QuizTakingScreen() {
                   <Text variant="body" style={optionLabelStyle(isSelected)}>
                     {option.label}
                   </Text>
-                </Pressable>
+                </AnimatedPressable>
               );
             })}
           </View>
@@ -401,6 +402,7 @@ export default function QuizTakingScreen() {
         )}
 
         {feedback && feedback.questionId === currentQuestion.id ? (
+          <AnimatedFeedback correct={feedback.correct} testID="quiz-feedback-motion">
           <Card
             tone="surface"
             padded
@@ -431,6 +433,7 @@ export default function QuizTakingScreen() {
               </Text>
             </View>
           </Card>
+          </AnimatedFeedback>
         ) : null}
 
         <View style={styles.footer}>
