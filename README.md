@@ -405,6 +405,30 @@ unpublished content, and never returns challenge answers or unpaid hint text.
 the Supabase Jest suite is a mocked-client contract test, not proof of RPC
 behaviour.
 
+### Challenge answer types (Part 2)
+
+Existing projects apply the challenge-type delta after `m9_admin.sql` and
+`m11_progress.sql`:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m12_challenge_types.sql
+```
+
+It is safe to re-run. It adds public `answer_type` / `options` columns and a
+server-only `correct_option_id`, converts the ten seeded challenges **in place by
+id** (points are never changed), and replaces the grading, progress and admin
+save RPCs. Re-application does not rewrite `challenge_solves`, `xp_events`,
+`hint_reveals`, `admin_audit_log`, `content_version` or any challenge row whose
+answer definition already matches. Existing 13-argument `admin_save_challenge`
+calls keep working as identification-only saves; new callers use the 16-argument
+overload.
+
+Learners choose from `multiple_choice` / `true_false` option ids or type an
+`identification` answer. Option labels never grade an answer. The canonical
+client call is `challenges.submitAnswer(challengeId, answer)`; `submitFlag()`
+remains a compatibility alias. Fresh projects already have the final definitions
+in `supabase/schema.sql` and `supabase/seed.sql`.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

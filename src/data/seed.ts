@@ -1,5 +1,7 @@
 import type {
+  ChallengeAnswerType,
   ChallengeCategory,
+  ChallengeOption,
   ChallengePayload,
   CodeLanguage,
   Difficulty,
@@ -79,10 +81,13 @@ export type SeedChallenge = {
   title: string;
   category: ChallengeCategory;
   difficulty: Difficulty;
+  answerType: ChallengeAnswerType;
   points: number;
   prompt: string;
   payload: ChallengePayload;
+  /** Identification answer, or the correct option id for choice challenges. */
   flag: string;
+  options: ChallengeOption[];
   acceptedFlags?: string[];
   explanation: string;
   estimatedMinutes: number;
@@ -986,6 +991,8 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'The urgent invoice',
     category: 'phishing',
     difficulty: 'beginner',
+    answerType: 'identification',
+    options: [],
     points: 100,
     prompt: 'Which domain is this message really sending you to? Enter it exactly.',
     payload: {
@@ -1009,13 +1016,20 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'The lookalike login',
     category: 'phishing',
     difficulty: 'beginner',
+    answerType: 'multiple_choice',
+    options: [
+      { id: 'opt-a', label: 'secure-paypal.com' },
+      { id: 'opt-b', label: 'secure-paypa1.com' },
+      { id: 'opt-c', label: 'secure-paypall.com' },
+      { id: 'opt-d', label: 'paypal-secure.com' },
+    ],
     points: 120,
-    prompt: 'Enter the hostname of this link exactly as written.',
+    prompt: 'Which hostname is the link really sending you to?',
     payload: {
       type: 'text',
       content: 'A message asks you to confirm a payment:\n\nhttps://secure-paypa1.com/login?next=verify',
     },
-    flag: 'secure-paypa1.com',
+    flag: 'opt-b',
     explanation: 'The hostname is secure-paypa1.com. The digit 1 replaces the letter l in “paypal”.',
     estimatedMinutes: 3,
     hints: [
@@ -1029,8 +1043,15 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'One password everywhere',
     category: 'passwords',
     difficulty: 'beginner',
+    answerType: 'multiple_choice',
+    options: [
+      { id: 'opt-a', label: 'Using the same password on several sites' },
+      { id: 'opt-b', label: 'Choosing a password with symbols' },
+      { id: 'opt-c', label: 'Writing the password down' },
+      { id: 'opt-d', label: 'Changing the password every decade' },
+    ],
     points: 100,
-    prompt: 'A breach list contains maya@example.com with the password Summer2026!. Name the habit that turns one breach into many account takeovers.',
+    prompt: 'What habit let one breach turn into several account takeovers?',
     payload: {
       type: 'logs',
       lines: [
@@ -1040,8 +1061,7 @@ export const seedChallenges: SeedChallenge[] = [
         '2026-03-02 09:17 credential-stuff  bank.example.com  blocked (2FA)',
       ],
     },
-    flag: 'password reuse',
-    acceptedFlags: ['password reuse', 'reuse', 'reusing passwords', 'same password'],
+    flag: 'opt-a',
     explanation: 'The same password was tried across sites. Unique passwords and 2FA break the chain.',
     estimatedMinutes: 4,
     hints: [
@@ -1055,13 +1075,20 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'Rate the passphrase',
     category: 'passwords',
     difficulty: 'beginner',
+    answerType: 'multiple_choice',
+    options: [
+      { id: 'opt-a', label: 'Summer2026!' },
+      { id: 'opt-b', label: 'P@ssw0rd' },
+      { id: 'opt-c', label: 'correct-horse-battery-staple' },
+      { id: 'opt-d', label: 'maya1234' },
+    ],
     points: 80,
-    prompt: 'Which option is the strongest? Enter the passphrase exactly.',
+    prompt: 'Which option is the strongest passphrase?',
     payload: {
       type: 'text',
       content: 'A. Summer2026!\nB. P@ssw0rd\nC. correct-horse-battery-staple\nD. maya1234',
     },
-    flag: 'correct-horse-battery-staple',
+    flag: 'opt-c',
     explanation: 'Four unrelated words give length and unpredictability that a short symbol swap cannot match.',
     estimatedMinutes: 2,
     hints: [
@@ -1075,6 +1102,8 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'Decode the URL',
     category: 'web',
     difficulty: 'intermediate',
+    answerType: 'identification',
+    options: [],
     points: 100,
     prompt: 'Which domain will the browser actually visit? Enter the hostname.',
     payload: {
@@ -1096,14 +1125,18 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'Padlock or trap',
     category: 'web',
     difficulty: 'beginner',
+    answerType: 'true_false',
+    options: [
+      { id: 'tf-true', label: 'True' },
+      { id: 'tf-false', label: 'False' },
+    ],
     points: 90,
-    prompt: 'A page shows a padlock. Does that prove the site is legitimate? Answer yes or no.',
+    prompt: 'A page shows a padlock. Does that prove the site is legitimate?',
     payload: {
       type: 'text',
       content: 'The address bar shows a closed padlock and the page looks exactly like your bank.',
     },
-    flag: 'no',
-    acceptedFlags: ['no', 'false', 'nope'],
+    flag: 'tf-false',
     explanation: 'A padlock proves encryption, not honesty. Check the domain itself.',
     estimatedMinutes: 2,
     hints: [
@@ -1117,6 +1150,8 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'The free hotspot',
     category: 'network',
     difficulty: 'beginner',
+    answerType: 'identification',
+    options: [],
     points: 110,
     prompt: 'The airport portal asks for your email password to “activate” the Wi-Fi. What should you never enter? One word.',
     payload: {
@@ -1138,6 +1173,8 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'Follow the lookup',
     category: 'network',
     difficulty: 'intermediate',
+    answerType: 'identification',
+    options: [],
     points: 130,
     prompt: 'Which queried domain is a lookalike? Enter it exactly.',
     payload: {
@@ -1163,16 +1200,22 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'Email header detective',
     category: 'forensics',
     difficulty: 'intermediate',
+    answerType: 'multiple_choice',
+    options: [
+      { id: 'opt-a', label: 'Reply-To' },
+      { id: 'opt-b', label: 'From' },
+      { id: 'opt-c', label: 'Return-Path' },
+      { id: 'opt-d', label: 'Subject' },
+    ],
     points: 140,
-    prompt: 'Which header is more trustworthy for tracing the real sender? Enter the header name.',
+    prompt: 'Which header is most trustworthy for tracing the real sender?',
     payload: {
       type: 'email',
       from: 'Security <security@yourbank.com>',
       subject: 'Unusual sign-in',
       body: 'From: Security <security@yourbank.com>\nReply-To: helpdesk@yourbank-support.top\nReturn-Path: bounce@mail-relay.top',
     },
-    flag: 'return-path',
-    acceptedFlags: ['return-path', 'return path', 'returnpath'],
+    flag: 'opt-c',
     explanation: 'Reply-To and From can be set by the sender. Return-Path reflects the envelope used for delivery.',
     estimatedMinutes: 4,
     hints: [
@@ -1186,14 +1229,18 @@ export const seedChallenges: SeedChallenge[] = [
     title: 'The verification code call',
     category: 'social',
     difficulty: 'beginner',
+    answerType: 'true_false',
+    options: [
+      { id: 'tf-true', label: 'True' },
+      { id: 'tf-false', label: 'False' },
+    ],
     points: 120,
-    prompt: 'A caller says they are from IT support and asks you to read out the code you just received. Should you read it? Answer yes or no.',
+    prompt: 'A caller says they are from IT support and asks you to read out the code you just received. Should you read it?',
     payload: {
       type: 'text',
       content: 'Caller: “Hi, this is IT. We are testing your account. You should have received a six-digit code. Please read it to me.”',
     },
-    flag: 'no',
-    acceptedFlags: ['no', 'false', 'nope'],
+    flag: 'tf-false',
     explanation: 'A one-time code is the second lock on your account. No real support agent needs it.',
     estimatedMinutes: 2,
     hints: [

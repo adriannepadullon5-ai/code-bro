@@ -992,3 +992,86 @@ in `/tmp/opencode`, trap cleanup) loaded stubs → schema → seed → `m9_admin
 `progress.sql`. All passed; the migration was a clean no-op on the second apply.
 `expo-doctor`, `expo export` and native-device checks are **NOT RUN** for Part 1
 (Part 3 runs the full release verification).
+
+## Part 2 — Challenge answer types
+
+Approved with the live-data delta and secrecy rules recorded below. Fix-first
+rule honoured: the failing contract suites were committed as `4dc502c` before
+implementation.
+
+### Model
+
+- `Challenge.answerType` is one of `identification`, `multiple_choice`,
+  `true_false`. Only identification renders a typed `Input`; choice types render
+  `Pressable` options with stable ids and no correct marker in public data.
+- `ChallengeOption` is public presentation data (`id`, `label`). The hidden
+  `correctOptionId` is stripped from learner list/detail reads, `get_progress`,
+  grading results, admin audit rows and all non-admin-accessible RPCs. Admins
+  can round-trip it through the admin-only save RPC and editor.
+- Choice answers are opaque option ids. Grading uses an exact trimmed id match;
+  option labels and legacy flag text never solve a choice challenge.
+- Identification keeps the M9 SHA-256 hash model, throttling, hint XP cost, XP
+  floor, idempotent solves, audit logging and `content_version` behaviour.
+- The canonical API is `submitAnswer(challengeId, answer)`. `submitFlag()` and
+  `useSubmitFlag()` remain deprecated aliases; queued writes accept legacy
+  `flag` entries and replay them through `submitAnswer()`.
+
+### Live data and seed
+
+- `supabase/migrations/m12_challenge_types.sql` is a safe delta for an existing
+  M8 database after `m9_admin.sql` and `m11_progress.sql`. `m9_admin.sql` was not
+  edited.
+- The ten seeded challenges are converted **in place by id**: four
+  identification (`chal-phish-invoice`, `chal-web-url`, `chal-net-hotspot`,
+  `chal-net-dns`), four multiple choice (`chal-phish-lookalike` → `opt-b`,
+  `chal-pass-reuse` → `opt-a`, `chal-pass-length` → `opt-c`,
+  `chal-forensics-header` → `opt-c`) and two true/false (`chal-web-padlock`,
+  `chal-social-otp` → `tf-false`). Points stay unchanged. No challenge is
+  deleted or reseeded.
+- `supabase/schema.sql` and `supabase/seed.sql` carry the final fresh-install
+  definitions. M12 uses PostgreSQL's built-in `sha256()` only.
+- Re-application is a true no-op. Statement-level content-version triggers fire
+  even for zero-row `UPDATE`s, so M12 guards every backfill and the seed
+  conversion with existence checks. The SQL suite snapshots XP, solves, hint
+  reveals, XP events, audit rows, `content_version` and every challenge's points
+  before reapplying, then asserts all are unchanged.
+
+### RPC and client surface
+
+- `submit_challenge_flag` keeps its name but branches on `answer_type`: hashed
+  normalised text for identification, trimmed option id otherwise. It preserves
+  the 5-wrong-answer / 30-second cooldown and the existing award payload.
+- `get_progress()` exposes `answer_type` and public `options` but removes
+  `flag_hash`, `accepted_flag_hashes`, `explanation` and `correct_option_id`.
+- `admin_save_challenge` gains a 16-argument overload that accepts and validates
+  answer type, public options and the hidden correct id. The original
+  13-argument signature delegates to it as identification-only. Audit rows strip
+  all hidden answer columns; the save result keeps `correctOptionId` so the
+  admin editor can edit it.
+- Column grants remove table-wide `select` from `authenticated` and grant only
+  the public challenge columns. `correct_option_id` is revoked from
+  `public`/`anon`/`authenticated`.
+
+### Verification
+
+`npx jest --runInBand`: **45 suites / 244 tests** green, including the new data,
+service, UI and admin-editor answer-type suites. `npx tsc --noEmit` clean.
+`npx expo lint` clean. Supabase Jest coverage remains a **mocked-client contract
+test only**; real RPC behaviour is proven by SQL suites.
+
+A temporary PostgreSQL 18 cluster used `/usr/lib/postgresql/18/bin`, superuser
+`postgres`, a socket in `/tmp/opencode`, `ON_ERROR_STOP=1` and a trap that stopped
+and deleted the cluster. Two cycles were run:
+
+1. pre-M12 committed baseline (`4dc502c`) schema/seed → `m9_admin.sql` →
+   `m11_progress.sql` → M12 twice → all ten SQL suites;
+2. current `supabase/schema.sql` + `supabase/seed.sql` → M12 twice → all ten SQL
+   suites.
+
+`supabase/tests/challenge_types.sql` re-applies M12 a third time with live
+progress present (one solve and two paid hint reveals) and passes. The new suite
+also verifies option-id grading, no label grading, no hidden answer in progress
+or grading results, and non-admin denial for table selects and admin RPCs.
+
+`expo-doctor`, `expo export`, EAS build/submit, hosted Supabase checks and
+native-device checks are **NOT RUN**; Part 3 owns the full release verification.

@@ -15,6 +15,7 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -37,9 +38,10 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useChallenge, useRevealHint, useSubmitFlag } from '@/hooks/use-challenges';
+import { useChallenge, useRevealHint, useSubmitAnswer } from '@/hooks/use-challenges';
 import { useProgress } from '@/hooks/use-progress';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { challengeAnswerCopy } from '@/lib/challenge-answers';
 import {
   CHALLENGE_CATEGORY_LABELS,
   DIFFICULTY_LABELS,
@@ -107,10 +109,13 @@ function ChallengeRunner({
   const router = useRouter();
   const isFocused = useIsFocused();
   const { colors } = useTheme();
-  const submit = useSubmitFlag();
+  const submit = useSubmitAnswer();
   const reveal = useRevealHint();
 
-  const [flag, setFlag] = useState('');
+  const answerCopy = challengeAnswerCopy(challenge.answerType);
+  const isChoice = challenge.answerType !== 'identification';
+  const [answer, setAnswer] = useState('');
+  const [selectedOptionId, setSelectedOptionId] = useState('');
   const [feedback, setFeedback] = useState<ChallengeResult | null>(null);
   const [result, setResult] = useState<ChallengeResult | null>(null);
 
@@ -130,7 +135,7 @@ function ChallengeRunner({
   }, [router]);
 
   const handleBack = useCallback(() => {
-    const dirty = flag.trim().length > 0;
+    const dirty = answer.trim().length > 0 || Boolean(selectedOptionId);
     if (!dirty || solved || alreadySolved || Platform.OS === 'web') {
       leave();
       return true;
@@ -140,16 +145,16 @@ function ChallengeRunner({
       { text: 'Leave', style: 'destructive', onPress: leave },
     ]);
     return true;
-  }, [alreadySolved, flag, leave, solved]);
+  }, [alreadySolved, answer, leave, selectedOptionId, solved]);
 
   useHardwareBack(handleBack, isFocused);
 
   const handleSubmit = useCallback(async () => {
-    const value = flag.trim();
+    const value = isChoice ? selectedOptionId : answer.trim();
     if (!value || submit.isPending) return;
     Keyboard.dismiss();
     try {
-      const next = await submit.mutateAsync({ challengeId: challenge.id, flag: value });
+      const next = await submit.mutateAsync({ challengeId: challenge.id, answer: value });
       setFeedback(next);
       if (next.correct) {
         setResult(next);
@@ -157,7 +162,7 @@ function ChallengeRunner({
     } catch {
       // The mutation error state keeps the learner on the form with their answer.
     }
-  }, [challenge.id, flag, submit]);
+  }, [answer, challenge.id, isChoice, selectedOptionId, submit]);
 
   const handleReveal = useCallback(() => {
     if (!nextHint || reveal.isPending) return;
@@ -221,29 +226,66 @@ function ChallengeRunner({
                 <Flag size={18} color={colors.brandPrimary} strokeWidth={1.8} />
               </View>
               <View style={styles.cardHeadCopy}>
-                <Text variant="subtitle">Your answer</Text>
+                <Text variant="subtitle">{answerCopy.title}</Text>
                 <Text variant="caption" color="textSecondary">
-                  Type the flag exactly as you found it.
+                  {answerCopy.hint}
                 </Text>
               </View>
             </View>
-            <Input
-              label="Flag"
-              placeholder="Type the flag you found"
-              value={flag}
-              onChangeText={(text) => {
-                setFlag(text);
-                if (feedback) setFeedback(null);
-              }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-              returnKeyType="send"
-              onSubmitEditing={() => {
-                void handleSubmit();
-              }}
-              editable={!submit.isPending}
-            />
+            {isChoice ? (
+              <View style={styles.optionList}>
+                {challenge.options.map((option) => {
+                  const selected = option.id === selectedOptionId;
+                  return (
+                    <Pressable
+                      key={option.id}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`Choose ${option.label}`}
+                      accessibilityState={{ selected, disabled: submit.isPending }}
+                      disabled={submit.isPending}
+                      onPress={() => {
+                        setSelectedOptionId(option.id);
+                        if (feedback) setFeedback(null);
+                      }}
+                      style={({ pressed }) => [
+                        styles.option,
+                        {
+                          borderColor: selected ? colors.brandPrimary : colors.border,
+                          backgroundColor: selected
+                            ? colors.brandPrimarySoft
+                            : pressed
+                              ? colors.surfaceSecondary
+                              : colors.surface,
+                        },
+                      ]}>
+                      <Text
+                        variant="bodyMedium"
+                        style={{ color: selected ? colors.brandPrimary : colors.textPrimary }}>
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : (
+              <Input
+                label="Answer"
+                placeholder="Type the answer you found"
+                value={answer}
+                onChangeText={(text) => {
+                  setAnswer(text);
+                  if (feedback) setFeedback(null);
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                returnKeyType="send"
+                onSubmitEditing={() => {
+                  void handleSubmit();
+                }}
+                editable={!submit.isPending}
+              />
+            )}
             {feedback && !feedback.correct ? (
               <View
                 style={[
@@ -321,12 +363,12 @@ function ChallengeRunner({
 
           <View style={styles.footer}>
             <Button
-              title="Submit answer"
+              title={answerCopy.submitLabel}
               onPress={() => {
                 void handleSubmit();
               }}
               loading={submit.isPending}
-              disabled={flag.trim().length === 0}
+              disabled={isChoice ? !selectedOptionId : answer.trim().length === 0}
               icon={<ArrowRight size={18} color={colors.onPrimary} strokeWidth={2} />}
             />
             <Text variant="caption" color="textSecondary" style={styles.caption}>
@@ -541,6 +583,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   answerCard: { gap: 12 },
+  optionList: { gap: 8 },
+  option: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    justifyContent: 'center',
+  },
   feedback: {
     flexDirection: 'row',
     alignItems: 'flex-start',

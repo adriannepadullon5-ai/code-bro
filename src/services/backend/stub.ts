@@ -50,6 +50,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
     challenges: {
       listChallenges: fail('challenges.listChallenges'),
       getChallenge: fail('challenges.getChallenge'),
+      submitAnswer: fail('challenges.submitAnswer'),
       submitFlag: fail('challenges.submitFlag'),
       revealHint: fail('challenges.revealHint'),
     },

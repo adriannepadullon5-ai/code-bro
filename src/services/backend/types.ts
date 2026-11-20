@@ -90,6 +90,9 @@ export interface ExerciseService {
 export interface ChallengeService {
   listChallenges(): Promise<Challenge[]>;
   getChallenge(challengeId: string): Promise<ChallengeDetail | null>;
+  /** Canonical answer write; identification text or a choice option id. */
+  submitAnswer(challengeId: string, answer: string): Promise<ChallengeResult>;
+  /** @deprecated Use `submitAnswer`; kept for older callers and queued writes. */
   submitFlag(challengeId: string, flag: string): Promise<ChallengeResult>;
   revealHint(
     challengeId: string,

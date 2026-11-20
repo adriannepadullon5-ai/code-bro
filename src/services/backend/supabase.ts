@@ -17,9 +17,11 @@ import type {
   AdminUserRow,
   Badge,
   Challenge,
+  ChallengeAnswerType,
   ChallengeCategory,
   ChallengeDetail,
   ChallengeHint,
+  ChallengeOption,
   ChallengePayload,
   CodeLanguage,
   Difficulty,
@@ -145,9 +147,11 @@ type ChallengeRow = {
   title: string;
   category: ChallengeCategory;
   difficulty: Difficulty;
+  answer_type?: ChallengeAnswerType;
   points: number;
   prompt: string;
   payload: ChallengePayload;
+  options?: ChallengeOption[];
   estimated_minutes: number;
 };
 
@@ -160,7 +164,7 @@ type HintRow = {
 };
 
 const CHALLENGE_COLUMNS =
-  'id, slug, title, category, difficulty, points, prompt, payload, estimated_minutes';
+  'id, slug, title, category, difficulty, answer_type, points, prompt, payload, options, estimated_minutes';
 
 type ExerciseRow = {
   id: string;
@@ -375,10 +379,12 @@ function toChallenge(
     title: row.title,
     category: row.category,
     difficulty: row.difficulty,
+    answerType: row.answer_type ?? 'identification',
     points: row.points,
     prompt: row.prompt,
     estimatedMinutes: row.estimated_minutes,
     isSolved: solved,
+    options: (row.options ?? []).map((option) => ({ ...option })),
     hints: hints
       .filter((hint) => hint.challenge_id === row.id)
       .map(
@@ -580,6 +586,9 @@ function normalizeAdminData(entity: string, raw: unknown): Record<string, unknow
         title: adminStr(pick('title', 'title')),
         category: adminStr(pick('category', 'category'), 'phishing'),
         difficulty: adminStr(pick('difficulty', 'difficulty'), 'beginner'),
+        answerType: adminStr(pick('answerType', 'answer_type'), 'identification') as ChallengeAnswerType,
+        options: (pick('options', 'options') ?? []) as ChallengeOption[],
+        correctOptionId: adminStr(pick('correctOptionId', 'correct_option_id')),
         points: adminNum(pick('points', 'points')),
         prompt: adminStr(pick('prompt', 'prompt')),
         payload: pick('payload', 'payload') ?? {},
@@ -613,7 +622,7 @@ function adminItemFrom(entity: string, raw: unknown): AdminContentItem {
 }
 
 export function createSupabaseBackend(): Backend {
-  return {
+  const backend: Backend = {
     mode: 'supabase',
 
     auth: {
@@ -1058,11 +1067,11 @@ export function createSupabaseBackend(): Backend {
         } satisfies ChallengeDetail;
       },
 
-      async submitFlag(challengeId: string, flag: string) {
+      async submitAnswer(challengeId: string, answer: string) {
         const client = getSupabaseClient();
         const { data, error } = await client.rpc('submit_challenge_flag', {
           p_challenge_id: challengeId,
-          p_flag: flag,
+          p_flag: answer,
           p_today: todayIso(),
         });
         if (error) fail('rpc.submit_challenge_flag', error);
@@ -1086,6 +1095,10 @@ export function createSupabaseBackend(): Backend {
           throttled: Boolean(payload.throttled),
           retryAfterSeconds: payload.retry_after_seconds,
         };
+      },
+
+      async submitFlag(challengeId: string, flag: string) {
+        return backend.challenges.submitAnswer(challengeId, flag);
       },
 
       async revealHint(challengeId: string, hintId: string) {
@@ -1448,6 +1461,9 @@ export function createSupabaseBackend(): Backend {
             p_points: input.points,
             p_prompt: input.prompt,
             p_payload: input.payload,
+            p_answer_type: input.answerType ?? 'identification',
+            p_options: input.options ?? [],
+            p_correct_option_id: input.correctOptionId ?? '',
             p_flag: input.flag,
             p_accepted_flags: input.acceptedFlags,
             p_explanation: input.explanation,
@@ -1518,4 +1534,6 @@ export function createSupabaseBackend(): Backend {
         },
       },
   };
+
+  return backend;
 }

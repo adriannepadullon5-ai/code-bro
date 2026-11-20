@@ -59,6 +59,7 @@ jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
 jest.mock('@/hooks/use-challenges', () => ({
   useChallenge: jest.fn(),
   useChallenges: jest.fn(),
+  useSubmitAnswer: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useSubmitFlag: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useRevealHint: () => ({ mutate: jest.fn(), isPending: false }),
 }));
@@ -79,6 +80,8 @@ function challenge(id: string, isSolved: boolean): Challenge {
     title: `Challenge ${id}`,
     category: 'web',
     difficulty: 'beginner',
+    answerType: 'identification',
+    options: [],
     points: 100,
     prompt: 'Inspect the message.',
     estimatedMinutes: 3,

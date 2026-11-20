@@ -26,6 +26,33 @@ export function useChallenge(challengeId: string) {
   });
 }
 
+export function useSubmitAnswer() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    ChallengeResult,
+    Error,
+    { challengeId: string; answer: string }
+  >({
+    mutationFn: ({ challengeId, answer }) =>
+      getBackend().challenges.submitAnswer(challengeId, answer),
+    onSuccess: (_result, variables) => {
+      void dismissWrite(`challenge:${variables.challengeId}`);
+      void refreshProgressAfterMutation(queryClient);
+    },
+    onError: async (_error, variables) => {
+      // Offline: queue the solve; the backend ignores repeat solves.
+      await enqueueWrite({
+        id: `challenge:${variables.challengeId}`,
+        kind: 'challenge',
+        challengeId: variables.challengeId,
+        answer: variables.answer,
+      });
+    },
+  });
+}
+
+/** @deprecated Use `useSubmitAnswer`; kept for older callers. */
 export function useSubmitFlag() {
   const queryClient = useQueryClient();
 
@@ -41,12 +68,11 @@ export function useSubmitFlag() {
       void refreshProgressAfterMutation(queryClient);
     },
     onError: async (_error, variables) => {
-      // Offline: queue the solve; the backend ignores repeat solves.
       await enqueueWrite({
         id: `challenge:${variables.challengeId}`,
         kind: 'challenge',
         challengeId: variables.challengeId,
-        flag: variables.flag,
+        answer: variables.flag,
       });
     },
   });

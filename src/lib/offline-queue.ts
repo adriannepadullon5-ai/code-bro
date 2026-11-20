@@ -15,7 +15,14 @@ export type QueuedWrite =
   | { id: string; kind: 'lesson'; lessonId: string }
   | { id: string; kind: 'quiz-attempt'; attemptId: string; answers: QuizAnswer[] }
   | { id: string; kind: 'exercise'; exerciseId: string; code: string; hintsUsed: number }
-  | { id: string; kind: 'challenge'; challengeId: string; flag: string };
+  | {
+      id: string;
+      kind: 'challenge';
+      challengeId: string;
+      answer: string;
+      /** Legacy queues used `flag`; new writes use `answer`. */
+      flag?: string;
+    };
 
 const KEY = 'codebro.offline.queue';
 
@@ -61,7 +68,10 @@ export async function flushOfflineQueue(backend: Backend): Promise<number> {
           await backend.exercises.submitExercise(write.exerciseId, write.code, write.hintsUsed);
           break;
         case 'challenge':
-          await backend.challenges.submitFlag(write.challengeId, write.flag);
+          await backend.challenges.submitAnswer(
+            write.challengeId,
+            write.answer ?? write.flag ?? '',
+          );
           break;
       }
     } catch {

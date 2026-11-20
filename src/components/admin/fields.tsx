@@ -123,7 +123,11 @@ export function Picker<T extends string>({
 
   return (
     <View style={styles.field}>
-      <Text variant="captionMedium" color="textSecondary" style={styles.label}>
+      <Text
+        variant="captionMedium"
+        color="textSecondary"
+        style={styles.label}
+        accessibilityLabel={label}>
         {label}
       </Text>
       <View style={styles.chips}>

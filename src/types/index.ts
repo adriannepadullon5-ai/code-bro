@@ -21,6 +21,7 @@ export type ChallengeCategory =
   | 'social';
 
 export type QuestionType = 'multiple_choice' | 'true_false' | 'fill_blank' | 'code_output';
+export type ChallengeAnswerType = 'multiple_choice' | 'true_false' | 'identification';
 export type XpSource = 'lesson' | 'quiz' | 'exercise' | 'challenge' | 'streak' | 'badge';
 
 /** Shared level math result. `previousLevel` is captured before XP was applied. */
@@ -231,16 +232,25 @@ export interface ChallengeHint {
   isRevealed: boolean;
 }
 
+/** Presentation-only option data. The correct id stays server-side. */
+export interface ChallengeOption {
+  id: string;
+  label: string;
+}
+
 export interface Challenge {
   id: string;
   slug: string;
   title: string;
   category: ChallengeCategory;
   difficulty: Difficulty;
+  answerType: ChallengeAnswerType;
   points: number;
   prompt: string;
   estimatedMinutes: number;
   isSolved: boolean;
+  /** Empty for identification challenges; never contains a correctness marker. */
+  options: ChallengeOption[];
   hints: ChallengeHint[];
 }
 
@@ -533,6 +543,12 @@ export interface AdminChallengeInput {
   points: number;
   prompt: string;
   payload: ChallengePayload;
+  /** Defaults to identification so existing admin callers stay valid. */
+  answerType?: ChallengeAnswerType;
+  /** Public option labels and ids. Empty for identification challenges. */
+  options?: ChallengeOption[];
+  /** Admin-only: which option id is correct. Never returned to learner clients. */
+  correctOptionId?: string;
   /** Plain text from the form; hashed before storage. Blank keeps the old hash on edit. */
   flag: string;
   acceptedFlags: string[];

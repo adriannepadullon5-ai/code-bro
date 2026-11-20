@@ -161,10 +161,36 @@ export function validateChallenge(
     errors.estimatedMinutes = 'Estimated minutes must be at least 1.';
   }
   if (input.points < 0) errors.points = 'Challenge points cannot be negative.';
-  // A new challenge needs a flag. On edit a blank field means "keep the
-  // existing hash", which the server also honours.
-  if (isNew && !required(input.flag)) {
-    errors.flag = 'Add at least one accepted flag.';
+
+  const answerType = input.answerType ?? 'identification';
+  const options = input.options ?? [];
+  const correctOptionId = (input.correctOptionId ?? '').trim();
+  const ids = options.map((option) => option.id.trim());
+
+  if (answerType === 'identification') {
+    // A new challenge needs a typed answer. On edit a blank field means "keep
+    // the existing hash", which the server also honours.
+    if (isNew && !required(input.flag)) {
+      errors.flag = 'Add at least one accepted flag.';
+    }
+    return errors;
+  }
+
+  if (options.length < 2) {
+    errors.options = 'Add at least two options.';
+  } else if (new Set(ids).size !== ids.length || ids.some((id) => !id)) {
+    errors.options = 'Every option needs a unique id.';
+  } else if (options.some((option) => !required(option.label))) {
+    errors.options = 'Every option needs a label.';
+  }
+
+  if (answerType === 'true_false') {
+    const validPair = ids.length === 2 && ids.includes('tf-true') && ids.includes('tf-false');
+    if (!validPair) errors.options = 'Use tf-true and tf-false option ids.';
+  }
+
+  if (!ids.includes(correctOptionId)) {
+    errors.correctOptionId = 'Choose one of the listed option ids.';
   }
   return errors;
 }

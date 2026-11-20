@@ -74,6 +74,8 @@ function challenge(id: string, isSolved: boolean): Challenge {
     title: id,
     category: 'phishing',
     difficulty: 'beginner',
+    answerType: 'identification',
+    options: [],
     points: 100,
     prompt: '',
     estimatedMinutes: 3,

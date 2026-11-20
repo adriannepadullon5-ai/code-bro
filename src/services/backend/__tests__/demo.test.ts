@@ -543,7 +543,7 @@ describe('demo backend', () => {
         expect(throttled.retryAfterSeconds).toBeLessThanOrEqual(30);
 
         nowSpy.mockReturnValue(1_800_000_031_000);
-        const solved = await backend.challenges.submitFlag('chal-web-padlock', 'no');
+        const solved = await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
         expect(solved.correct).toBe(true);
         expect(solved.xpAwarded).toBe(90);
       } finally {
@@ -615,7 +615,7 @@ describe('demo backend', () => {
       expect(exercise.passed).toBe(true);
 
       // Solve a challenge.
-      const flag = await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      const flag = await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
       expect(flag.correct).toBe(true);
 
       // XP, badges, streak and leaderboard all reflect the journey.

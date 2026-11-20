@@ -20,6 +20,7 @@ import {
   type SeedQuizQuestion,
 } from '@/data/seed';
 import { challengeBadges, exerciseBadges, lessonBadges, quizBadges } from '@/lib/badges';
+import { normalizeOptionId } from '@/lib/challenge-answers';
 import { runExercise, type ExerciseCheck } from '@/lib/exercise-runner';
 import { flagHash } from '@/lib/hash';
 import { sumWeeklyXp } from '@/lib/leaderboard';
@@ -109,10 +110,12 @@ type DemoLesson = SeedLesson & { isPublished: boolean };
 type DemoQuiz = SeedQuiz & { isPublished: boolean };
 type DemoExercise = SeedExercise & { isPublished: boolean };
 type DemoBadge = SeedBadge & { isPublished: boolean };
-/** Flags are hashed in the demo state too, mirroring the server. */
+/** Answer keys are hidden in the demo state too, mirroring the server. */
 type DemoChallenge = Omit<SeedChallenge, 'flag' | 'acceptedFlags'> & {
   flagHash: string;
   acceptedFlagHashes: string[];
+  /** Hidden answer for choice types; empty for identification. */
+  correctOptionId: string;
   isPublished: boolean;
 };
 
@@ -145,10 +148,12 @@ function seedContent(): DemoContent {
     exercises: seedExercises.map((exercise) => ({ ...exercise, isPublished: true })),
     challenges: seedChallenges.map((challenge) => {
       const { flag, acceptedFlags, ...rest } = challenge;
+      const identification = challenge.answerType === 'identification';
       return {
         ...rest,
-        flagHash: flagHash(flag),
-        acceptedFlagHashes: (acceptedFlags ?? []).map(flagHash),
+        flagHash: identification ? flagHash(flag) : '',
+        acceptedFlagHashes: identification ? (acceptedFlags ?? []).map(flagHash) : [],
+        correctOptionId: identification ? '' : flag,
         isPublished: true,
       };
     }),
@@ -460,10 +465,12 @@ function toChallenge(challenge: DemoChallenge, progress: DemoProgress): Challeng
     title: challenge.title,
     category: challenge.category,
     difficulty: challenge.difficulty,
+    answerType: challenge.answerType,
     points: challenge.points,
     prompt: challenge.prompt,
     estimatedMinutes: challenge.estimatedMinutes,
     isSolved: progress.solvedChallenges.includes(challenge.id),
+    options: challenge.options.map((option) => ({ ...option })),
     hints: challenge.hints.map((hint) => ({
       id: hint.id,
       // Unrevealed hint text never leaves the backend; only the price is public.
@@ -579,8 +586,19 @@ function requireText(value: string | null | undefined, message: string): void {
   if (!value || !value.trim()) throw new Error(message);
 }
 
-/** Challenge rows never expose flag hashes to the UI or the audit log. */
+/** Challenge rows never expose answer keys to the audit log or learner reads. */
 function sanitizeChallenge(challenge: DemoChallenge): Record<string, unknown> {
+  const {
+    flagHash: _hash,
+    acceptedFlagHashes: _hashes,
+    correctOptionId: _correct,
+    ...rest
+  } = challenge;
+  return { ...rest };
+}
+
+/** Admin-only projection: hash keys stay hidden, but the editor needs the option id. */
+function adminChallengeData(challenge: DemoChallenge): Record<string, unknown> {
   const { flagHash: _hash, acceptedFlagHashes: _hashes, ...rest } = challenge;
   return { ...rest };
 }
@@ -627,7 +645,7 @@ function adminRows(state: DemoState, entity: string): AdminRow[] {
         id: row.id,
         title: row.title,
         published: row.isPublished,
-        data: sanitizeChallenge(row),
+        data: adminChallengeData(row),
       }));
     case 'badge':
       return state.content.badges.map((row) => ({
@@ -710,7 +728,7 @@ function pushAudit(
 }
 
 export function createDemoBackend(): Backend {
-  return {
+  const backend: Backend = {
     mode: 'demo',
     auth: {
       async getSession() {
@@ -1115,7 +1133,7 @@ export function createDemoBackend(): Backend {
         return challenge ? toChallengeDetail(challenge, progress) : null;
       },
 
-      async submitFlag(challengeId: string, flag: string) {
+      async submitAnswer(challengeId: string, answer: string) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
         const challenge = state.content.challenges.find(
@@ -1148,10 +1166,19 @@ export function createDemoBackend(): Backend {
           }
         }
 
-        const given = normalizeFlag(flag);
-        const accepted = [challenge.flagHash, ...challenge.acceptedFlagHashes];
+        let match = false;
+        if (challenge.answerType === 'identification') {
+          const given = normalizeFlag(answer);
+          const accepted = [challenge.flagHash, ...challenge.acceptedFlagHashes];
+          match = Boolean(given) && accepted.includes(flagHash(given));
+        } else {
+          // Choice answers are opaque option ids. Option labels are never a
+          // valid answer, even when the label text equals the old flag.
+          const given = normalizeOptionId(answer);
+          match = Boolean(given) && given === normalizeOptionId(challenge.correctOptionId);
+        }
 
-        if (!given || !accepted.includes(flagHash(given))) {
+        if (!match) {
           progress.challengeAttempts[challengeId] = [...wrongAt, Date.now()];
           await persist(state);
           return {
@@ -1170,9 +1197,13 @@ export function createDemoBackend(): Backend {
         return {
           ...award,
           correct: true,
-          message: `Flag accepted. +${award.xpAwarded} XP`,
+          message: `Answer accepted. +${award.xpAwarded} XP`,
           explanation: challenge.explanation,
         } satisfies ChallengeResult;
+      },
+
+      async submitFlag(challengeId: string, flag: string) {
+        return backend.challenges.submitAnswer(challengeId, flag);
       },
 
       async revealHint(challengeId: string, hintId: string) {
@@ -1726,15 +1757,44 @@ export function createDemoBackend(): Backend {
           }
           if (input.points < 0) throw new Error('Challenge points cannot be negative.');
 
+          const answerType = input.answerType ?? 'identification';
+          const options = (input.options ?? []).map((option) => ({
+            id: option.id.trim(),
+            label: option.label.trim(),
+          }));
+          const correctOptionId = (input.correctOptionId ?? '').trim();
+          const ids = options.map((option) => option.id);
+          if (new Set(ids).size !== ids.length) {
+            throw new Error('Option ids must be unique.');
+          }
+          if (answerType === 'true_false') {
+            if (
+              options.length !== 2 ||
+              !ids.includes('tf-true') ||
+              !ids.includes('tf-false')
+            ) {
+              throw new Error('True/false challenges need True and False options.');
+            }
+          }
+          if (answerType !== 'identification' && !ids.includes(correctOptionId)) {
+            throw new Error('Choose a valid correct option.');
+          }
+
           const existing = state.content.challenges.find((row) => row.id === input.id);
+          const identification = answerType === 'identification';
           const trimmedFlag = input.flag.trim();
-          if (!trimmedFlag && !existing) {
+          if (identification && !trimmedFlag && !existing) {
             throw new Error('A challenge needs at least one accepted flag.');
           }
           const hashes = input.acceptedFlags
             .map((flag) => flag.trim())
             .filter(Boolean)
             .map(flagHash);
+          const flagHashValue = identification
+            ? trimmedFlag
+              ? flagHash(trimmedFlag)
+              : existing!.flagHash
+            : '';
 
           const row: DemoChallenge = {
             id: input.id,
@@ -1742,17 +1802,20 @@ export function createDemoBackend(): Backend {
             title: input.title.trim(),
             category: input.category,
             difficulty: input.difficulty,
+            answerType,
+            options: identification ? [] : options,
             points: input.points,
             prompt: input.prompt,
             payload: input.payload,
-            flagHash: trimmedFlag ? flagHash(trimmedFlag) : existing!.flagHash,
-            acceptedFlagHashes: Array.from(new Set(hashes)),
+            flagHash: flagHashValue,
+            acceptedFlagHashes: identification ? Array.from(new Set(hashes)) : [],
+            correctOptionId: identification ? '' : correctOptionId,
             explanation: input.explanation,
             estimatedMinutes: input.estimatedMinutes,
             hints: existing?.hints ?? [],
             isPublished: input.published,
           };
-          if (!row.flagHash) {
+          if (identification && !row.flagHash) {
             throw new Error('A challenge needs at least one accepted flag.');
           }
           if (existing) {
@@ -1769,7 +1832,7 @@ export function createDemoBackend(): Backend {
             sanitizeChallenge(row),
           );
           await persist(state);
-          return adminItem('challenge', row.id, row.title, row.isPublished, sanitizeChallenge(row));
+          return adminItem('challenge', row.id, row.title, row.isPublished, adminChallengeData(row));
         },
 
         async saveBadge(input: AdminBadgeInput): Promise<AdminContentItem> {
@@ -1881,6 +1944,8 @@ export function createDemoBackend(): Backend {
         },
       },
   };
+
+  return backend;
 }
 
 /** Test/settings helper: clears persisted demo data and re-seeds on next read. */

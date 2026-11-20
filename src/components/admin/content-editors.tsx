@@ -23,7 +23,9 @@ import type {
   AdminQuestion,
   AdminQuestionInput,
   AdminQuizInput,
+  ChallengeAnswerType,
   ChallengeCategory,
+  ChallengeOption,
   ChallengePayload,
   CodeLanguage,
   Difficulty,
@@ -704,6 +706,23 @@ function blankPayload(type: 'text' | 'email' | 'code' | 'logs'): ChallengePayloa
   }
 }
 
+const CHALLENGE_ANSWER_TYPES = [
+  { value: 'multiple_choice', label: 'Multiple choice' },
+  { value: 'true_false', label: 'True / false' },
+  { value: 'identification', label: 'Identification' },
+] as const;
+
+function initialOptions(initial: Record<string, unknown> | undefined): ChallengeOption[] {
+  const value = initial?.options;
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((option): option is Record<string, unknown> => Boolean(option && typeof option === 'object'))
+    .map((option) => ({
+      id: String(option.id ?? ''),
+      label: String(option.label ?? ''),
+    }));
+}
+
 function ChallengeForm({ initial, isNew, saving, error, onSave }: FormProps) {
   const [id, setId] = useState(str(initial, 'id'));
   const [idTouched, setIdTouched] = useState(!isNew);
@@ -721,6 +740,11 @@ function ChallengeForm({ initial, isNew, saving, error, onSave }: FormProps) {
     const value = initial?.payload as ChallengePayload | undefined;
     return value && typeof value === 'object' ? value : blankPayload('text');
   });
+  const [answerType, setAnswerType] = useState<ChallengeAnswerType>(
+    (str(initial, 'answerType', 'identification') as ChallengeAnswerType) || 'identification',
+  );
+  const [options, setOptions] = useState<ChallengeOption[]>(() => initialOptions(initial ?? undefined));
+  const [correctOptionId, setCorrectOptionId] = useState(str(initial, 'correctOptionId'));
   const [flag, setFlag] = useState('');
   const [acceptedFlags, setAcceptedFlags] = useState<string[]>(
     strList(initial, 'acceptedFlags'),
@@ -740,6 +764,12 @@ function ChallengeForm({ initial, isNew, saving, error, onSave }: FormProps) {
       points: toInt(points),
       prompt,
       payload,
+      answerType,
+      options: options.map((option) => ({
+        id: option.id.trim(),
+        label: option.label.trim(),
+      })),
+      correctOptionId: correctOptionId.trim(),
       flag,
       acceptedFlags: acceptedFlags.map((entry) => entry.trim()).filter(Boolean),
       explanation,
@@ -880,23 +910,115 @@ function ChallengeForm({ initial, isNew, saving, error, onSave }: FormProps) {
 
       <FormSection
         title="Answer"
-        description="Flags are stored as hashes. Plain text never leaves this form.">
-        <Input
-          label={isNew ? 'Flag' : 'New flag (optional)'}
-          value={flag}
-          autoCapitalize="none"
-          onChangeText={setFlag}
-          placeholder={isNew ? 'e.g. acme-invoices.co' : 'Leave blank to keep the current flag'}
-          error={errors.flag}
+        description="The correct option id stays server-side; learners only see public option labels.">
+        <Picker
+          label="Answer type"
+          value={answerType}
+          options={CHALLENGE_ANSWER_TYPES.map((option) => ({ ...option }))}
+          onChange={(type) => {
+            setAnswerType(type);
+            setCorrectOptionId('');
+            setOptions(
+              type === 'true_false'
+                ? [
+                    { id: 'tf-true', label: 'True' },
+                    { id: 'tf-false', label: 'False' },
+                  ]
+                : type === 'identification'
+                  ? []
+                  : options,
+            );
+          }}
         />
-        <ListField
-          label="Accepted flag variants"
-          values={acceptedFlags}
-          onChange={setAcceptedFlags}
-          addLabel="Add variant"
-          placeholder="e.g. https://acme-invoices.co"
-          hint="Each variant is hashed separately. Case and extra spaces are ignored."
-        />
+
+        {answerType === 'identification' ? (
+          <>
+            <Input
+              label={isNew ? 'Flag' : 'New flag (optional)'}
+              accessibilityLabel={isNew ? 'Flag' : 'New flag (optional)'}
+              value={flag}
+              autoCapitalize="none"
+              onChangeText={setFlag}
+              placeholder={isNew ? 'e.g. acme-invoices.co' : 'Leave blank to keep the current flag'}
+              error={errors.flag}
+            />
+            <ListField
+              label="Accepted flag variants"
+              values={acceptedFlags}
+              onChange={setAcceptedFlags}
+              addLabel="Add variant"
+              placeholder="e.g. https://acme-invoices.co"
+              hint="Each variant is hashed separately. Case and extra spaces are ignored."
+            />
+          </>
+        ) : (
+          <>
+            {options.map((option, index) => (
+              <View key={index} style={styles.optionEditorRow}>
+                <Input
+                  label={`Option ${index + 1} id`}
+                  accessibilityLabel={`Option ${index + 1} id`}
+                  value={option.id}
+                  autoCapitalize="none"
+                  onChangeText={(value) =>
+                    setOptions((current) =>
+                      current.map((entry, position) =>
+                        position === index ? { ...entry, id: value } : entry,
+                      ),
+                    )
+                  }
+                />
+                <Input
+                  label={`Option ${index + 1} label`}
+                  accessibilityLabel={`Option ${index + 1} label`}
+                  value={option.label}
+                  onChangeText={(value) =>
+                    setOptions((current) =>
+                      current.map((entry, position) =>
+                        position === index ? { ...entry, label: value } : entry,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  title="Remove"
+                  variant="ghost"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => setOptions((current) => current.filter((_, position) => position !== index))}
+                />
+              </View>
+            ))}
+            {answerType === 'multiple_choice' ? (
+              <Button
+                title="Add option"
+                variant="outline"
+                size="md"
+                fullWidth={false}
+                onPress={() => setOptions((current) => [...current, { id: '', label: '' }])}
+              />
+            ) : null}
+            {errors.options ? (
+              <Text variant="caption" color="danger">
+                {errors.options}
+              </Text>
+            ) : null}
+            <Picker
+              label="Correct option"
+              value={correctOptionId || null}
+              options={options
+                .filter((option) => option.id.trim())
+                .map((option) => ({
+                  value: option.id.trim(),
+                  label: `${option.id.trim()} — ${option.label.trim() || 'Unlabelled'}`,
+                }))}
+              onChange={setCorrectOptionId}
+              error={errors.correctOptionId}
+              hint="This id is used only by the server when grading."
+            />
+          </>
+        )}
+
         <TextArea
           label="Explanation"
           value={explanation}
@@ -1177,6 +1299,7 @@ export function QuestionEditor({
 
 const styles = StyleSheet.create({
   form: { gap: 20 },
+  optionEditorRow: { gap: 8, paddingVertical: 8 },
   footer: { gap: 12 },
   list: { overflow: 'hidden' },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },

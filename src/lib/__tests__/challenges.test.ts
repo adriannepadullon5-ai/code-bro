@@ -16,6 +16,8 @@ function makeChallenge(overrides: Partial<Challenge>): Challenge {
     title: 'Padlock or trap',
     category: 'web',
     difficulty: 'beginner',
+    answerType: 'true_false',
+    options: [],
     points: 90,
     prompt: 'Does a padlock prove the site is legitimate?',
     estimatedMinutes: 2,
