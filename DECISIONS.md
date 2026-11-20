@@ -827,3 +827,35 @@ This section records every intentional visual change from the
 
 - App icon/adaptive icon/splash/notification/favicon artwork replaced with the
   original CodeBro mark described above; layout and token values are unchanged.
+- Welcome intro is now a swipeable four-card carousel with a visible **Get
+  started**/Next action and page indicators. Each card has a screen-reader
+  label, and the copy is taken only from existing app content (spot scams,
+  protect passwords, practice challenges, earn XP); no statistics or counts
+  were invented. The card text and ordering are new, but colour and type
+  tokens are unchanged.
+- Ambient motion is intentionally restrained. Code rain on welcome and
+  confetti on results are capped to a handful of elements, stop when the
+  screen loses focus or the app leaves the foreground, and render as a cheap
+  static shape when reduce motion is on. Press feedback, XP count-up, lesson
+  progress, streak flame and badge pop use the same gates; text interpolation
+  runs on the JS thread while transform/opacity stay on the UI thread.
+- Quiz feedback keeps a text and icon answer (`Check`/`X`, `Correct`/`Not
+  quite`) plus the explanation. The glow/shake is supplemental, so the outcome
+  is never communicated by motion or colour alone.
+- Loading screens show a fixed-shape skeleton with one shared opacity pulse
+  instead of a spinner. The pulse pauses with the app and becomes a static
+  skeleton under reduce motion; the skeleton is exposed as a progress bar with
+  the loading message as its label, and its fixed bar/block sizes keep the
+  content swap from shifting layout.
+- On web, content and the bottom navigation are capped to a centred 480px
+  column so wide viewports keep the phone-sized layout. Verified at 390x844 and
+  360x640 with no horizontal overflow, and at a wide viewport where the column
+  centres at 480px.
+- Screenshots in `docs/screenshots/` were captured from the web build at
+  390x844 in the offline demo backend, in both light and dark themes, for
+  welcome, home, lesson, quiz, challenge and results. Results were captured
+  after a real quiz submission inside the same browser session because the
+  result lives in an in-memory query cache. Native-device capture was not run.
+
+No Figma colour or type token values changed in this milestone, and no SQL,
+backend logic or security rules were modified by the visual work.
