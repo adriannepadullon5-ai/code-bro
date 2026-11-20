@@ -1149,3 +1149,42 @@ corrected renderer/type mechanics while keeping the same assertions.
 - EAS login/build/submit, hosted Supabase checks and native-device tests are
   **NOT RUN**. Part 4 must confirm the bottom tab implementation has no
   dependency before replacing it and must record any further Figma deviation.
+
+## Part 4 — Plan (width-based navigation)
+
+### Bottom-tab dependency audit
+
+A full `src` search confirmed `BottomNav`, `expo-router/js-tabs` and
+`src/components/bottom-nav.tsx` are referenced **only** by
+`src/app/(tabs)/_layout.tsx` and the component itself. No screen, hook, test or
+service depends on them, so the bottom tab bar can be removed safely.
+
+### Dependency decision
+
+**No new dependency is needed.** `@react-navigation/drawer` is deliberately not
+added: React Native's built-in `PanResponder` handles the 24px edge swipe, and
+Expo Router's `Link` provides real link semantics and browser back/forward on
+web. This avoids a second navigation tree and keeps the existing single Stack.
+
+### Approach
+
+- `navigationModeForWidth(width)` picks `drawer` below 768px and `top-bar` at
+  768px and above. `useWindowDimensions()` drives it live on resize/rotation;
+  the mode switch never remounts route state.
+- The `(tabs)` group becomes the main app shell (the group name is invisible in
+  URLs, so `/home`, `/learn`, `/challenges` etc. stay stable). Settings,
+  Leaderboard and Streak move into that group so every student destination
+  shares the shell. `admin/_layout.tsx` reuses the same shell for admin routes.
+- `ScreenHeader` reads a nav context: root screens show the 44px hamburger;
+  detail screens keep their back arrow. The drawer holds the app mark, display
+  name, level/XP, destinations, active highlight and bottom Sign out. It closes
+  on item tap, scrim tap and hardware back.
+- The top bar has brand (left), links (middle), profile menu (right), an
+  overflow menu when links do not fit, focus rings and centred content.
+- The edge-swipe gesture is disabled on welcome/auth/onboarding, quiz, exercise
+  (code editor) and challenge (answer input) routes. Leaving an active quiz
+  asks for confirmation. Hardware back order is drawer → stack → exit confirm.
+- **Figma deviation:** the custom 84px bottom bar and the standalone admin
+  header are replaced by a responsive drawer/top bar. Tokens, light/dark, 44px
+  targets, AA contrast, screen-reader labels and reduce motion are preserved.
+  No SQL or backend logic changes in Part 4.
