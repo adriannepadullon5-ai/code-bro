@@ -60,6 +60,20 @@ load_local_file() {
   run_psql -f "$ROOT/$1"
 }
 
+# Supabase grants anon/authenticated broad defaults in public. Reproduce them
+# before schema.sql so privilege bugs are visible instead of hidden by a bare
+# local cluster. The function default privileges matter as much as the table
+# ones: without them no function would be executable by anon at all.
+supabase_grants() {
+  CURRENT_DB="$1"
+  run_psql <<'SQL' >/dev/null
+grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated;
+grant execute on all functions in schema public to anon, authenticated;
+SQL
+}
+
 sql_scalar() {
   local db=$1 sql=$2
   CURRENT_DB=$db
@@ -179,9 +193,10 @@ lint_migrations
 
 echo '--- SCENARIO A: last M9 baseline, each migration applied twice ---'
 check baseline 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
+supabase_grants baseline
 check baseline 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
 check baseline 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
-for migration in m9_admin.sql m11_progress.sql m12_challenge_types.sql; do
+for migration in m9_admin.sql m11_progress.sql m12_challenge_types.sql m13_anon_lockdown.sql; do
   for pass in 1 2; do
     check baseline "$migration pass $pass" load_local_file "supabase/migrations/$migration"
   done
@@ -189,14 +204,18 @@ done
 
 echo '--- SCENARIO B: fresh current schema + seed ---'
 check fresh 'stubs.sql' load_local_file supabase/tests/stubs.sql
+supabase_grants fresh
 check fresh 'schema.sql' load_local_file supabase/schema.sql
 check fresh 'seed.sql' load_local_file supabase/seed.sql
-for pass in 1 2; do
-  check fresh "m12_challenge_types.sql pass $pass" load_local_file supabase/migrations/m12_challenge_types.sql
+for migration in m12_challenge_types.sql m13_anon_lockdown.sql; do
+  for pass in 1 2; do
+    check fresh "$migration pass $pass" load_local_file "supabase/migrations/$migration"
+  done
 done
 
 echo '--- SCENARIO C: populated user, then m11 + m12 twice ---'
 check userdata 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
+supabase_grants userdata
 check userdata 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
 check userdata 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
 for pass in 1 2; do
@@ -249,10 +268,12 @@ USER_BEFORE=$(sql_scalar userdata "$USERDATA_SQL")
 printf 'USER_BEFORE %s\n' "$USER_BEFORE"
 check userdata 'm11_progress.sql pass 1' load_local_file supabase/migrations/m11_progress.sql
 check userdata 'm12_challenge_types.sql pass 1' load_local_file supabase/migrations/m12_challenge_types.sql
+check userdata 'm13_anon_lockdown.sql pass 1' load_local_file supabase/migrations/m13_anon_lockdown.sql
 STATE_AFTER_FIRST=$(sql_scalar userdata "$STATE_SQL")
 printf 'STATE_AFTER_FIRST  %s\n' "$STATE_AFTER_FIRST"
 check userdata 'm11_progress.sql pass 2' load_local_file supabase/migrations/m11_progress.sql
 check userdata 'm12_challenge_types.sql pass 2' load_local_file supabase/migrations/m12_challenge_types.sql
+check userdata 'm13_anon_lockdown.sql pass 2' load_local_file supabase/migrations/m13_anon_lockdown.sql
 USER_AFTER=$(sql_scalar userdata "$USERDATA_SQL")
 STATE_AFTER_SECOND=$(sql_scalar userdata "$STATE_SQL")
 printf 'STATE_AFTER_SECOND %s\n' "$STATE_AFTER_SECOND"
@@ -271,15 +292,19 @@ fi
 
 echo '--- SCENARIO D: each migration, one statement per fresh connection ---'
 check session 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
+supabase_grants session
 check session 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
 check session 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
 session_check m9_admin.sql session || true
 session_check m11_progress.sql session || true
 session_check m12_challenge_types.sql session || true
 session_check m12_challenge_types.sql session || true
+session_check m13_anon_lockdown.sql session || true
+session_check m13_anon_lockdown.sql session || true
 
 echo '--- ROLLBACK: a failure mid-migration leaves no partial changes ---'
 check rollback 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
+supabase_grants rollback
 check rollback 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
 check rollback 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
 check rollback 'm9_admin.sql' load_local_file supabase/migrations/m9_admin.sql
@@ -288,6 +313,7 @@ rollback_check
 
 echo '--- SQL suites on baseline and fresh ---'
 SUITES=(
+  anon_lockdown.sql
   challenge_types.sql
   challenge_flag.sql
   complete_lesson_idempotency.sql
