@@ -797,3 +797,33 @@ security-definer admin RPCs, with no client table grants (milestone (a)).
   migration path and on a fresh schema. The web bundle was previously
   smoke-tested at 390×844 and 360×640; native-device checks (hardware back,
   keyboard avoidance, haptics, screen reader) remain unverified.
+
+## M10 — Visual polish
+
+### Original brand artwork
+
+- **CodeBro mark.** An original geometric mark drawn for this project: a
+  rounded shield containing a left angle bracket, a right angle bracket and a
+  slash (a code glyph), plus one small cyan accent dot. It was drawn from
+  scratch in `assets/brand/codebro-mark.svg` and mirrored as the SVG component
+  `CodeBroMark` in `src/components/brand.tsx`. It is not copied from, derived
+  from, or intended to resemble any existing brand, logo or stock artwork; the
+  previous project's reused logo has been replaced.
+- **Bro mascot.** An original, simple geometric character: the same shield
+  silhouette with two dot eyes, a small curved smile and one waving code
+  bracket. It lives in `assets/brand/bro-mascot.svg` and the `BroMascot` SVG
+  component. It is not based on any existing cartoon, mascot or character.
+- **Raster assets.** `icon.png`, `adaptive-icon.png`,
+  `adaptive-icon-monochrome.png`, `splash-icon.png`, `notification-icon.png`
+  and `favicon.png` are rendered from those original SVGs with ImageMagick.
+  The adaptive foreground is transparent with the mark inside Android's safe
+  zone; the monochrome layer is a single white silhouette with bracket
+  cut-outs, so Android can tint it with one colour.
+
+### Visual deviations from Figma
+
+This section records every intentional visual change from the
+"CODEBRO - COMPLETE DESIGN" Figma file. Colour and type tokens are unchanged.
+
+- App icon/adaptive icon/splash/notification/favicon artwork replaced with the
+  original CodeBro mark described above; layout and token values are unchanged.
