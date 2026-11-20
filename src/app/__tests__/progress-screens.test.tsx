@@ -1,0 +1,220 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, create } from 'react-test-renderer';
+import type { ReactTestRenderer } from 'react-test-renderer';
+
+import ChallengeScreen from '@/app/challenge/[challengeId]';
+import ChallengesScreen from '@/app/(tabs)/challenges';
+import HomeScreen from '@/app/(tabs)/home';
+import ProfileScreen from '@/app/(tabs)/profile';
+import { useProgress } from '@/hooks/use-progress';
+import { useChallenge, useChallenges } from '@/hooks/use-challenges';
+import { ThemeProvider } from '@/theme';
+import type { Challenge, ChallengeDetail, ProgressSnapshot } from '@/types';
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    canGoBack: () => true,
+    back: jest.fn(),
+    replace: jest.fn(),
+    push: jest.fn(),
+  }),
+  useIsFocused: () => true,
+  useLocalSearchParams: () => ({ challengeId: 'chal-web-padlock' }),
+}));
+
+jest.mock('@/hooks/use-hardware-back', () => ({ useHardwareBack: jest.fn() }));
+
+jest.mock('lucide-react-native', () =>
+  new Proxy(
+    {},
+    {
+      get: (_target, name) => {
+        if (name === '__esModule') return false;
+        return () => null;
+      },
+    },
+  ),
+);
+
+jest.mock('@/store/auth-store', () => ({
+  useProfile: () => null,
+  useAuthStore: Object.assign(jest.fn(), {
+    getState: () => ({ refreshProfile: jest.fn() }),
+  }),
+}));
+
+jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
+jest.mock('@/hooks/use-challenges', () => ({
+  useChallenge: jest.fn(),
+  useChallenges: jest.fn(),
+  useSubmitFlag: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useRevealHint: () => ({ mutate: jest.fn(), isPending: false }),
+}));
+jest.mock('@/hooks/use-gamification', () => ({
+  useBadges: () => ({ data: [], isPending: false, isError: false }),
+  useCompletedModules: () => ({ data: { completed: 1, total: 4 } }),
+  useStreak: () => ({ data: null, isPending: true, isError: false }),
+}));
+
+const mockUseProgress = useProgress as jest.MockedFunction<typeof useProgress>;
+const mockUseChallenge = useChallenge as jest.MockedFunction<typeof useChallenge>;
+const mockUseChallenges = useChallenges as jest.MockedFunction<typeof useChallenges>;
+
+function challenge(id: string, isSolved: boolean): Challenge {
+  return {
+    id,
+    slug: id,
+    title: `Challenge ${id}`,
+    category: 'web',
+    difficulty: 'beginner',
+    points: 100,
+    prompt: 'Inspect the message.',
+    estimatedMinutes: 3,
+    isSolved,
+    hints: [],
+  };
+}
+
+function snapshot(): ProgressSnapshot {
+  const challenges = [
+    challenge('chal-web-padlock', true),
+    ...Array.from({ length: 9 }, (_, index) => challenge(`chal-${index}`, false)),
+  ];
+  return {
+    profile: {
+      id: 'u1',
+      email: 'learner@example.com',
+      displayName: 'Maya Chen',
+      initials: 'MC',
+      skillLevel: 'beginner',
+      interests: ['Phishing & scams'],
+      xp: 240,
+      level: 1,
+      streakCurrent: 1,
+      streakLongest: 7,
+      lastActiveOn: '2026-11-20',
+      themePreference: 'system',
+      notificationsEnabled: true,
+      isAdmin: false,
+      deletionRequestedAt: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    },
+    xp: 240,
+    level: 1,
+    xpIntoLevel: 240,
+    xpToNextLevel: 260,
+    xpPerLevel: 500,
+    modulesDone: 1,
+    modulesTotal: 4,
+    pathProgress: 0.25,
+    lessonsDone: 1,
+    lessonsTotal: 12,
+    challengesSolved: 1,
+    challengesTotal: 10,
+    badgesEarned: 2,
+    badgesTotal: 6,
+    streakCurrent: 1,
+    streakLongest: 7,
+    today: '2026-11-20',
+    weekDays: [],
+    weekCompleted: 1,
+    continueLesson: null,
+    continueModule: null,
+    challenges,
+    modules: [],
+    lessons: [],
+    paths: [],
+    badges: [],
+    activityDays: ['2026-11-20'],
+  };
+}
+
+function renderScreen(Screen: React.ComponentType): string {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      <ThemeProvider>
+        <Screen />
+      </ThemeProvider>,
+    );
+  });
+  return JSON.stringify(renderer.toJSON() ?? null);
+}
+
+describe('progress screens share one source of truth', () => {
+  beforeEach(() => {
+    mockUseProgress.mockReturnValue({
+      data: snapshot(),
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useProgress>);
+    mockUseChallenges.mockReturnValue({
+      data: snapshot().challenges,
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useChallenges>);
+    mockUseChallenge.mockReturnValue({
+      data: {
+        ...snapshot().challenges[0]!,
+        payload: { type: 'text', content: 'Evidence' },
+        explanation: 'The domain was misspelled.',
+      } as ChallengeDetail,
+      isPending: false,
+      isError: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useChallenge>);
+  });
+
+  it('shows identical module/XP/challenge/streak numbers on Home and Profile', () => {
+    const home = renderScreen(HomeScreen);
+    const profile = renderScreen(ProfileScreen);
+
+    for (const frame of [home, profile]) {
+      expect(frame).toContain('240');
+      expect(frame).toContain('1');
+    }
+    expect(home).toContain('1/4');
+    expect(home).toContain('25% complete');
+    expect(profile).toContain('1 of 4');
+    expect(profile).toContain('500 XP in this level');
+    expect(home).not.toContain('2/6');
+    expect(home).not.toContain('33%');
+  });
+
+  it('shows the solved count from the shared challenge records on the Challenges tab', () => {
+    const challenges = renderScreen(ChallengesScreen);
+    expect(challenges).toContain('1 / 10');
+    expect(challenges).toContain('Completed');
+  });
+
+  it('opens a solved challenge as a read-only review without an answer input', () => {
+    const detail = renderScreen(ChallengeScreen);
+    expect(detail).toContain('Completed earlier, no new XP');
+    expect(detail).toContain('The domain was misspelled.');
+    expect(detail).not.toContain('Submit answer');
+    expect(detail).not.toContain('Type the flag you found');
+  });
+
+  it('keeps sample data out of screens — it lives in the demo backend state', () => {
+    const appDir = path.join(process.cwd(), 'src', 'app');
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.tsx?$/.test(entry.name) && fs.readFileSync(full, 'utf8').includes('@/data/demo')) {
+          offenders.push(path.relative(process.cwd(), full));
+        }
+      }
+    };
+    walk(appDir);
+    expect(offenders).toEqual([]);
+  });
+});
