@@ -2,7 +2,10 @@ import { useRouter } from 'expo-router';
 import { Check, Rocket, Sprout, TrendingUp, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
+import { AnimatedProgress } from '@/components/motion/animated-progress';
+import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
 import { BrandMark, Button, Screen, Tag, Text, Wordmark } from '@/components/ui';
 import { INTEREST_OPTIONS } from '@/data/seed';
 import { useAuthStore, useProfile } from '@/store/auth-store';
@@ -33,6 +36,7 @@ const SKILL_OPTIONS: { value: SkillLevel; title: string; caption: string; icon: 
 export default function OnboardingScreen() {
   const router = useRouter();
   const { colors, radii } = useTheme();
+  const { reduceMotion } = useAmbientMotion();
   const profile = useProfile();
   const updateProfile = useAuthStore((state) => state.updateProfile);
   const signOut = useAuthStore((state) => state.signOut);
@@ -87,14 +91,26 @@ export default function OnboardingScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.intro}>
+      <View style={styles.progressSection}>
+        <Text variant="caption" color="textSecondary">
+          Personalizing your path
+        </Text>
+        <AnimatedProgress
+          value={interests.length > 0 ? 1 : 0.5}
+          accessibilityLabel="Personalization progress"
+        />
+      </View>
+
+      <Animated.View
+        style={styles.intro}
+        entering={reduceMotion ? undefined : FadeInDown.duration(260)}>
         <Tag label="Personalize" tone="accent" />
         <Text variant="h1">Let&apos;s tune your path.</Text>
         <Text variant="body" color="textSecondary">
           Two quick choices help us pick the lessons you need first. You can change them later in
           your profile.
         </Text>
-      </View>
+      </Animated.View>
 
       <View style={styles.section}>
         <Text variant="title">Where are you starting?</Text>
@@ -213,6 +229,9 @@ const styles = StyleSheet.create({
   },
   spacer: {
     flex: 1,
+  },
+  progressSection: {
+    gap: 8,
   },
   intro: {
     gap: 10,
