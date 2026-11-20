@@ -403,36 +403,36 @@ export default function QuizTakingScreen() {
 
         {feedback && feedback.questionId === currentQuestion.id ? (
           <AnimatedFeedback correct={feedback.correct} testID="quiz-feedback-motion">
-          <Card
-            tone="surface"
-            padded
-            style={[
-              styles.feedbackCard,
-              {
-                backgroundColor: feedback.correct ? colors.successSoft : colors.dangerSoft,
-                borderColor: feedback.correct ? colors.success : colors.danger,
-              },
-            ]}
-            testID="quiz-feedback">
-            <View style={styles.feedbackHead}>
-              <View style={[styles.feedbackIcon, { backgroundColor: colors.surface }]}>
-                {feedback.correct ? (
-                  <Check size={16} color={colors.success} strokeWidth={2.4} />
-                ) : (
-                  <X size={16} color={colors.danger} strokeWidth={2.4} />
-                )}
+            <Card
+              tone="surface"
+              padded
+              style={[
+                styles.feedbackCard,
+                {
+                  backgroundColor: feedback.correct ? colors.successSoft : colors.dangerSoft,
+                  borderColor: feedback.correct ? colors.success : colors.danger,
+                },
+              ]}
+              testID="quiz-feedback">
+              <View style={styles.feedbackHead}>
+                <View style={[styles.feedbackIcon, { backgroundColor: colors.surface }]}>
+                  {feedback.correct ? (
+                    <Check size={16} color={colors.success} strokeWidth={2.4} />
+                  ) : (
+                    <X size={16} color={colors.danger} strokeWidth={2.4} />
+                  )}
+                </View>
+                <Text variant="bodySmallMedium" style={{ color: feedback.correct ? colors.success : colors.danger }}>
+                  {feedback.correct ? 'Correct' : 'Not quite'}
+                </Text>
               </View>
-              <Text variant="bodySmallMedium" style={{ color: feedback.correct ? colors.success : colors.danger }}>
-                {feedback.correct ? 'Correct' : 'Not quite'}
-              </Text>
-            </View>
-            <View style={styles.explanationRow}>
-              <Lightbulb size={16} color={colors.textSecondary} strokeWidth={1.8} />
-              <Text variant="bodySmall" color="textSecondary" style={styles.explanationText}>
-                {feedback.explanation}
-              </Text>
-            </View>
-          </Card>
+              <View style={styles.explanationRow}>
+                <Lightbulb size={16} color={colors.textSecondary} strokeWidth={1.8} />
+                <Text variant="bodySmall" color="textSecondary" style={styles.explanationText}>
+                  {feedback.explanation}
+                </Text>
+              </View>
+            </Card>
           </AnimatedFeedback>
         ) : null}
 
@@ -462,6 +462,7 @@ export default function QuizTakingScreen() {
               disabled={!canCheck}
               loading={checkAnswer.isPending}
               accessibilityHint="Grades this answer and explains the reasoning"
+              testID="quiz-check-answer"
             />
           )}
           <Text variant="caption" color="textSecondary" style={styles.caption}>
