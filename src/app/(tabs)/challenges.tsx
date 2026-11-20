@@ -5,7 +5,6 @@ import {
   CircleCheck,
   Clock3,
   Crosshair,
-  ShieldCheck,
   Trophy,
 } from 'lucide-react-native';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -119,7 +118,7 @@ export default function ChallengesScreen() {
 
         {challenges.length === 0 ? (
           <EmptyState
-            icon={ShieldCheck}
+            mascotLine="No challenges yet — warm up with a lesson and come back."
             title="No challenges yet"
             description="New challenges appear every week. Start with a lesson to warm up."
             actionLabel="Open learning"

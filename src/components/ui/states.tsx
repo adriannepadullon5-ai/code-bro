@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { BroMascot } from '@/components/brand';
 import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
 import { useTheme } from '@/theme';
 
@@ -82,6 +83,11 @@ export function LoadingState({ message = 'Loading…', style }: LoadingStateProp
 
 export type EmptyStateProps = {
   icon?: LucideIcon;
+  /**
+   * Friendly line from Bro. When set, the original mascot replaces the generic
+   * icon circle so empty states keep a consistent, welcoming voice.
+   */
+  mascotLine?: string;
   title: string;
   description?: string;
   actionLabel?: string;
@@ -91,6 +97,7 @@ export type EmptyStateProps = {
 
 export function EmptyState({
   icon: Icon,
+  mascotLine,
   title,
   description,
   actionLabel,
@@ -101,7 +108,14 @@ export function EmptyState({
 
   return (
     <View style={[styles.container, style]}>
-      {Icon ? (
+      {mascotLine ? (
+        <View testID="empty-state-mascot" style={styles.mascotWrap}>
+          <BroMascot size={64} label="Bro the CodeBro mascot" />
+          <Text variant="caption" color="textSecondary" align="center">
+            {`Bro says: ${mascotLine}`}
+          </Text>
+        </View>
+      ) : Icon ? (
         <View style={[styles.iconCircle, { backgroundColor: colors.surfaceSecondary }]}>
           <Icon size={28} color={colors.textSecondary} strokeWidth={1.6} />
         </View>
@@ -185,6 +199,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+  },
+  mascotWrap: {
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 4,
+    maxWidth: 280,
   },
   description: {
     maxWidth: 300,

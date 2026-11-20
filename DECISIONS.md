@@ -1221,3 +1221,75 @@ drawer/top-bar components) were committed as `56f0c2b` before implementation.
   Resizing 360→1280→360 preserved the current route.
 - EAS login/build/submit, hosted Supabase checks and real-device drawer/swipe
   verification are **NOT RUN**.
+
+## Part 5 — Visual polish
+
+Scope: no SQL, backend logic, security rules or Figma color/type tokens were
+changed. All work is in brand assets, motion/UI components, screens, tests and
+docs.
+
+### Brand and mascot (5a, 5d)
+
+- The previous project's reused logo is gone. `assets/brand/codebro-mark.svg`
+  and the `CodeBroMark` component are an original shield + `< / >` code glyph
+  with a small cyan accent dot. `assets/brand/bro-mascot.svg` and `BroMascot` are
+  an original shield-shaped character with dot eyes, a smile and a waving code
+  bracket. Neither is copied from or derived from existing artwork.
+- Raster assets were regenerated from those vectors: 1024² icon/adaptive and
+  monochrome, 512² splash (configured for light and dark in `app.json`), 96²
+  notification icon, 48² favicon. The adaptive foreground is transparent and
+  the mark sits inside the safe zone; the monochrome layer is a true single-colour
+  silhouette. Dimensions and alpha were checked with a PNG header/alpha probe.
+- Bro now appears on welcome, student empty states (challenges, learn, streak,
+  leaderboard, module-not-found), quiz results and the two challenge-success
+  states. `EmptyState` gained an optional `mascotLine`; without it the existing
+  generic icon behaviour is unchanged.
+
+### Welcome, motion, loading, a11y (5b, 5c, 5e, 5g, 5h)
+
+- The welcome screen uses the existing four-card `IntroCarousel` (swipe, Next,
+  indicators, screen-reader labels) around real app topics, plus a pulsing shield
+  hero, gradient glow and faint code rain. Onboarding keeps its progress,
+  focus and 44px target work.
+- Reanimated components already present were verified in use: `AnimatedPressable`
+  + haptics in buttons/quiz options, `AnimatedProgress`, `CountUpNumber`,
+  `AnimatedFeedback`, `FlamePulse`, `BadgePop`, `LevelUpBanner` and `Celebration`.
+- `LoadingState` uses fixed-size skeleton bars with one shared UI-thread opacity
+  animation instead of a spinner, so the loading-to-content swap does not shift
+  layout.
+- Code rain is capped at six glyphs and confetti at eight pieces. Both pause when
+  the screen is unfocused or the app is backgrounded and become static under
+  reduce motion (`useAmbientMotion` / `useScreenAmbientMotion`).
+- New tests: a `CodeRain` cap/static-fallback case in
+  `motion-a11y.test.tsx` and `EmptyState` mascot cases in
+  `loading-state.test.tsx`. AA contrast, 44px targets and UI-thread animation
+  coverage remain from M10.
+
+### Visual deviations from Figma
+
+- The mascot callouts on empty states, quiz results and challenge success are
+  additions not present in the Figma frames; they use existing type/colour tokens
+  and are optional (`mascotLine`), so no Figma token changes were needed.
+- The welcome hero's pulsing shield, gradient glow and low-opacity code rain are
+  decorative extras; the underlying card copy, hierarchy and tokens match the
+  existing design.
+- **Drawer overlay fix:** on web the drawer's absolute overlay wrapper inherited
+  z-index 0, so its panel painted behind route content even though it was in the
+  DOM. It now sets `zIndex: 20`. DOM hit-testing at 390×844 confirms the scrim and
+  panel are the topmost elements, and the drawer screenshots were recaptured.
+  This is a defect fix, not a design deviation.
+
+### Verification and screenshots (5f, 5i)
+
+- `npx tsc --noEmit` clean; `npx expo lint` clean; `npx jest --runInBand`
+  **52 suites / 285 tests** green; demo web export passed.
+- Web DOM checks on the built export at **390×844, 360×640 and 1280×800**, light
+  and dark: all root and detail routes render, no horizontal overflow, drawer on
+  narrow and top bar on wide, correct back chrome on detail screens, theme body
+  backgrounds `rgb(248,250,252)` / `rgb(11,17,32)`, **0 failures**.
+- Screenshots in `docs/screenshots/`: `welcome`, `home`, `lesson`, `quiz`,
+  `challenge`, `results`, `drawer-open` and `top-bar`, in light and dark at
+  390×844 and 1280×800 (plus the challenge-solved state). Quiz results were
+  completed in the demo UI so the real `results-mascot` state is captured.
+- Native-device capture, EAS build/submit, hosted Supabase checks and a visual
+  review of every screenshot by a human are **NOT RUN**.

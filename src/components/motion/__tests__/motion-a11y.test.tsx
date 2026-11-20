@@ -7,10 +7,15 @@ import { AnimatedFeedback } from '@/components/motion/animated-feedback';
 import { AnimatedProgress } from '@/components/motion/animated-progress';
 import { BadgePop } from '@/components/motion/badge-pop';
 import { Celebration } from '@/components/motion/celebration';
+import { CodeRain } from '@/components/motion/code-rain';
 import { CountUpNumber } from '@/components/motion/count-up';
 import { ThemeProvider } from '@/theme';
 
 let mockReduceMotion = false;
+
+jest.mock('expo-router', () => ({
+  useIsFocused: () => true,
+}));
 
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
@@ -68,6 +73,19 @@ describe('Ambient motion accessibility', () => {
 
     expect(json).toContain('"testID":"celebration-static"');
     expect(json).not.toContain('celebration-piece');
+  });
+
+  it('caps code rain to a handful of glyphs and renders a static fallback under reduce motion', () => {
+    const animated = render(<CodeRain />);
+    const dropCount = (animated.match(/"testID":"code-rain-drop"/g) ?? []).length;
+    expect(dropCount).toBeGreaterThan(0);
+    expect(dropCount).toBeLessThanOrEqual(8);
+    expect(animated).not.toContain('code-rain-static');
+
+    mockReduceMotion = true;
+    const staticRain = render(<CodeRain />);
+    expect(staticRain).toContain('"testID":"code-rain-static"');
+    expect(staticRain).not.toContain('"testID":"code-rain-drop"');
   });
 
   it('keeps progress readable to screen readers', () => {

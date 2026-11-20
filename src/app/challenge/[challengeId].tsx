@@ -21,6 +21,7 @@ import {
   View,
 } from 'react-native';
 
+import { BroMascot } from '@/components/brand';
 import { ChallengeIcon } from '@/components/challenge-icon';
 import { ChallengePayloadView } from '@/components/challenge-payload';
 import { LevelUpBanner } from '@/components/level-up-banner';
@@ -437,6 +438,12 @@ function ChallengeSuccess({
         </View>
 
         <View style={styles.intro}>
+          <View testID="challenge-mascot" style={styles.broRow}>
+            <BroMascot size={56} label="Bro the CodeBro mascot" />
+            <Text variant="bodySmallMedium" color="textSecondary" style={styles.broLine}>
+              Bro says: that was sharp work — try another one.
+            </Text>
+          </View>
           <Text variant="h1">Challenge solved.</Text>
           <Text variant="bodySmall" color="textSecondary">
             {result.message}
@@ -532,6 +539,12 @@ function ChallengeSolvedEarlier({
         </View>
 
         <View style={styles.intro}>
+          <View testID="challenge-mascot-earlier" style={styles.broRow}>
+            <BroMascot size={56} label="Bro the CodeBro mascot" />
+            <Text variant="bodySmallMedium" color="textSecondary" style={styles.broLine}>
+              Bro says: you already cracked this one — enjoy the review.
+            </Text>
+          </View>
           <Text variant="h1">Completed earlier, no new XP</Text>
           <Text variant="bodySmall" color="textSecondary">
             You earned {challenge.points} XP for this one. The question and explanation stay here
@@ -581,6 +594,8 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   xpLabel: { marginLeft: 'auto' },
   intro: { gap: 8 },
+  broRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  broLine: { flex: 1 },
   cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   cardHeadCopy: { flex: 1, gap: 1 },
   iconCircle: {

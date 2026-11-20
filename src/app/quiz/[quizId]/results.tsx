@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View, ScrollView } from 'react-native';
 
+import { BroMascot } from '@/components/brand';
 import { LevelUpBanner } from '@/components/level-up-banner';
 import { Celebration } from '@/components/motion/celebration';
 import { CountUpNumber } from '@/components/motion/count-up';
@@ -206,6 +207,14 @@ export default function QuizResultsScreen() {
           {passed ? (
             <Celebration active focused={motionActive} testID="quiz-pass-celebration" />
           ) : null}
+          <View testID="results-mascot" style={styles.broRow}>
+            <BroMascot size={56} label="Bro the CodeBro mascot" />
+            <Text variant="bodySmallMedium" color="textSecondary" style={styles.broLine}>
+              {passed
+                ? 'Bro says: nice work — keep the momentum going.'
+                : 'Bro says: every attempt teaches you something.'}
+            </Text>
+          </View>
           <Text variant="h1" style={styles.heading}>
             {heading}
           </Text>
@@ -309,6 +318,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
   headingWrap: { position: 'relative', gap: 6 },
+  broRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  broLine: { flex: 1 },
   heading: { fontSize: 28, letterSpacing: -0.3 },
   body: { marginTop: -6 },
   scoreCard: { alignItems: 'center', gap: 10, paddingVertical: 20 },

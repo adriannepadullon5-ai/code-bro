@@ -74,7 +74,7 @@ export default function StreakScreen() {
         />
       ) : summary.streakCurrent === 0 && summary.weekCompleted === 0 ? (
         <EmptyState
-          icon={Flame}
+          mascotLine="Everyone starts somewhere. One short lesson today starts your streak."
           title="Your streak starts today"
           description="Finish one short lesson each day to build a streak. Miss a day and it resets."
           actionLabel="Start a lesson"

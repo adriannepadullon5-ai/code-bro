@@ -116,7 +116,7 @@ export default function LearnScreen() {
 
   const content = groups.length === 0 ? (
     <EmptyState
-      icon={Search}
+      mascotLine="Nothing matched that search — try a different topic."
       title="No modules found"
       description={
         query.trim() ? `Nothing matches “${query.trim()}”. Try another topic.` : 'No modules match this filter yet.'

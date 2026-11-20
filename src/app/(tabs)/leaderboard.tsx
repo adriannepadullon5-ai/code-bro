@@ -1,5 +1,5 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { Check, Info, Trophy } from 'lucide-react-native';
+import { Check, Info } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -136,7 +136,7 @@ export default function LeaderboardScreen() {
           />
         ) : entries.length === 0 ? (
           <EmptyState
-            icon={Trophy}
+            mascotLine="Finish a lesson or challenge and you'll show up here."
             title="No rankings yet"
             description="Complete a lesson or challenge to appear on the leaderboard."
           />

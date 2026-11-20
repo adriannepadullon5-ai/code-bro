@@ -505,6 +505,51 @@ eight destinations, admin links, top-bar overflow, profile menu, and live
 resize preserving the current route. Real-device drawer/swipe verification and
 EAS build/submit are **NOT RUN**.
 
+### Visual polish (Part 5)
+
+- **Original brand (5a).** The reused logo was replaced with an original shield
+  plus code-bracket mark in `assets/brand/codebro-mark.svg` and the `CodeBroMark`
+  SVG component. `icon.png` (1024²), `adaptive-icon.png` (1024², transparent
+  foreground with the mark inside the safe zone), `adaptive-icon-monochrome.png`
+  (true monochrome, 1024²), `splash-icon.png` (512², light and dark splash in
+  `app.json`), `notification-icon.png` (96²) and `favicon.png` (48²) were
+  regenerated from the original vectors. No stock or existing brand artwork was
+  copied; no clipped edges were found.
+- **Welcome / onboarding (5b).** A swipeable four-card intro (spot scams,
+  protect passwords, practice challenges, earn XP) has Next/Back controls, page
+  indicators and screen-reader labels. The hero uses a pulsing shield, soft
+  gradient glow and faint, capped code rain; cards use entrance animations.
+  Copy follows the real lessons, quizzes and challenges.
+- **Micro-interactions (5c).** Reanimated press-scale plus haptics on buttons,
+  animated progress bars, count-up XP, quiz answer feedback, streak flame,
+  badge pop, level-up banner and challenge-solved celebration are all wired in.
+- **Bro mascot (5d).** The original mascot appears on welcome, student empty
+  states, quiz results and both challenge-success states with short friendly
+  copy. `EmptyState` accepts an optional `mascotLine`.
+- **Loading and transitions (5e).** Skeleton loaders replace spinners; shared
+  fixed-size skeleton bars avoid layout jumps on the loading-to-content swap.
+- **Web verification (5f).** All routes were checked at 390×844, 360×640 and
+  1280×800 in light and dark: no horizontal overflow, correct drawer/top-bar
+  chrome, and body backgrounds `rgb(248,250,252)` / `rgb(11,17,32)`.
+- **Capped, pausable motion (5g).** Code rain is capped to six glyphs and
+  confetti to eight pieces; both pause when unfocused/backgrounded and render a
+  static fallback with reduce motion.
+- **Accessibility (5h).** Reduce motion, AA contrast, 44px targets and UI-thread
+  transform/opacity animations are covered by tests, including new reduce-motion
+  tests for code rain and mascot empty states.
+- **Bug fixed during capture:** the web drawer overlay had a stacking-context
+  z-index of 0, so the panel painted behind route content. The overlay wrapper
+  now sets `zIndex: 20`; DOM hit-testing and screenshots confirm the drawer is
+  on top.
+
+Screenshots for welcome, home, lesson, quiz, challenge, quiz results, drawer
+open and top bar in light/dark at 390×844 and 1280×800 are in
+`docs/screenshots/`. Verification passed: `npx tsc --noEmit`, `npx expo lint`,
+`npx jest --runInBand` (52 suites / 285 tests), a demo web export, and web DOM
+checks (0 failures). No SQL, backend logic, security rules or Figma color/type
+tokens changed in Part 5. Native-device capture, EAS build/submit and hosted
+Supabase checks are **NOT RUN**.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

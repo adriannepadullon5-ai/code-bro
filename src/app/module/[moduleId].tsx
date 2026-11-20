@@ -41,7 +41,7 @@ export default function ModuleDetailScreen() {
     if (!module) {
       return (
         <EmptyState
-          icon={Play}
+          mascotLine="That module is gone. Your learning path is still here."
           title="Module not found"
           description="This module may have been retired. Head back to your learning path."
           actionLabel="Back to learning"

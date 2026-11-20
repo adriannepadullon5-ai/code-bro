@@ -147,7 +147,7 @@ export function DrawerNavigation({
         style={styles.edge}
       />
       {open ? (
-        <View style={StyleSheet.absoluteFill}>
+        <View style={[StyleSheet.absoluteFill, styles.overlay]}>
           <Pressable
             testID="nav-scrim"
             accessibilityRole="button"
@@ -190,6 +190,11 @@ export function DrawerNavigation({
 }
 
 const styles = StyleSheet.create({
+  // Keep the scrim and panel above route content on web, where a sibling with
+  // z-index 0 would otherwise paint over an absolutely positioned overlay.
+  overlay: {
+    zIndex: 20,
+  },
   edge: {
     position: 'absolute',
     top: 0,
