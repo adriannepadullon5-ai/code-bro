@@ -16,6 +16,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  FirstRunGuideCard,
   IconButton,
   LoadingState,
   ProgressBar,
@@ -25,6 +26,7 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
+import { useFirstRunGuide } from '@/hooks/use-first-run-guide';
 import { useProgress } from '@/hooks/use-progress';
 import {
   CHALLENGE_CATEGORY_LABELS,
@@ -38,6 +40,7 @@ export default function ChallengesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const progress = useProgress();
+  const { showCard: showGuideCard, markSeen: markGuideSeen } = useFirstRunGuide();
   const challenges = progress.data?.challenges ?? [];
   const stats = {
     solved: progress.data?.challengesSolved ?? 0,
@@ -129,6 +132,8 @@ export default function ChallengesScreen() {
           />
         ) : (
           <>
+            <FirstRunGuideCard visible={showGuideCard} onOpen={markGuideSeen} />
+
             <Card tone="surface" padded style={styles.progressCard}>
               <View style={styles.progressRow}>
                 <Crosshair size={22} color={colors.textPrimary} strokeWidth={1.8} />

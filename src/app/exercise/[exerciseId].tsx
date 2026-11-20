@@ -28,8 +28,11 @@ import {
   Button,
   Card,
   ErrorState,
+  EXERCISE_GUIDE,
+  HelpGuide,
   IconButton,
   LoadingState,
+  NO_OUTLINE,
   Screen,
   ScreenHeader,
   Tag,
@@ -180,6 +183,8 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
 
           <Text variant="h1">{exercise.title}</Text>
 
+          <HelpGuide testID="exercise-help" steps={EXERCISE_GUIDE} />
+
           <Card tone="surface" padded style={styles.taskCard}>
             <View style={styles.cardHead}>
               <View style={[styles.iconCircle, { backgroundColor: colors.brandPrimarySoft }]}>
@@ -301,6 +306,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 style={[
                   typography.monoSm,
                   styles.codeInput,
+                  NO_OUTLINE,
                   { color: colors.code.text, lineHeight: 20 },
                 ]}
               />

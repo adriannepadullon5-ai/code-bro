@@ -63,6 +63,7 @@ export function SegmentedControl<T extends string>({
             ) : null}
             <Text
               variant="captionMedium"
+              numberOfLines={1}
               style={{ color: selected ? colors.textPrimary : colors.textSecondary }}>
               {option.label}
             </Text>
@@ -74,14 +75,16 @@ export function SegmentedControl<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  // No vertical padding or gap: each segment is a full-height pill, so the
+  // selected background never leaves a strip of the container uncovered.
   container: {
     flexDirection: 'row',
-    padding: 4,
-    gap: 4,
+    alignItems: 'stretch',
+    overflow: 'hidden',
   },
   option: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

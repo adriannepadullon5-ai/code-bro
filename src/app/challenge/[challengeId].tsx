@@ -29,7 +29,9 @@ import { CountUpNumber } from '@/components/motion/count-up';
 import {
   Button,
   Card,
+  CHALLENGE_GUIDE,
   ErrorState,
+  HelpGuide,
   IconButton,
   Input,
   LoadingState,
@@ -217,6 +219,8 @@ function ChallengeRunner({
               {challenge.prompt}
             </Text>
           </View>
+
+          <HelpGuide testID="challenge-help" steps={CHALLENGE_GUIDE} />
 
           <ChallengePayloadView payload={challenge.payload} />
 
@@ -439,6 +443,8 @@ function ChallengeSuccess({
           </Text>
         </View>
 
+        <HelpGuide testID="challenge-help" steps={CHALLENGE_GUIDE} />
+
         <LevelUpBanner award={result} testID="challenge-level-up" motionActive={focused} />
 
         <Card tone="surface" padded style={styles.statsCard}>
@@ -540,6 +546,8 @@ function ChallengeSolvedEarlier({
             {DIFFICULTY_LABELS[challenge.difficulty]} · {challenge.estimatedMinutes} min
           </Text>
         </View>
+
+        <HelpGuide testID="challenge-help" steps={CHALLENGE_GUIDE} />
 
         <ChallengePayloadView payload={challenge.payload} />
 

@@ -9,7 +9,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native';
 
-import { Button, Text } from '@/components/ui';
+import { Button, NO_OUTLINE, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export function FormSection({
@@ -76,6 +76,7 @@ export function TextArea({
         autoCapitalize={autoCapitalize}
         style={[
           typography.body,
+          NO_OUTLINE,
           {
             minHeight,
             borderWidth: 1,
@@ -150,6 +151,7 @@ export function Picker<T extends string>({
               ]}>
               <Text
                 variant="captionMedium"
+                numberOfLines={1}
                 style={{ color: selected ? colors.brandPrimary : colors.textSecondary }}>
                 {option.label}
               </Text>
@@ -204,6 +206,7 @@ export function NumberField({
         keyboardType={keyboardType}
         style={[
           typography.body,
+          NO_OUTLINE,
           {
             height: sizes.input,
             borderWidth: 1,
@@ -309,6 +312,7 @@ export function ListField({
               style={[
                 typography.body,
                 styles.listInput,
+                NO_OUTLINE,
                 {
                   height: sizes.input,
                   borderColor: colors.border,
@@ -361,6 +365,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     minHeight: 44,
+    maxWidth: '100%',
     justifyContent: 'center',
     paddingHorizontal: 14,
     borderWidth: 1,

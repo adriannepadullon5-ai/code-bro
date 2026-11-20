@@ -429,6 +429,43 @@ client call is `challenges.submitAnswer(challengeId, answer)`; `submitFlag()`
 remains a compatibility alias. Fresh projects already have the final definitions
 in `supabase/schema.sql` and `supabase/seed.sql`.
 
+### Guidance and responsive polish (Part 3)
+
+- **Help is available where learners need it.** A shared `HelpGuide` modal shows
+  short, screen-specific steps on the challenge runner, success, solved-earlier
+  review, quiz and exercise screens. Its trigger is in the screen body, labelled
+  `How it works`, with a backdrop and close action. The Challenges tab also shows
+  a first-run card, stored under `codebro.guide.challenges.seen.v1`, so the guide
+  is discoverable without blocking the first render.
+- **Inputs behave consistently.** The shared `Input` now owns focus state, uses
+  the wrapper as the single visual field, resets the browser outline with
+  `NO_OUTLINE`, and renders an absolutely positioned focus ring. Border width
+  stays at 1px across empty, filled, focused, error and disabled states, so
+  focusing a field never shifts the layout. `NO_OUTLINE` is reused by admin form
+  fields and the exercise code editor.
+- **Segments and wrapping.** The shared `SegmentedControl` uses equal-width,
+  single-line segments with a 44px minimum height and a selected pill that fills
+  the full control height. The Learn filter now spans the available width. Chip,
+  tab and tag rows wrap at narrow widths and respect the minimum touch targets.
+- **SQL verification runner.** Run all PostgreSQL checks with:
+
+  ```bash
+  bash supabase/tests/run-sql-tests.sh
+  ```
+
+  The script uses pinned `/usr/lib/postgresql/18/bin` binaries, a temporary
+  cluster and socket under `/tmp/opencode`, and a trap that stops and deletes the
+  cluster. It replays the migration chain against both the pre-Part-2 baseline
+  (`BASE_REF=4dc502c` by default) and the current fresh schema, then runs all ten
+  SQL suites with `ON_ERROR_STOP=1`. It runs unprivileged and touches no system
+  files. This is a test harness only; no SQL or backend logic changed in Part 3.
+
+Verification: `npx jest --runInBand` (50 suites / 262 tests), `npx tsc --noEmit`,
+`npx expo lint`, `npx expo-doctor` (20/20), `npx expo export --platform android`,
+an offline demo web export, and DOM checks at 360×640 with 100%, 130% and 200%
+page scale all passed. Screenshots are in `docs/screenshots/`. Native-device
+capture, EAS build/submit and hosted Supabase checks are **NOT RUN**.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

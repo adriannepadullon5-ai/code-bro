@@ -7,12 +7,23 @@ import {
   View,
   type StyleProp,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 
 import { useTheme } from '@/theme';
 
 import { Text } from './text';
+
+/**
+ * `outlineStyle: 'none'` is the CSS value that suppresses the browser's focus
+ * ring. React Native's TS union omits it, but the web renderer forwards it
+ * verbatim, so the cast keeps the runtime behaviour and the types honest.
+ */
+export const NO_OUTLINE: TextStyle = {
+  outlineStyle: 'none' as unknown as TextStyle['outlineStyle'],
+  outlineWidth: 0,
+};
 
 export type InputProps = Omit<TextInputProps, 'style'> & {
   label?: string;
@@ -29,8 +40,10 @@ export function Input({
   leftIcon: LeftIcon,
   containerStyle,
   secureTextEntry,
+  editable,
   onFocus,
   onBlur,
+  testID,
   ...rest
 }: InputProps) {
   const { colors, radii, sizes, typography } = useTheme();
@@ -38,7 +51,20 @@ export function Input({
   const [hidden, setHidden] = useState(true);
 
   const isSecure = Boolean(secureTextEntry);
-  const borderColor = error ? colors.danger : focused ? colors.brandPrimary : colors.border;
+  const disabled = editable === false;
+  const filled = rest.value !== undefined && String(rest.value).length > 0;
+  const showFocusRing = focused && !disabled;
+  const fieldTestID = testID ? `${testID}-field` : 'input-field';
+
+  const borderColor = error
+    ? colors.danger
+    : disabled
+      ? colors.border
+      : focused
+        ? colors.brandPrimary
+        : filled
+          ? colors.borderStrong
+          : colors.border;
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
@@ -49,21 +75,39 @@ export function Input({
       ) : null}
 
       <View
+        testID={fieldTestID}
         style={[
           styles.field,
           {
             height: sizes.input,
             borderRadius: radii.md,
             borderColor,
-            backgroundColor: colors.surface,
+            backgroundColor: disabled ? colors.surfaceMuted : colors.surface,
+            opacity: disabled ? 0.7 : 1,
           },
         ]}>
+        {showFocusRing ? (
+          <View
+            pointerEvents="none"
+            testID={`${fieldTestID}-focus-ring`}
+            style={[
+              styles.focusRing,
+              {
+                borderColor: error ? colors.danger : colors.brandPrimary,
+                borderRadius: radii.md,
+              },
+            ]}
+          />
+        ) : null}
+
         {LeftIcon ? (
           <LeftIcon size={18} color={colors.textSecondary} strokeWidth={1.8} />
         ) : null}
 
         <TextInput
           {...rest}
+          testID={testID}
+          editable={!disabled}
           secureTextEntry={isSecure ? hidden : false}
           placeholderTextColor={colors.textTertiary}
           selectionColor={colors.brandPrimary}
@@ -76,13 +120,7 @@ export function Input({
             setFocused(false);
             onBlur?.(event);
           }}
-          style={[
-            typography.body,
-            styles.input,
-            {
-              color: colors.textPrimary,
-            },
-          ]}
+          style={[typography.body, styles.input, NO_OUTLINE, { color: colors.textPrimary }]}
         />
 
         {isSecure ? (
@@ -127,6 +165,14 @@ const styles = StyleSheet.create({
     gap: 10,
     borderWidth: 1,
     paddingHorizontal: 14,
+  },
+  focusRing: {
+    position: 'absolute',
+    top: -2,
+    left: -2,
+    right: -2,
+    bottom: -2,
+    borderWidth: 2,
   },
   input: {
     flex: 1,

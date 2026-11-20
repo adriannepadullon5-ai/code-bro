@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   intro: { marginTop: -6 },
   searchRow: { marginTop: 2 },
   search: { width: '100%' },
-  filter: { alignSelf: 'flex-start', minHeight: 40, paddingHorizontal: 4 },
+  filter: { width: '100%' },
   group: { gap: 10 },
   pathHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
   pathCopy: { flex: 1, gap: 2 },

@@ -1075,3 +1075,77 @@ or grading results, and non-admin denial for table selects and admin RPCs.
 
 `expo-doctor`, `expo export`, EAS build/submit, hosted Supabase checks and
 native-device checks are **NOT RUN**; Part 3 owns the full release verification.
+
+## Part 3 — Guidance, focus and responsive polish
+
+Fix-first rule honoured: five failing suites (Input focus/states, SegmentedControl
+layout, HelpGuide/first-run card, Part 3 wiring and the SQL runner contract) were
+committed as `0ec539d` before implementation. Later edits to those suites only
+corrected renderer/type mechanics while keeping the same assertions.
+
+### Shared guidance
+
+- `HelpGuide` (`src/components/ui/help-guide.tsx`) is one labelled modal with a
+  backdrop and close action. It renders numbered, screen-specific steps from
+  plain data (`CHALLENGES_GUIDE`, `CHALLENGE_GUIDE`, `QUIZ_GUIDE`,
+  `EXERCISE_GUIDE`). No correct answers, hidden data or XP rules are exposed.
+- The challenge trigger is in the screen body, not a second header action, and
+  is present in all three detail variants: active runner, success and
+  solved-earlier review. Quiz and exercise screens use the same component.
+- The Challenges first-run card uses `FirstRunGuideCard` plus
+  `useFirstRunGuide`; visibility is persisted with AsyncStorage key
+  `codebro.guide.challenges.seen.v1`. Storage failures keep the card available
+  for the session. The card is additive and never blocks loading or interaction.
+- This is an intentional Figma deviation: the supplied frames have no guide
+  modal or first-run card. Colour, type and spacing tokens are unchanged, and
+  the copy is original product guidance.
+
+### Input focus and form surfaces
+
+- `Input` uses the wrapper as the single visual field. The browser outline is
+  reset with the exported `NO_OUTLINE` (`outlineStyle: 'none'`,
+  `outlineWidth: 0`), and focus is shown by an absolutely positioned 2px ring.
+- The field border stays at `borderWidth: 1` in empty, filled, focused, error
+  and disabled states; only its colour/background change. This removes the
+  focus-time layout shift seen on web without changing the Figma field size.
+- `NO_OUTLINE` is also applied to admin `TextArea`, `TextField` and list inputs
+  and to the exercise code editor. Admin picker chips and onboarding interest
+  chips now have 44px minimum height and wrap without overflow.
+
+### Segmented control and wrapping sweep
+
+- `SegmentedControl` gives every option `flex: 1`, `minHeight: 44`, one-line
+  labels and a full-height selected pill. The container stretches its children
+  and has no vertical inset, so the selected background covers the whole
+  control. Learn passes `width: '100%'` to the shared control.
+- Tags and chips use `maxWidth: '100%'`; wrapping rows were checked on the
+  Learn filter, onboarding interests, admin picker chips and tag clusters. No
+  colour or type tokens changed.
+
+### SQL runner
+
+- `supabase/tests/run-sql-tests.sh` is a reusable, unprivileged harness. It pins
+  `/usr/lib/postgresql/18/bin`, creates a temporary data directory and socket
+  under `/tmp/opencode`, uses `ON_ERROR_STOP=1`, and stops/deletes the cluster
+  through an `EXIT` trap. It uses no `sudo`, `su` or `chmod` and touches no
+  system files.
+- It loads stubs → schema → seed from the pre-M12 baseline (`BASE_REF`, default
+  `4dc502c`), replays `m9_admin.sql`, `m11_progress.sql` and M12 twice, then
+  loads the current schema/seed and applies M12 twice. All ten SQL suites run
+  against both databases. This is test tooling only: no SQL or backend logic
+  changed in Part 3.
+
+### Verification and deviations
+
+- `npx jest --runInBand`: **50 suites / 262 tests** green after the final
+  challenge-help additions. `npx tsc --noEmit` clean. `npx expo lint` clean.
+- The SQL runner passed both the baseline and fresh cycles, all ten suites.
+- `npx expo-doctor`: 20/20 checks passed. `npx expo export --platform android`
+  and an `EXPO_PUBLIC_BACKEND_MODE=demo npx expo export --platform web` passed.
+- DOM verification and screenshots were captured from the web export at 360×640
+  and 100%, 130% and 200% page scale: first-run Challenges guide, Learn
+  segments, challenge help (unsolved challenge), quiz help and exercise help.
+  Screenshots are in `docs/screenshots/`. Native-device capture was **NOT RUN**.
+- EAS login/build/submit, hosted Supabase checks and native-device tests are
+  **NOT RUN**. Part 4 must confirm the bottom tab implementation has no
+  dependency before replacing it and must record any further Figma deviation.

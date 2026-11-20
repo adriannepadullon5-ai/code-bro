@@ -28,6 +28,8 @@ import {
   Card,
   CodeBlock,
   ErrorState,
+  HelpGuide,
+  QUIZ_GUIDE,
   Input,
   LoadingState,
   ProgressBar,
@@ -298,6 +300,8 @@ export default function QuizTakingScreen() {
           value={questions.length > 0 ? (questionIndex + 1) / questions.length : 0}
           accessibilityLabel="Quiz progress"
         />
+
+        <HelpGuide testID="quiz-help" steps={QUIZ_GUIDE} />
 
         {expired ? (
           <Card tone="surface" padded style={styles.expiredCard}>

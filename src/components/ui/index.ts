@@ -6,7 +6,17 @@ export { Checkbox, type CheckboxProps } from './checkbox';
 export { CodeBlock, type CodeBlockProps } from './code-block';
 export { Divider, type DividerProps } from './divider';
 export { IconButton, type IconButtonProps } from './icon-button';
-export { Input, type InputProps } from './input';
+export {
+  CHALLENGE_GUIDE,
+  CHALLENGES_GUIDE,
+  EXERCISE_GUIDE,
+  FirstRunGuideCard,
+  HelpGuide,
+  QUIZ_GUIDE,
+  type GuideStep,
+  type HelpGuideProps,
+} from './help-guide';
+export { Input, NO_OUTLINE, type InputProps } from './input';
 export { ProgressBar, type ProgressBarProps } from './progress-bar';
 export { Screen, type ScreenProps } from './screen';
 export { ScreenHeader, type ScreenHeaderProps } from './screen-header';

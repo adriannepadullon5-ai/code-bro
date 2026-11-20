@@ -36,6 +36,7 @@ export function Tag({ label, tone = 'accent', style }: TagProps) {
 const styles = StyleSheet.create({
   base: {
     alignSelf: 'flex-start',
+    maxWidth: '100%',
     paddingHorizontal: 10,
     paddingVertical: 5,
   },

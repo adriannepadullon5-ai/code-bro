@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
 import type { ReactTestRenderer } from 'react-test-renderer';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Input, type InputProps } from '@/components/ui/input';
 import { ThemeProvider } from '@/theme';
@@ -30,7 +30,10 @@ function findHost(renderer: ReactTestRenderer, testID: string) {
 }
 
 function flattenStyle(node: { props: { style?: unknown } }): Record<string, unknown> {
-  return (StyleSheet.flatten(node.props.style) ?? {}) as Record<string, unknown>;
+  return (StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>) ?? {}) as Record<
+    string,
+    unknown
+  >;
 }
 
 describe('shared Input web focus behaviour', () => {

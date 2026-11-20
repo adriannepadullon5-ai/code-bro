@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
-import type { ReactTestRenderer } from 'react-test-renderer';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { ThemeProvider } from '@/theme';
@@ -29,14 +29,25 @@ function renderControl(): ReactTestRenderer {
   return renderer;
 }
 
+function hostNodes(
+  renderer: ReactTestRenderer,
+  predicate: (node: ReactTestInstance) => boolean,
+) {
+  return renderer.root.findAll(
+    (node) => typeof node.type === 'string' && predicate(node),
+  );
+}
+
 function flattenStyle(node: { props: { style?: unknown } }): Record<string, unknown> {
-  return (StyleSheet.flatten(node.props.style) ?? {}) as Record<string, unknown>;
+  return (StyleSheet.flatten(node.props.style as StyleProp<ViewStyle>) ?? {}) as Record<
+    string,
+    unknown
+  >;
 }
 
 describe('shared SegmentedControl responsive layout', () => {
   it('gives every segment equal width and a 44px minimum height', () => {
-    const renderer = renderControl();
-    const segments = renderer.root.findAllByType(Pressable);
+    const segments = hostNodes(renderControl(), (node) => node.props.accessibilityRole === 'radio');
 
     expect(segments).toHaveLength(3);
     segments.forEach((segment) => {
@@ -48,10 +59,9 @@ describe('shared SegmentedControl responsive layout', () => {
   });
 
   it('keeps labels on one line at narrow widths and large font scales', () => {
-    const renderer = renderControl();
-    const labels = renderer.root.findAllByType(Text).filter((node) => {
-      return options.some((option) => node.props.children === option.label);
-    });
+    const labels = hostNodes(renderControl(), (node) =>
+      options.some((option) => option.label === node.props.children),
+    );
 
     expect(labels).toHaveLength(3);
     labels.forEach((label) => {
@@ -61,13 +71,12 @@ describe('shared SegmentedControl responsive layout', () => {
 
   it('renders the selected pill at full height without container insets', () => {
     const renderer = renderControl();
-    const group = renderer.root.findAllByType(View).find((node) => {
-      return node.props.accessibilityRole === 'radiogroup';
-    });
-    const segments = renderer.root.findAllByType(Pressable);
+    const groups = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radiogroup');
+    const segments = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radio');
 
-    expect(group).toBeDefined();
-    const groupStyle = flattenStyle(group!);
+    expect(groups).toHaveLength(1);
+    expect(segments).toHaveLength(3);
+    const groupStyle = flattenStyle(groups[0]);
     expect(groupStyle.flexDirection).toBe('row');
     expect(groupStyle.alignItems).toBe('stretch');
     expect(groupStyle.padding).toBeUndefined();

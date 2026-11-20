@@ -192,6 +192,7 @@ export default function OnboardingScreen() {
                 {selected ? <Check size={14} color={colors.brandPrimary} strokeWidth={2.4} /> : null}
                 <Text
                   variant="bodySmall"
+                  numberOfLines={1}
                   style={{ color: selected ? colors.brandPrimary : colors.textPrimary }}>
                   {interest}
                 </Text>
@@ -278,6 +279,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 44,
+    maxWidth: '100%',
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 9,

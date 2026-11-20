@@ -41,6 +41,14 @@ function findHost(renderer: ReactTestRenderer, testID: string) {
     .filter((node) => typeof node.type === 'string');
 }
 
+function findPressable(renderer: ReactTestRenderer, testID: string) {
+  const node = renderer.root
+    .findAllByProps({ testID })
+    .find((entry) => typeof entry.props.onPress === 'function');
+  if (!node) throw new Error(`No pressable found for ${testID}`);
+  return node;
+}
+
 describe('shared How it works guide', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -48,7 +56,7 @@ describe('shared How it works guide', () => {
 
   it('exposes a labelled help trigger in the screen body', () => {
     const renderer = renderGuide();
-    const trigger = renderer.root.findByProps({ testID: 'challenge-help' });
+    const trigger = findPressable(renderer, 'challenge-help');
 
     expect(trigger.props.accessibilityRole).toBe('button');
     expect(trigger.props.accessibilityLabel).toBe('How it works');
@@ -57,14 +65,18 @@ describe('shared How it works guide', () => {
 
   it('opens a dialog with every guide step and closes it', () => {
     const renderer = renderGuide();
-    expect(renderer.root.findAllByProps({ accessibilityRole: 'dialog' })).toHaveLength(0);
+    expect(renderer.root.findAll(
+      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
+    )).toHaveLength(0);
 
-    const trigger = renderer.root.findByProps({ testID: 'challenge-help' });
+    const trigger = findPressable(renderer, 'challenge-help');
     act(() => {
       (trigger.props.onPress as () => void)();
     });
 
-    const dialog = renderer.root.findAllByProps({ accessibilityRole: 'dialog' });
+    const dialog = renderer.root.findAll(
+      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
+    );
     expect(dialog).toHaveLength(1);
     const json = JSON.stringify(renderer.toJSON());
     steps.forEach((step) => {
@@ -72,17 +84,19 @@ describe('shared How it works guide', () => {
       expect(json).toContain(step.body);
     });
 
-    const close = renderer.root.findByProps({ testID: 'help-guide-backdrop' });
+    const close = findPressable(renderer, 'help-guide-backdrop');
     act(() => {
       (close.props.onPress as () => void)();
     });
-    expect(renderer.root.findAllByProps({ accessibilityRole: 'dialog' })).toHaveLength(0);
+    expect(renderer.root.findAll(
+      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
+    )).toHaveLength(0);
   });
 
   it('marks the guide as seen when the trigger is opened', () => {
     const onOpen = jest.fn();
     const renderer = renderGuide(onOpen);
-    const trigger = renderer.root.findByProps({ testID: 'challenge-help' });
+    const trigger = findPressable(renderer, 'challenge-help');
 
     act(() => {
       (trigger.props.onPress as () => void)();
@@ -106,7 +120,7 @@ describe('first-run Challenges guide card', () => {
     expect(findHost(renderer, 'first-run-guide-card')).toHaveLength(1);
     expect(JSON.stringify(renderer.toJSON())).toContain("New here? Here's how challenges work");
 
-    const trigger = renderer.root.findByProps({ testID: 'challenges-guide-trigger' });
+    const trigger = findPressable(renderer, 'challenges-guide-trigger');
     act(() => {
       (trigger.props.onPress as () => void)();
     });
