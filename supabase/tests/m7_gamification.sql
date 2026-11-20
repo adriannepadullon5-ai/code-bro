@@ -100,7 +100,7 @@ begin
 
   -- First solve awards the challenge and returns the full award payload.
   v_result := public.submit_challenge_flag(
-    'chal-web-padlock', 'no', current_date - 1
+    'chal-web-padlock', 'tf-false', current_date - 1
   );
   if not (v_result ->> 'correct')::boolean
     or (v_result ->> 'xp_awarded')::integer <> 90
@@ -220,7 +220,7 @@ begin
 
   -- Even the correct flag is blocked while the cooldown runs.
   v_result := public.submit_challenge_flag(
-    'chal-pass-length', 'correct-horse-battery-staple', current_date - 5
+    'chal-pass-length', 'opt-c', current_date - 5
   );
   if (v_result ->> 'correct')::boolean then
     raise exception 'A throttled guess must not solve the challenge.';
@@ -266,7 +266,7 @@ declare
   v_days integer;
 begin
   v_result := public.submit_challenge_flag(
-    'chal-pass-length', 'correct-horse-battery-staple', current_date
+    'chal-pass-length', 'opt-c', current_date
   );
   if not (v_result ->> 'correct')::boolean then
     raise exception 'The correct flag must work after the cooldown.';

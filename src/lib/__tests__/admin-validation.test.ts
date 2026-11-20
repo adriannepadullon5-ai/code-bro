@@ -217,6 +217,68 @@ describe('validateChallenge', () => {
     expect(errors.prompt).toBeDefined();
     expect(errors.estimatedMinutes).toBeDefined();
   });
+
+  it('validates multiple-choice options and the hidden correct option id', () => {
+    const choice = {
+      ...challenge,
+      answerType: 'multiple_choice' as const,
+      options: [
+        { id: 'opt-a', label: 'Unique passwords' },
+        { id: 'opt-b', label: 'Reused password' },
+      ],
+      correctOptionId: 'opt-b',
+      flag: '',
+      acceptedFlags: [],
+    };
+    expect(validateChallenge(choice, true)).toEqual({});
+    expect(validateChallenge({ ...choice, correctOptionId: 'opt-missing' }, true).correctOptionId).toBeDefined();
+    expect(validateChallenge({ ...choice, options: [choice.options[0]!] }, true).options).toBeDefined();
+    expect(
+      validateChallenge(
+        {
+          ...choice,
+          options: [
+            { id: 'opt-a', label: 'First' },
+            { id: 'opt-a', label: 'Second' },
+          ],
+        },
+        true,
+      ).options,
+    ).toBeDefined();
+  });
+
+  it('requires a true/false option pair and a matching correct id', () => {
+    const trueFalse = {
+      ...challenge,
+      answerType: 'true_false' as const,
+      options: [
+        { id: 'tf-true', label: 'True' },
+        { id: 'tf-false', label: 'False' },
+      ],
+      correctOptionId: 'tf-false',
+      flag: '',
+      acceptedFlags: [],
+    };
+    expect(validateChallenge(trueFalse, true)).toEqual({});
+    expect(
+      validateChallenge({ ...trueFalse, correctOptionId: 'false' }, true).correctOptionId,
+    ).toBeDefined();
+    expect(
+      validateChallenge({ ...trueFalse, options: [{ id: 'yes', label: 'Yes' }] }, true).options,
+    ).toBeDefined();
+  });
+
+  it('requires a typed answer only for identification challenges', () => {
+    const identification = {
+      ...challenge,
+      answerType: 'identification' as const,
+      options: [],
+      correctOptionId: '',
+      flag: '',
+    };
+    expect(validateChallenge(identification, true).flag).toBeDefined();
+    expect(validateChallenge({ ...identification, flag: 'answer.example' }, true)).toEqual({});
+  });
 });
 
 describe('validateBadge', () => {

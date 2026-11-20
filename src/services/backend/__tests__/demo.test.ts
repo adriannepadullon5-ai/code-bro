@@ -297,11 +297,11 @@ describe('demo backend', () => {
       expect(wrong.correct).toBe(false);
       expect(wrong.xpAwarded).toBe(0);
 
-      const right = await backend.challenges.submitFlag('chal-web-padlock', 'NO');
+      const right = await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
       expect(right.correct).toBe(true);
       expect(right.xpAwarded).toBe(90);
 
-      const again = await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      const again = await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
       expect(again.correct).toBe(true);
       expect(again.xpAwarded).toBe(0);
     });
@@ -310,7 +310,7 @@ describe('demo backend', () => {
       const backend = makeBackend();
       await signUpFresh(backend, 'first-catch');
 
-      await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
 
       const badges = await backend.gamification.listBadges();
       expect(badges.find((badge) => badge.id === 'badge-first-catch')?.earnedAt).not.toBeNull();
@@ -366,7 +366,7 @@ describe('demo backend', () => {
       const before = await backend.challenges.listChallenges();
       expect(before.find((challenge) => challenge.id === 'chal-web-padlock')?.isSolved).toBe(false);
 
-      await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
 
       const after = await backend.challenges.listChallenges();
       expect(after.find((challenge) => challenge.id === 'chal-web-padlock')?.isSolved).toBe(true);
@@ -570,7 +570,7 @@ describe('demo backend', () => {
       const backend = makeBackend();
       await signUpFresh(backend, 'badge-once');
 
-      await backend.challenges.submitFlag('chal-web-padlock', 'no');
+      await backend.challenges.submitFlag('chal-web-padlock', 'tf-false');
       await backend.challenges.submitFlag('chal-phish-invoice', 'acme-invoices.co');
 
       const badges = await backend.gamification.listBadges();

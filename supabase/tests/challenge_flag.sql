@@ -53,7 +53,7 @@ begin
   end if;
 
   -- The first correct flag pays once, records the solve and grants the badge.
-  v_result := public.submit_challenge_flag('chal-web-padlock', 'NO');
+  v_result := public.submit_challenge_flag('chal-web-padlock', 'tf-false');
   if not (v_result ->> 'correct')::boolean then
     raise exception 'A correct flag must be accepted.';
   end if;
@@ -88,7 +88,7 @@ begin
   end if;
 
   -- Repeating the flag stays correct but pays nothing.
-  v_result := public.submit_challenge_flag('chal-web-padlock', 'no');
+  v_result := public.submit_challenge_flag('chal-web-padlock', 'tf-false');
   if not (v_result ->> 'correct')::boolean
     or v_result ->> 'xp_awarded' is null
     or (v_result ->> 'xp_awarded')::integer <> 0 then

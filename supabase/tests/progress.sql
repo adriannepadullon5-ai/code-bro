@@ -34,7 +34,7 @@ declare
 begin
   -- Give learner A real progress: a lesson, a solve and one paid hint.
   perform public.complete_lesson('les-phish-1', current_date);
-  perform public.submit_challenge_flag('chal-web-padlock', 'no');
+  perform public.submit_challenge_flag('chal-web-padlock', 'tf-false');
   perform public.reveal_challenge_hint('chal-web-padlock', 'hint-padlock-1');
 
   v_payload := public.get_progress();
