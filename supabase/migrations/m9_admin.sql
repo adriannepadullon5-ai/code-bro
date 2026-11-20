@@ -13,6 +13,10 @@
 -- invalidate its offline cache. Client-side invalidation after an admin write
 -- remains in src/lib/admin-cache.ts.
 
+-- One transaction: paste the whole file into the SQL Editor as a single script.
+-- Any failure rolls back every change made by this migration.
+begin;
+
 -- ---------------------------------------------------------------------------
 -- 1. Challenge flags become SHA-256 hashes (existing rows are migrated in place)
 -- ---------------------------------------------------------------------------
@@ -1340,3 +1344,5 @@ drop trigger if exists content_version_badges on public.badges;
 create trigger content_version_badges
   after insert or update or delete on public.badges
   for each statement execute function public.bump_content_version();
+
+commit;

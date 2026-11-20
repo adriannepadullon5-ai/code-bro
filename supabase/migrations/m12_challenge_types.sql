@@ -5,6 +5,10 @@
 -- by a repeat application; only rows whose answer definition differs are
 -- touched, and the version trigger is statement-level.
 
+-- One transaction: paste the whole file into the SQL Editor as a single script.
+-- Any failure rolls back every change made by this migration.
+begin;
+
 -- ---------------------------------------------------------------------------
 -- Public answer metadata + hidden correct option id
 -- ---------------------------------------------------------------------------
@@ -51,9 +55,13 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- In-place conversion of the ten seeded challenges. Points are never changed.
 -- ---------------------------------------------------------------------------
-drop table if exists pg_temp.m12_challenge_conversion;
-create temp table m12_challenge_conversion as
-with converted(id, answer_type, prompt, options, correct_option_id, flag_hash, accepted_flag_hashes) as (
+-- The conversion data is inlined in one DO block below: no temp table and no
+-- session state, so the whole file can be pasted into the SQL Editor at once.
+do $$
+declare
+  v_needs_update boolean;
+begin
+  with converted(id, answer_type, prompt, options, correct_option_id, flag_hash, accepted_flag_hashes) as (
   values
     (
       'chal-phish-invoice', 'identification',
@@ -126,22 +134,95 @@ with converted(id, answer_type, prompt, options, correct_option_id, flag_hash, a
       '[{"id":"tf-true","label":"True"},{"id":"tf-false","label":"False"}]'::jsonb,
       'tf-false', '', '{}'::text[]
     )
-)
-select * from converted;
-
-do $$
-begin
-  if exists (
+  )
+  -- Guard the UPDATE: a statement-level trigger fires even for zero rows.
+  select exists (
     select 1
-      from public.challenges c
-      join m12_challenge_conversion converted on converted.id = c.id
+      from converted
+      join public.challenges c on c.id = converted.id
      where c.answer_type is distinct from converted.answer_type
         or c.prompt is distinct from converted.prompt
         or c.options is distinct from converted.options
         or c.correct_option_id is distinct from converted.correct_option_id
         or c.flag_hash is distinct from converted.flag_hash
         or c.accepted_flag_hashes is distinct from converted.accepted_flag_hashes
-  ) then
+  ) into v_needs_update;
+
+  if v_needs_update then
+    with converted(id, answer_type, prompt, options, correct_option_id, flag_hash, accepted_flag_hashes) as (
+      values
+        (
+          'chal-phish-invoice', 'identification',
+          'Which domain is this message really sending you to? Enter it exactly.',
+          '[]'::jsonb, '',
+          encode(sha256(convert_to('acme-invoices.co', 'UTF8')), 'hex'),
+          array[
+            encode(sha256(convert_to('acme-invoices.co', 'UTF8')), 'hex'),
+            encode(sha256(convert_to('https://acme-invoices.co', 'UTF8')), 'hex')
+          ]::text[]
+        ),
+        (
+          'chal-phish-lookalike', 'multiple_choice',
+          'Which hostname is the link really sending you to?',
+          '[{"id":"opt-a","label":"secure-paypal.com"},{"id":"opt-b","label":"secure-paypa1.com"},{"id":"opt-c","label":"secure-paypall.com"},{"id":"opt-d","label":"paypal-secure.com"}]'::jsonb,
+          'opt-b', '', '{}'::text[]
+        ),
+        (
+          'chal-pass-reuse', 'multiple_choice',
+          'What habit let one breach turn into several account takeovers?',
+          '[{"id":"opt-a","label":"Using the same password on several sites"},{"id":"opt-b","label":"Choosing a password with symbols"},{"id":"opt-c","label":"Writing the password down"},{"id":"opt-d","label":"Changing the password every decade"}]'::jsonb,
+          'opt-a', '', '{}'::text[]
+        ),
+        (
+          'chal-pass-length', 'multiple_choice',
+          'Which option is the strongest passphrase?',
+          '[{"id":"opt-a","label":"Summer2026!"},{"id":"opt-b","label":"P@ssw0rd"},{"id":"opt-c","label":"correct-horse-battery-staple"},{"id":"opt-d","label":"maya1234"}]'::jsonb,
+          'opt-c', '', '{}'::text[]
+        ),
+        (
+          'chal-web-url', 'identification',
+          'Which domain will the browser actually visit? Enter the hostname.',
+          '[]'::jsonb, '',
+          encode(sha256(convert_to('evil.example', 'UTF8')), 'hex'),
+          '{}'::text[]
+        ),
+        (
+          'chal-web-padlock', 'true_false',
+          'A page shows a padlock. Does that prove the site is legitimate?',
+          '[{"id":"tf-true","label":"True"},{"id":"tf-false","label":"False"}]'::jsonb,
+          'tf-false', '', '{}'::text[]
+        ),
+        (
+          'chal-net-hotspot', 'identification',
+          'The airport portal asks for your email password to “activate” the Wi-Fi. What should you never enter? One word.',
+          '[]'::jsonb, '',
+          encode(sha256(convert_to('password', 'UTF8')), 'hex'),
+          array[
+            encode(sha256(convert_to('password', 'UTF8')), 'hex'),
+            encode(sha256(convert_to('passphrase', 'UTF8')), 'hex'),
+            encode(sha256(convert_to('credentials', 'UTF8')), 'hex')
+          ]::text[]
+        ),
+        (
+          'chal-net-dns', 'identification',
+          'Which queried domain is a lookalike? Enter it exactly.',
+          '[]'::jsonb, '',
+          encode(sha256(convert_to('updates.micros0ft.com', 'UTF8')), 'hex'),
+          '{}'::text[]
+        ),
+        (
+          'chal-forensics-header', 'multiple_choice',
+          'Which header is most trustworthy for tracing the real sender?',
+          '[{"id":"opt-a","label":"Reply-To"},{"id":"opt-b","label":"From"},{"id":"opt-c","label":"Return-Path"},{"id":"opt-d","label":"Subject"}]'::jsonb,
+          'opt-c', '', '{}'::text[]
+        ),
+        (
+          'chal-social-otp', 'true_false',
+          'A caller says they are from IT support and asks you to read out the code you just received. Should you read it?',
+          '[{"id":"tf-true","label":"True"},{"id":"tf-false","label":"False"}]'::jsonb,
+          'tf-false', '', '{}'::text[]
+        )
+      )
     update public.challenges c
        set answer_type = converted.answer_type,
            prompt = converted.prompt,
@@ -149,7 +230,7 @@ begin
            correct_option_id = converted.correct_option_id,
            flag_hash = converted.flag_hash,
            accepted_flag_hashes = converted.accepted_flag_hashes
-      from m12_challenge_conversion converted
+      from converted
      where c.id = converted.id
        and (
             c.answer_type is distinct from converted.answer_type
@@ -161,8 +242,6 @@ begin
        );
   end if;
 end $$;
-
-drop table m12_challenge_conversion;
 
 -- ---------------------------------------------------------------------------
 -- Column-level security. correct_option_id is readable only by admins through
@@ -604,4 +683,4 @@ grant execute on function public.admin_save_challenge(
   text, text[], text, integer, boolean
 ) to authenticated;
 
-\echo 'm12_challenge_types.sql applied'
+commit;

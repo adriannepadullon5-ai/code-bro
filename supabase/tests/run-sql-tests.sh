@@ -84,16 +84,55 @@ check() {
 }
 
 lint_migrations() {
-  local file hits
+  local file hits problems
   for file in "$ROOT"/supabase/migrations/*.sql; do
+    problems=''
     if hits=$(grep -nE '^[[:space:]]*\\|pg_temp' "$file"); then
-      printf 'FAIL  %-12s %s\n' lint "$(basename "$file")"
       printf '%s\n' "$hits" | sed 's/^/      /'
+      problems='psql meta-command or pg_temp'
+    fi
+    if ! grep -qiE '^[[:space:]]*begin[[:space:]]*;' "$file" \
+       || ! grep -qiE '^[[:space:]]*commit[[:space:]]*;' "$file"; then
+      problems="$problems; missing begin/commit wrapper"
+    fi
+    if [ -n "$problems" ]; then
+      printf 'FAIL  %-12s %s (%s)\n' lint "$(basename "$file")" "${problems#; }"
       FAILURES=$((FAILURES + 1))
     else
       printf 'PASS  %-12s %s\n' lint "$(basename "$file")"
     fi
   done
+}
+
+# A deliberate error just before COMMIT must roll back the whole migration.
+rollback_check() {
+  local broken="$WORK/m12-broken.sql"
+  local cols
+  python3 - "$ROOT/supabase/migrations/m12_challenge_types.sql" "$broken" <<'PY'
+import sys
+source, destination = sys.argv[1], sys.argv[2]
+text = open(source, encoding="utf-8").read()
+position = text.rfind("commit;")
+if position < 0:
+    raise SystemExit("no commit; found in migration")
+open(destination, "w", encoding="utf-8").write(
+    text[:position] + "select 1 / 0;\n" + text[position:]
+)
+PY
+  CURRENT_DB=rollback
+  if run_psql -f "$broken" >"$WORK/rollback.err" 2>&1; then
+    printf 'FAIL  %-12s %s\n' rollback 'broken migration unexpectedly succeeded'
+    FAILURES=$((FAILURES + 1))
+  else
+    printf 'PASS  %-12s %s\n' rollback 'broken migration raised an error'
+  fi
+  cols=$(sql_scalar rollback "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'challenges' and column_name = 'answer_type'")
+  if [ "$cols" = '0' ]; then
+    printf 'PASS  %-12s %s\n' rollback 'all m12 changes rolled back (answer_type absent)'
+  else
+    printf 'FAIL  %-12s %s\n' rollback 'partial m12 changes survived the error'
+    FAILURES=$((FAILURES + 1))
+  fi
 }
 
 # Replay one migration with a brand-new psql process for every top-level
@@ -131,7 +170,7 @@ session_check() {
 "$PGBIN/pg_ctl" -D "$DATA" -o "-k $SOCK -h '' -p $PORT" -l "$SERVERLOG" -w start >/dev/null
 export PGHOST="$SOCK" PGPORT="$PORT" PGUSER=postgres
 
-for db in baseline fresh userdata session; do
+for db in baseline fresh userdata session rollback; do
   run_psql -d postgres -c "create database $db" >/dev/null
 done
 
@@ -238,6 +277,14 @@ session_check m9_admin.sql session || true
 session_check m11_progress.sql session || true
 session_check m12_challenge_types.sql session || true
 session_check m12_challenge_types.sql session || true
+
+echo '--- ROLLBACK: a failure mid-migration leaves no partial changes ---'
+check rollback 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
+check rollback 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
+check rollback 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
+check rollback 'm9_admin.sql' load_local_file supabase/migrations/m9_admin.sql
+check rollback 'm11_progress.sql' load_local_file supabase/migrations/m11_progress.sql
+rollback_check
 
 echo '--- SQL suites on baseline and fresh ---'
 SUITES=(

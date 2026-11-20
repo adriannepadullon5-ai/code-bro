@@ -9,6 +9,11 @@
 -- auth.uid() itself; every progress subquery is scoped to that user. Challenge
 -- answers (flag hashes and the solved-only explanation) are stripped, and hint
 -- text stays hidden until the learner has paid for the reveal.
+
+-- One transaction: paste the whole file into the SQL Editor as a single script.
+-- Any failure rolls back every change made by this migration.
+begin;
+
 create or replace function public.get_progress()
 returns jsonb
 language sql stable security definer set search_path = public
@@ -88,3 +93,5 @@ as $$
 $$;
 
 grant execute on function public.get_progress() to authenticated;
+
+commit;
