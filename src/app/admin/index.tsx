@@ -75,8 +75,6 @@ export default function AdminDashboardScreen() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
         title="Admin"
-        onBack={leave}
-        backLabel="Settings"
         right={
           <IconButton
             icon={RefreshCw}

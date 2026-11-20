@@ -1,6 +1,10 @@
 import { Stack } from 'expo-router';
 
+import { useQuizWebLeaveGuard } from '@/hooks/use-quiz-web-leave-guard';
+
 export default function QuizLayout() {
+  useQuizWebLeaveGuard();
+
   return (
     <Stack
       screenOptions={{

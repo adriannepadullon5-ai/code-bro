@@ -58,11 +58,6 @@ export default function ChallengesScreen() {
   const header = (
     <ScreenHeader
       title="Practice lab"
-      left={
-        <View style={[styles.headerIcon, { backgroundColor: colors.surface }]}>
-          <ShieldCheck size={22} color={colors.textPrimary} strokeWidth={1.8} />
-        </View>
-      }
       right={
         <IconButton
           icon={Trophy}

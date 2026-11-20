@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
 import type { ReactTestRenderer } from 'react-test-renderer';
 
-import LeaderboardScreen from '@/app/leaderboard';
+import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
 import { ThemeProvider } from '@/theme';
 import type { Leaderboard, LeaderboardEntry } from '@/types';

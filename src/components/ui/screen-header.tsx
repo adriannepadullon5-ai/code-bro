@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react-native';
+import { ArrowLeft, Menu } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { useTheme } from '@/theme';
 
 import { BrandBadge } from '../brand';
 import { DemoModeBadge } from '../demo-mode-badge';
+import { useNavChrome } from '../navigation/nav-chrome-context';
 import { IconButton } from './icon-button';
 import { Text } from './text';
 
@@ -20,6 +21,22 @@ export type ScreenHeaderProps = {
 
 export function ScreenHeader({ title, onBack, left, right, backLabel = 'Go back' }: ScreenHeaderProps) {
   const { colors, sizes } = useTheme();
+  const navChrome = useNavChrome();
+
+  const leftControl = left ?? (
+    onBack ? (
+      <IconButton icon={ArrowLeft} label={backLabel} onPress={onBack} />
+    ) : navChrome ? (
+      <IconButton
+        icon={Menu}
+        label="Open navigation menu"
+        testID="nav-hamburger"
+        onPress={navChrome.openDrawer}
+      />
+    ) : (
+      <BrandBadge />
+    )
+  );
 
   return (
     <View
@@ -32,7 +49,7 @@ export function ScreenHeader({ title, onBack, left, right, backLabel = 'Go back'
         },
       ]}>
       <View style={styles.slot}>
-        {left ?? (onBack ? <IconButton icon={ArrowLeft} label={backLabel} onPress={onBack} /> : <BrandBadge />)}
+        {leftControl}
       </View>
       <Text variant="title" numberOfLines={1} style={styles.title}>
         {title}

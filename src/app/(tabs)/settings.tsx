@@ -156,7 +156,7 @@ export default function SettingsScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title="Settings" onBack={() => router.back()} />
+      <ScreenHeader title="Settings" />
 
       <ScrollView
         contentContainerStyle={styles.content}

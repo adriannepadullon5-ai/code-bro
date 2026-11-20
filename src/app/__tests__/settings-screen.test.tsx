@@ -6,7 +6,7 @@ import type {
   ReactTestRenderer,
 } from 'react-test-renderer';
 
-import SettingsScreen from '@/app/settings';
+import SettingsScreen from '@/app/(tabs)/settings';
 import { ThemeProvider } from '@/theme';
 
 jest.mock('expo-router', () => ({

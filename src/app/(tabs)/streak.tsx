@@ -60,7 +60,7 @@ export default function StreakScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title="Learning streak" onBack={leave} backLabel="Profile" />
+      <ScreenHeader title="Learning streak" />
 
       {progress.isPending ? (
         <LoadingState message="Loading your streak…" />

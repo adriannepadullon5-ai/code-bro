@@ -88,8 +88,6 @@ export default function LeaderboardScreen() {
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
         title="Leaderboard"
-        onBack={leave}
-        backLabel="Profile"
         right={
           <IconButton
             icon={Info}

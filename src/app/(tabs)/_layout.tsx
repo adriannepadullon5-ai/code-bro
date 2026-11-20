@@ -1,33 +1,27 @@
-import { useIsFocused, usePathname, useRouter } from 'expo-router';
-import { Tabs } from 'expo-router/js-tabs';
-import { useCallback } from 'react';
+import { Stack } from 'expo-router';
 
-import { BottomNav } from '@/components/bottom-nav';
-import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { AppShell } from '@/components/navigation';
 
+/**
+ * The group name is invisible in URLs. Every student destination shares this
+ * responsive shell: a drawer on narrow screens and a top bar on wide ones.
+ */
 export default function TabsLayout() {
-  const router = useRouter();
-  const pathname = usePathname();
-  const isFocused = useIsFocused();
-
-  const handleBack = useCallback(() => {
-    if (pathname !== '/home') {
-      router.navigate('/(tabs)/home');
-      return true;
-    }
-    return false;
-  }, [pathname, router]);
-
-  useHardwareBack(handleBack, isFocused);
-
   return (
-    <Tabs
-      tabBar={(props) => <BottomNav {...props} />}
-      screenOptions={{ headerShown: false }}>
-      <Tabs.Screen name="home" options={{ title: 'Home' }} />
-      <Tabs.Screen name="learn" options={{ title: 'Learn' }} />
-      <Tabs.Screen name="challenges" options={{ title: 'Challenges' }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-    </Tabs>
+    <AppShell>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: 'transparent' },
+        }}>
+        <Stack.Screen name="home" />
+        <Stack.Screen name="learn" />
+        <Stack.Screen name="challenges" />
+        <Stack.Screen name="leaderboard" />
+        <Stack.Screen name="streak" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="settings" />
+      </Stack>
+    </AppShell>
   );
 }

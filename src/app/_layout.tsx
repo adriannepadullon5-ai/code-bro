@@ -151,11 +151,7 @@ function RootNavigator() {
       <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
       <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-      <Stack.Screen name="settings" />
-      <Stack.Screen name="admin/index" />
-      <Stack.Screen name="admin/content/index" />
-      <Stack.Screen name="leaderboard" />
-      <Stack.Screen name="streak" />
+      <Stack.Screen name="admin" />
       <Stack.Screen name="module/[moduleId]" />
       <Stack.Screen name="lesson/[lessonId]" />
       <Stack.Screen name="exercise/[exerciseId]" />

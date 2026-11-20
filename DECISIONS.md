@@ -1188,3 +1188,36 @@ web. This avoids a second navigation tree and keeps the existing single Stack.
   header are replaced by a responsive drawer/top bar. Tokens, light/dark, 44px
   targets, AA contrast, screen-reader labels and reduce motion are preserved.
   No SQL or backend logic changes in Part 4.
+
+### Implementation and verification
+
+Fix-first rule honoured: two failing suites (pure navigation config and the
+drawer/top-bar components) were committed as `56f0c2b` before implementation.
+
+- `src/lib/navigation-config.ts` owns the 768px breakpoint, destination lists,
+  gesture scope, back-order resolution and top-bar link capacity. The chrome
+  components contain no routing decisions of their own.
+- `AppShell` holds drawer state above the mode switch, so a resize or rotation
+  changes the chrome without unmounting screens or losing state. `NavChromeProvider`
+  is mounted only in drawer mode, so wide screens never show a hamburger.
+- `ScreenHeader` renders the 44px hamburger only when no explicit `left` or
+  `onBack` is supplied. Main screens (home, learn, challenges, leaderboard,
+  streak, profile, settings, admin) therefore show it; detail screens keep
+  their back arrow.
+- Settings, Leaderboard and Streak moved into the `(tabs)` group so every
+  student destination shares the shell. The group name is invisible in URLs,
+  so all paths are unchanged. `admin/_layout.tsx` reuses the same shell.
+- `useQuizWebLeaveGuard` adds a `beforeunload` confirmation on web; the native
+  quiz screen already confirms on back.
+- **No SQL or `src/services/backend/` file changed in Part 4.**
+- `npx jest --runInBand`: **52 suites / 282 tests** green. `npx tsc --noEmit`
+  clean. `npx expo lint` clean (no warnings).
+- `npx expo export --platform android` and
+  `EXPO_PUBLIC_BACKEND_MODE=demo npx expo export --platform web` both passed.
+- Web DOM verification on the built export: at 360/390px the hamburger and
+  drawer render on all eight destinations, all labels are present, scrim tap
+  closes it, and no top bar appears; at 768/1280px the top bar renders with
+  brand, links, profile menu and overflow menu, and no hamburger appears.
+  Resizing 360→1280→360 preserved the current route.
+- EAS login/build/submit, hosted Supabase checks and real-device drawer/swipe
+  verification are **NOT RUN**.

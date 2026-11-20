@@ -466,6 +466,45 @@ an offline demo web export, and DOM checks at 360×640 with 100%, 130% and 200%
 page scale all passed. Screenshots are in `docs/screenshots/`. Native-device
 capture, EAS build/submit and hosted Supabase checks are **NOT RUN**.
 
+### Responsive navigation (Part 4)
+
+- **One shell, chosen by width.** Below 768px the app shows a phone drawer;
+  at 768px and above it shows a web top bar. `useWindowDimensions()` switches
+  the chrome live on resize/rotation without unmounting the route tree, and
+  drawer state lives above the switch so it survives a breakpoint change.
+- **Phone drawer.** An always-visible 44px hamburger in the shared header opens
+  a drawer with the app mark, display name, level/XP, every destination and a
+  bottom Sign out. It closes on item tap, scrim tap and hardware back. A 24px
+  left-edge swipe opens it using React Native's built-in `PanResponder` — no
+  new navigation dependency was added. The swipe is disabled on welcome, auth,
+  onboarding, quiz, exercise and challenge screens.
+- **Web top bar.** Brand left, real `Link` destinations in the centre, and a
+  profile menu (name, Settings, Sign out) on the right. Active links are
+  highlighted and announced, focus is visible, and a More menu takes over when
+  links do not fit. Content remains centred at the existing max width.
+- **Destinations:** Home, Learn, Challenges, Leaderboard, Streak, Profile,
+  Settings and Sign out. Admin dashboard, Users and Content appear only when
+  `profiles.is_admin` is true; the server RPC guards remain the real protection.
+- **Admin reuses the shell** through `admin/_layout.tsx`. The custom bottom tab
+  bar (`src/components/bottom-nav.tsx`) was removed after an audit confirmed it
+  had no callers.
+- **Back order:** drawer → stack → confirm before exiting a root screen. Browser
+  back/forward and deep links use the URL, and leaving an active quiz still
+  asks for confirmation (web `beforeunload` guard added).
+- **Figma deviation:** the custom 84px bottom bar and standalone admin header
+  are replaced by the responsive drawer/top bar. Tokens, light/dark, 44px
+  targets, AA contrast, screen-reader labels, selected announcements and reduce
+  motion (the drawer has no decorative animation) are preserved. No SQL or
+  backend logic changed in Part 4.
+
+Verification: `npx jest --runInBand` (52 suites / 282 tests), `npx tsc --noEmit`
+and `npx expo lint` passed. Both `npx expo export --platform android` and an
+offline demo web export passed. Web DOM checks at 390×844, 768×800, 1280×800
+and 360×640 confirmed the breakpoint switch, drawer open/close and labels, all
+eight destinations, admin links, top-bar overflow, profile menu, and live
+resize preserving the current route. Real-device drawer/swipe verification and
+EAS build/submit are **NOT RUN**.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

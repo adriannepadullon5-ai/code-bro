@@ -9,8 +9,8 @@ import { ThemeProvider } from '@/theme';
 const mockConfirm = jest.fn();
 
 jest.mock('expo-router', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
+  const React = jest.requireActual('react') as typeof import('react');
+  const { View } = jest.requireActual('react-native') as typeof import('react-native');
   return {
     Link: ({
       children,
@@ -20,7 +20,8 @@ jest.mock('expo-router', () => {
       children: React.ReactNode;
       href: string;
       [key: string]: unknown;
-    }) => React.createElement(View, { ...rest, accessibilityRole: 'link', href }, children),
+    }) =>
+      React.createElement(View as never, { ...rest, accessibilityRole: 'link', href } as never, children),
     useRouter: () => ({ back: jest.fn(), replace: jest.fn(), canGoBack: () => false }),
     usePathname: () => '/home',
     useSegments: () => [],
@@ -205,7 +206,12 @@ describe('phone drawer', () => {
     );
     const hamburger = find(renderer, 'nav-hamburger');
     expect(hamburger.props.accessibilityLabel).toBe('Open navigation menu');
-    expect(JSON.stringify(hamburger.props.style)).toContain('44');
+    const styleProp = hamburger.props.style as unknown;
+    const resolved =
+      typeof styleProp === 'function'
+        ? (styleProp as (state: { pressed: boolean }) => unknown)({ pressed: false })
+        : styleProp;
+    expect(JSON.stringify(resolved)).toContain('44');
     press(renderer, 'nav-hamburger');
     expect(openDrawer).toHaveBeenCalledTimes(1);
   });

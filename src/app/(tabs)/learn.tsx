@@ -159,9 +159,6 @@ export default function LearnScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <ScreenHeader
         title="Learning path"
-        left={
-          <ModuleIcon name="shield-check" size={22} />
-        }
         right={
           <Pressable
             accessibilityRole="button"
