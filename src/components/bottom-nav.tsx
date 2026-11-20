@@ -1,6 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { BookOpen, House, ShieldCheck, UserRound, type LucideIcon } from 'lucide-react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
@@ -20,6 +20,7 @@ export function BottomNav({ state, descriptors, emitter, navigateToTab, insets }
     <View
       style={[
         styles.bar,
+        Platform.OS === 'web' ? styles.webBar : null,
         {
           height: sizes.tabBar + insets.bottom,
           paddingBottom: insets.bottom,
@@ -78,6 +79,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 8,
+  },
+  webBar: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   item: {
     flex: 1,

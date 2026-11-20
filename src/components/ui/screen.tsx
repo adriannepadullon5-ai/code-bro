@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -41,6 +42,7 @@ export function Screen({
           style={styles.flex}
           contentContainerStyle={[
             styles.scrollContent,
+            Platform.OS === 'web' ? styles.webContent : null,
             padded ? { paddingHorizontal: sizes.screenPadding } : null,
             contentContainerStyle,
             style,
@@ -54,6 +56,7 @@ export function Screen({
         <View
           style={[
             styles.flex,
+            Platform.OS === 'web' ? styles.webContent : null,
             padded ? { paddingHorizontal: sizes.screenPadding } : null,
             style,
           ]}>
@@ -74,5 +77,12 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: 24,
+  },
+  // On wide web viewports, keep the app at a phone-like column so screens
+  // match the mobile layouts that were designed for ~390px.
+  webContent: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
 });
