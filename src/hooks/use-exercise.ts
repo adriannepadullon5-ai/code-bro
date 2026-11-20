@@ -1,16 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getBackend } from '@/services/backend';
-import { useAuthStore } from '@/store/auth-store';
+import { refreshProgressAfterMutation } from '@/hooks/use-progress';
 import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
+import { exerciseKeys } from '@/lib/query-keys';
 import type { Exercise, ExerciseResult } from '@/types';
 
-import { learningKeys } from './use-learning';
-
-export const exerciseKeys = {
-  all: ['exercise'] as const,
-  detail: (exerciseId: string) => [...exerciseKeys.all, 'detail', exerciseId] as const,
-};
+export { exerciseKeys };
 
 export function useExercise(exerciseId: string) {
   return useQuery<Exercise | null>({
@@ -34,9 +30,7 @@ export function useSubmitExercise() {
       if (!result.passed) return;
       void dismissWrite(`exercise:${variables.exerciseId}`);
       queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
-      queryClient.invalidateQueries({ queryKey: learningKeys.all });
-      queryClient.invalidateQueries({ queryKey: ['gamification'] });
-      void useAuthStore.getState().refreshProfile();
+      void refreshProgressAfterMutation(queryClient);
     },
     onError: async (_error, variables) => {
       // Offline: queue the submission; the backend keeps repeat passes at zero XP.

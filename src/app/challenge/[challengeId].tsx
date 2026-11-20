@@ -37,7 +37,8 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useChallenge, useChallenges, useRevealHint, useSubmitFlag } from '@/hooks/use-challenges';
+import { useChallenge, useRevealHint, useSubmitFlag } from '@/hooks/use-challenges';
+import { useProgress } from '@/hooks/use-progress';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
 import {
   CHALLENGE_CATEGORY_LABELS,
@@ -53,7 +54,7 @@ export default function ChallengeScreen() {
   const params = useLocalSearchParams<{ challengeId?: string }>();
   const challengeId = params.challengeId ?? '';
   const query = useChallenge(challengeId);
-  const catalog = useChallenges();
+  const progress = useProgress();
 
   const leave = useCallback(() => {
     if (router.canGoBack()) {
@@ -91,7 +92,7 @@ export default function ChallengeScreen() {
     <ChallengeRunner
       key={query.data.id}
       challenge={query.data}
-      catalog={catalog.data ?? []}
+      catalog={progress.data?.challenges ?? []}
     />
   );
 }
@@ -414,7 +415,7 @@ function ChallengeSuccess({
             <View style={styles.stat}>
               <Crosshair size={20} color={colors.textSecondary} strokeWidth={1.8} />
               <Text variant="mono">
-                {stats ? `${Math.max(stats.solved, 1)}/${stats.total}` : '—'}
+                {stats ? `${stats.solved}/${stats.total}` : '—'}
               </Text>
               <Text variant="caption" color="textSecondary">
                 challenges solved
@@ -478,14 +479,15 @@ function ChallengeSolvedEarlier({
             ]}>
             <CircleCheck size={48} color={colors.success} strokeWidth={1.6} />
           </View>
-          <Tag label="Solved" tone="success" />
+          <Tag label="Completed" tone="success" />
+          <Text variant="bodySmallMedium">Completed — review only</Text>
         </View>
 
         <View style={styles.intro}>
-          <Text variant="h1">Already solved</Text>
+          <Text variant="h1">Completed earlier, no new XP</Text>
           <Text variant="bodySmall" color="textSecondary">
-            You earned {challenge.points} XP for this one. The evidence stays here if you want to
-            review it.
+            You earned {challenge.points} XP for this one. The question and explanation stay here
+            for review; there is nothing to submit again.
           </Text>
         </View>
 

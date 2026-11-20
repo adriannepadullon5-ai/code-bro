@@ -17,7 +17,7 @@ import {
   Text,
 } from '@/components/ui';
 import { ModuleIcon } from '@/components/module-icon';
-import { useLearnOverview } from '@/hooks/use-learning';
+import { useProgress } from '@/hooks/use-progress';
 import { moduleLockReason, pathLockReason } from '@/lib/lock-reason';
 import { useTheme } from '@/theme';
 import type { LearningModule, LearningPath } from '@/types';
@@ -44,14 +44,24 @@ type PathGroup = {
 export default function LearnScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const overview = useLearnOverview();
+  const progress = useProgress();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<LearnFilter>('all');
 
+  const overview = useMemo(
+    () => ({
+      paths: progress.data?.paths ?? [],
+      modules: (progress.data?.paths ?? []).map((path) =>
+        (progress.data?.modules ?? []).filter((module) => module.pathId === path.id),
+      ),
+    }),
+    [progress.data],
+  );
+
   const groups = useMemo<PathGroup[]>(() => {
-    const data = overview.data;
-    const pathList = data?.paths ?? [];
-    const moduleEntries = data?.modules ?? [];
+    const data = overview;
+    const pathList = data.paths;
+    const moduleEntries = data.modules;
     const search = query.trim().toLowerCase();
     const result: PathGroup[] = [];
     pathList.forEach((path, pathIndex) => {
@@ -78,7 +88,7 @@ export default function LearnScreen() {
     return result;
   }, [filter, overview, query]);
 
-  if (overview.isPending) {
+  if (progress.isPending) {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <ScreenHeader title="Learning path" />
@@ -87,7 +97,7 @@ export default function LearnScreen() {
     );
   }
 
-  if (overview.isError) {
+  if (progress.isError) {
     return (
       <Screen edges={['top', 'left', 'right']}>
         <ScreenHeader title="Learning path" />
@@ -95,14 +105,14 @@ export default function LearnScreen() {
           title="Couldn't load your learning path"
           description="Check your connection and pull to refresh."
           onRetry={() => {
-            void overview.refetch();
+            void progress.refetch();
           }}
         />
       </Screen>
     );
   }
 
-  const refreshing = overview.isRefetching;
+  const refreshing = progress.isRefetching;
 
   const content = groups.length === 0 ? (
     <EmptyState
@@ -169,7 +179,7 @@ export default function LearnScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
-              void overview.refetch();
+              void progress.refetch();
             }}
             tintColor={colors.brandPrimary}
             colors={[colors.brandPrimary]}

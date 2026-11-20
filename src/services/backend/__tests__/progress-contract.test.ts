@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { resetDemoBackend } from '@/services/backend/demo';
+import { createDemoBackend, resetDemoBackend } from '@/services/backend/demo';
 import { createSupabaseBackend } from '@/services/backend/supabase';
 import type { Backend } from '@/services/backend/types';
 
@@ -29,7 +29,7 @@ const DEMO_PASSWORD = 'CodeBro!2026';
  * contract test (RPC behaviour itself is proven by the SQL suites, not Jest).
  */
 describe.each([
-  ['demo', () => createDemoLikeBackend()],
+  ['demo', () => createDemoBackend()],
   ['supabase (mocked client contract)', () => createSupabaseBackend()],
 ])('getProgress on %s', (_name, makeBackend) => {
   beforeEach(async () => {
@@ -79,12 +79,6 @@ describe.each([
   });
 });
 
-function createDemoLikeBackend(): Backend {
-  // Imported lazily to keep the mocked Supabase client isolated per suite.
-  const { createDemoBackend } = require('../demo') as typeof import('../demo');
-  return createDemoBackend();
-}
-
 function progressRpcPayload() {
   return {
     profile: {
@@ -105,11 +99,66 @@ function progressRpcPayload() {
       deletion_requested_at: null,
       created_at: '2026-01-01T00:00:00.000Z',
     },
-    paths: [],
-    modules: [],
-    lessons: [],
-    challenges: [],
-    badges: [],
+    paths: [
+      {
+        id: 'path-everyday-safety',
+        slug: 'everyday-safety',
+        title: 'Everyday safety',
+        description: '',
+        difficulty: 'beginner',
+        icon: 'shield',
+        order_index: 0,
+      },
+    ],
+    modules: [
+      {
+        id: 'mod-phishing',
+        path_id: 'path-everyday-safety',
+        slug: 'phishing',
+        title: 'Phishing defense',
+        description: '',
+        icon: 'shield',
+        order_index: 0,
+        xp_reward: 40,
+      },
+    ],
+    lessons: [
+      {
+        id: 'les-phish-1',
+        module_id: 'mod-phishing',
+        slug: 'les-phish-1',
+        title: 'Spot the phish',
+        summary: '',
+        content: [],
+        order_index: 0,
+        estimated_minutes: 3,
+        xp_reward: 40,
+        is_completed: true,
+      },
+    ],
+    challenges: Array.from({ length: 10 }, (_, index) => ({
+      id: `chal-${index}`,
+      slug: `chal-${index}`,
+      title: `Challenge ${index}`,
+      category: 'phishing',
+      difficulty: 'beginner',
+      points: 100,
+      prompt: 'Inspect the evidence.',
+      payload: { type: 'text', content: 'Evidence' },
+      estimated_minutes: 3,
+      is_solved: index === 0,
+      hints: [],
+    })),
+    badges: [
+      {
+        id: 'badge-first-lesson',
+        slug: 'first-lesson',
+        title: 'First lesson',
+        description: '',
+        icon: 'award',
+        earned_at: '2026-11-20T00:00:00.000Z',
+      },
+    ],
     activity_days: ['2026-11-20'],
   };
 }

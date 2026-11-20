@@ -387,6 +387,24 @@ the migration is only for databases that already contain M8 data.
 > after an admin write on the same device is still handled by
 > `src/lib/admin-cache.ts`.
 
+### Single progress read (Part 1)
+
+Existing projects also need the `get_progress` RPC that now feeds Home, Profile,
+Learn, Challenges, Streak and the header from one payload. After `m9_admin.sql`,
+apply `supabase/migrations/m11_progress.sql`:
+
+```bash
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m11_progress.sql
+```
+
+It is idempotent and touches no user data: it only creates/replaces the function
+and its grant. Fresh projects already have it in `supabase/schema.sql`. The RPC
+resolves `auth.uid()` itself, returns only the caller's progress, excludes
+unpublished content, and never returns challenge answers or unpaid hint text.
+`supabase/tests/progress.sql` verifies it against a real PostgreSQL 18 cluster;
+the Supabase Jest suite is a mocked-client contract test, not proof of RPC
+behaviour.
+
 ### Make the first admin
 
 The client cannot set `is_admin` (it is protected by RLS and a trigger). After

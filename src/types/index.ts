@@ -259,6 +259,46 @@ export interface ChallengeResult extends XpAward {
   retryAfterSeconds?: number;
 }
 
+/**
+ * The one progress/profile payload every screen reads. Backends return the raw
+ * records; `deriveProgress` adds the derived numbers using shared formulas.
+ */
+export interface ProgressData {
+  profile: Profile;
+  paths: LearningPath[];
+  modules: LearningModule[];
+  lessons: Lesson[];
+  challenges: Challenge[];
+  badges: Badge[];
+  /** Local calendar dates (YYYY-MM-DD) with at least one recorded activity. */
+  activityDays: string[];
+}
+
+export interface ProgressSnapshot extends ProgressData {
+  xp: number;
+  level: number;
+  xpIntoLevel: number;
+  xpToNextLevel: number;
+  xpPerLevel: number;
+  modulesDone: number;
+  modulesTotal: number;
+  pathProgress: number;
+  lessonsDone: number;
+  lessonsTotal: number;
+  challengesSolved: number;
+  challengesTotal: number;
+  badgesEarned: number;
+  badgesTotal: number;
+  streakCurrent: number;
+  streakLongest: number;
+  today: string;
+  weekDays: StreakDay[];
+  weekCompleted: number;
+  /** First incomplete, unlocked lesson in path/module/lesson order. */
+  continueLesson: Lesson | null;
+  continueModule: LearningModule | null;
+}
+
 export interface Badge {
   id: string;
   slug: string;

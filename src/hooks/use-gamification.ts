@@ -1,17 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { gamificationKeys } from '@/lib/query-keys';
 import { getBackend } from '@/services/backend';
 import { useAuthStore } from '@/store/auth-store';
 import type { Badge, Leaderboard, StreakSummary } from '@/types';
 
-export const gamificationKeys = {
-  all: ['gamification'] as const,
-  streak: () => [...gamificationKeys.all, 'streak'] as const,
-  leaderboard: (scope: Leaderboard['scope']) =>
-    [...gamificationKeys.all, 'leaderboard', scope] as const,
-  badges: () => [...gamificationKeys.all, 'badges'] as const,
-  modules: () => [...gamificationKeys.all, 'modules'] as const,
-};
+export { gamificationKeys };
 
 export function useStreak() {
   return useQuery<StreakSummary>({

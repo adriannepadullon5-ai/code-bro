@@ -29,6 +29,7 @@ import type {
   LessonCompletionResult,
   Profile,
   ProfileUpdate,
+  ProgressData,
   Quiz,
   QuizAnswer,
   QuizAnswerCheck,
@@ -97,6 +98,8 @@ export interface ChallengeService {
 }
 
 export interface GamificationService {
+  /** The single progress/profile read shared by every screen. */
+  getProgress(): Promise<ProgressData>;
   getProfile(): Promise<Profile>;
   getLeaderboard(scope: Leaderboard['scope']): Promise<Leaderboard>;
   listBadges(): Promise<Badge[]>;

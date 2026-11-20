@@ -25,11 +25,10 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useChallenges } from '@/hooks/use-challenges';
+import { useProgress } from '@/hooks/use-progress';
 import {
   CHALLENGE_CATEGORY_LABELS,
   DIFFICULTY_LABELS,
-  challengeStats,
   featuredChallenge,
 } from '@/lib/challenges';
 import { useTheme } from '@/theme';
@@ -38,9 +37,16 @@ import type { Challenge } from '@/types';
 export default function ChallengesScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const query = useChallenges();
-  const challenges = query.data ?? [];
-  const stats = challengeStats(challenges);
+  const progress = useProgress();
+  const challenges = progress.data?.challenges ?? [];
+  const stats = {
+    solved: progress.data?.challengesSolved ?? 0,
+    total: progress.data?.challengesTotal ?? 0,
+    ratio:
+      (progress.data?.challengesTotal ?? 0) > 0
+        ? (progress.data?.challengesSolved ?? 0) / (progress.data?.challengesTotal ?? 0)
+        : 0,
+  };
   const featured = featuredChallenge(challenges);
   const others = featured
     ? challenges.filter((challenge) => challenge.id !== featured.id)
@@ -64,7 +70,7 @@ export default function ChallengesScreen() {
     />
   );
 
-  if (query.isPending) {
+  if (progress.isPending) {
     return (
       <Screen edges={['top', 'left', 'right']}>
         {header}
@@ -73,7 +79,7 @@ export default function ChallengesScreen() {
     );
   }
 
-  if (query.isError) {
+  if (progress.isError) {
     return (
       <Screen edges={['top', 'left', 'right']}>
         {header}
@@ -81,7 +87,7 @@ export default function ChallengesScreen() {
           title="Couldn't load challenges"
           description="Check your connection and try again."
           onRetry={() => {
-            void query.refetch();
+            void progress.refetch();
           }}
         />
       </Screen>
@@ -96,9 +102,9 @@ export default function ChallengesScreen() {
         contentContainerStyle={styles.content}
         refreshControl={
           <RefreshControl
-            refreshing={query.isRefetching}
+            refreshing={progress.isRefetching}
             onRefresh={() => {
-              void query.refetch();
+              void progress.refetch();
             }}
             tintColor={colors.brandPrimary}
             colors={[colors.brandPrimary]}
@@ -229,6 +235,11 @@ function ChallengeRow({
           <Text variant="bodySmallMedium" numberOfLines={1}>
             {challenge.title}
           </Text>
+          {challenge.isSolved ? (
+            <Text variant="caption" color="textSecondary" accessibilityLabel="Completed">
+              Completed
+            </Text>
+          ) : null}
           <Text variant="caption" color="textSecondary" numberOfLines={1}>
             {DIFFICULTY_LABELS[challenge.difficulty]} · {challenge.estimatedMinutes} min · +
             {challenge.points} XP

@@ -23,6 +23,7 @@ import { isErrorMode, missingSupabaseKeys } from '@/services/env';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
 import { useOfflineSync } from '@/hooks/use-offline-sync';
+import { useAppForegroundRevalidation } from '@/hooks/use-app-foreground-revalidation';
 import { useContentVersionCheck } from '@/hooks/use-content-version';
 import { useSettingsHydrated } from '@/store/use-settings-hydrated';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -49,8 +50,10 @@ export default function RootLayout() {
     useAuthStore.getState().hydrate();
   }, []);
 
-  // Replay progress writes that were queued while offline.
+  // Replay progress writes that were queued while offline, and revalidate the
+  // shared progress snapshot whenever the app returns to the foreground.
   useOfflineSync();
+  useAppForegroundRevalidation();
 
   useEffect(() => {
     if (ready) {

@@ -57,13 +57,13 @@ describe('challenge helpers', () => {
     expect(stats).toEqual({ solved: 2, total: 4, ratio: 0.5 });
   });
 
-  it('features the first unsolved challenge and falls back when all are solved', () => {
+  it('features the first unsolved challenge and never features a solved one', () => {
     const first = makeChallenge({ id: 'first', isSolved: true });
     const second = makeChallenge({ id: 'second', isSolved: false });
     const third = makeChallenge({ id: 'third', isSolved: false });
 
     expect(featuredChallenge([first, second, third])?.id).toBe('second');
-    expect(featuredChallenge([first])?.id).toBe('first');
+    expect(featuredChallenge([first])).toBeNull();
     expect(featuredChallenge([])).toBeNull();
   });
 

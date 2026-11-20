@@ -62,6 +62,7 @@ import type {
   Lesson,
   Profile,
   ProfileUpdate,
+  ProgressData,
   Quiz,
   QuizAnswer,
   QuizAnswerCheck,
@@ -1211,6 +1212,37 @@ export function createDemoBackend(): Backend {
     },
 
     gamification: {
+      async getProgress(): Promise<ProgressData> {
+        const state = await loadState();
+        const { user, progress } = await requireSession(state);
+        const paths = [...state.content.paths]
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+          .map((path) => toLearningPath(state, path, progress));
+        const modules = [...state.content.modules]
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+          .filter((module) => module.isPublished)
+          .map((module) => toLearningModule(state, module, progress));
+        const lessons = [...state.content.lessons]
+          .filter((lesson) => lesson.isPublished)
+          .map((lesson) => toLesson(state, lesson, progress));
+        const challenges = state.content.challenges
+          .filter((challenge) => challenge.isPublished)
+          .map((challenge) => toChallenge(challenge, progress));
+        const badges = seedBadges.map((badge) => ({
+          ...badge,
+          earnedAt: progress.earnedBadges.includes(badge.id) ? new Date().toISOString() : null,
+        }));
+        return {
+          profile: copyProfile(user.profile),
+          paths,
+          modules,
+          lessons,
+          challenges,
+          badges,
+          activityDays: [...progress.activityDays],
+        };
+      },
+
       async getProfile() {
         const state = await loadState();
         const { user } = await requireSession(state);

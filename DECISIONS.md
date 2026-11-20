@@ -859,3 +859,136 @@ This section records every intentional visual change from the
 
 No Figma colour or type token values changed in this milestone, and no SQL,
 backend logic or security rules were modified by the visual work.
+
+## Part 1 — One progress source of truth
+
+Approved with seven follow-ups. Part 1 addresses the progress/caching defects only;
+Parts 2–6 follow in order. Fix-first rule honoured: six failing suites were written
+and committed (`505a224`) before any implementation.
+
+### Architecture
+
+- `ProgressData` (`src/types/index.ts`) is the one raw payload a backend returns:
+  profile, paths, modules, lessons, challenges, badges and `activityDays`.
+  `ProgressSnapshot extends ProgressData` adds every derived number.
+- `GamificationService.getProgress()` (`src/services/backend/types.ts:102`) is the
+  single read. Demo implements it from `DemoState` (`src/services/backend/demo.ts:1215`);
+  Supabase calls the `get_progress` RPC once (`src/services/backend/supabase.ts:1115,1117`).
+  The stub fails it like every other unimplemented method.
+- The RPC now exists in SQL: appended to `supabase/schema.sql` and shipped as the
+  idempotent `supabase/migrations/m11_progress.sql` (apply order `m9_admin.sql` →
+  `m11_progress.sql` → Part 2's `m12`). It is `security definer`, resolves
+  `auth.uid()` itself and scopes every progress subquery to that user. Published
+  content only; challenge flag hashes and the solved-only explanation are stripped;
+  hint text is returned only for paid reveals — the same secrecy rules as the
+  existing client-facing RPCs.
+- `useProgress()` (`src/hooks/use-progress.ts:18`) is the only hook screens call.
+  It fetches `progressKeys.snapshot()` through the offline query and pipes the
+  result through `deriveProgress`. Home, Profile, Learn, Challenges and Streak
+  all read this snapshot; the header/profile identity comes from its `profile`.
+- `src/lib/query-keys.ts` centralises all query-key factories so invalidation
+  cannot drift from the hooks that declare the keys.
+
+### Formulas (all in `src/lib/progress.ts`)
+
+| Displayed value | Formula / source | Where |
+| --- | --- | --- |
+| Level | `levelForXp(xp)` — `floor(xp / XP_PER_LEVEL) + 1` | `progress.ts:51` |
+| XP into level | `xpIntoLevel(xp)` — `xp % XP_PER_LEVEL` | `progress.ts:52` |
+| XP to next level | `xpToNextLevel(xp)` — `XP_PER_LEVEL - xpIntoLevel` | `progress.ts:53` |
+| Level denominator | `XP_PER_LEVEL` (500), never a UI literal | `progress.ts:53` |
+| Modules done / total | count of `module.isCompleted` / `modules.length` | `progress.ts:54,55` |
+| Path progress | `modulesDone / modulesTotal` (0 when empty) | `progress.ts:56` |
+| Lessons done / total | count of `lesson.isCompleted` / `lessons.length` | `progress.ts:57,58` |
+| Challenges solved / total | count of `challenge.isSolved` / `challenges.length` | `progress.ts:59,60` |
+| Badges earned / total | count of `badge.earnedAt` / `badges.length` | `progress.ts:61,62` |
+| Current streak | `currentStreakFromDays(activityDays, today)` — consecutive local days ending today or yesterday; a gap yields 0 | `progress.ts:11,63` |
+| Week strip | `buildStreakWeek(activityDays, today)` — local Mon–Sun, `isToday` from the same `today` | `progress.ts:64,66` |
+| Continue target | first lesson that is `!isCompleted && !isLocked` in module/lesson order; `continueModule` is its module | `progress.ts:40,41` |
+
+`deriveProgress` sorts modules by `orderIndex` and lessons by module order then
+`orderIndex`, so the continue target follows the same unlock order the content
+rules enforce. `today` defaults to `todayIso()` (device local date).
+
+### Scoring / displayed-number audit
+
+Every number below was previously hardcoded, derived from a different query, or
+faked. Line numbers refer to the pre-fix tree at `505a224`.
+
+| Screen / number | Defect before | Fixed source now |
+| --- | --- | --- |
+| Home `modules done` | literal `demoStudent.modulesDone/Total` = `2/6` (`home.tsx:84`) | `modulesDone/modulesTotal` from the shared snapshot |
+| Home path progress | literal `demoStudent.pathProgress` = `0.33` → `33%` (`home.tsx:90,94`) | `pathProgress` from the same module records → `25%` in tests |
+| Home streak + week | literal `demoStudent.streak` = 7 and a hardcoded 6-on/1-off `demoWeek` (`home.tsx:97`) | `streakCurrent` and `weekDays` from real `activityDays` |
+| Home lesson progress | literal `demoStudent.lessonProgress` = `0.4` (`home.tsx:122`) | `lessonsDone / lessonsTotal` |
+| Home continue card | no real target | `continueLesson` / `continueModule` from the snapshot |
+| Profile level bar | hardcoded `intoLevel / 500` and `"of 500 XP"` (`profile.tsx:142,146`) | `xpIntoLevel / xpPerLevel` and `xpToNextLevel` |
+| Profile completed modules | separate `useCompletedModules()` query (`profile.tsx:67,157`) | same `modulesDone / modulesTotal` as Home |
+| Profile badges | separate `useBadges()` query + `\|\| 6` fallback total (`profile.tsx:66,173`) | `badgesEarned / badgesTotal` from the snapshot |
+| Profile XP / streak | separate `useProfile()` store snapshot (`profile.tsx:65,71,111`) | same `profile` inside the snapshot |
+| Challenges solved | hardcoded `Math.max(stats.solved, 1)` in the detail header (`challenge/[challengeId].tsx:417`) | `challengesSolved / challengesTotal` |
+| Featured challenge | fell back to a solved challenge when all were solved (`lib/challenges.ts:32`) | returns `null`; solved challenges are never featured |
+| Streak week | `useStreak()` returned an independently computed summary | derived from the same `activityDays` via `deriveProgress` |
+
+### Module audit (defects found and fixed)
+
+| File | Defect at `505a224` |
+| --- | --- |
+| `src/app/(tabs)/home.tsx:29,84,90,94,97,122` | Whole screen hardcoded from `src/data/demo.ts`; never called the backend. |
+| `src/app/(tabs)/profile.tsx:65–67,71,142,146,157,173` | Three independent queries plus two literal denominators; disagreed with Home. |
+| `src/app/(tabs)/learn.tsx:41` | Own `useLearnOverview()` query for module/path progress. |
+| `src/app/(tabs)/challenges.tsx:41–44` | Own `useChallenges()` query for the featured card and stats. |
+| `src/app/streak.tsx:28` | Own `useStreak()` query for the headline number and week strip. |
+| `src/app/challenge/[challengeId].tsx:117,178,417,485` | Solved review state and a `Math.max(...,1)` solved count; separate challenge catalog. |
+| `src/lib/challenges.ts:31–33` | `featuredChallenge()` returned an already-solved challenge when all were solved. |
+| `src/hooks/use-offline-query.ts:27,33–39` | 5-minute `staleTime` while an offline entry exists; no background fetch on mount, so a cached value could persist indefinitely. |
+| `src/services/query-client.ts:9` | `refetchOnWindowFocus: false`; no reconnect revalidation. |
+| `src/hooks/use-learning.ts` / `use-challenges.ts` / `use-quiz.ts` / `use-exercise.ts` | Mutations invalidated only some query families and did not clear offline copies of module/lesson/challenge/quiz progress. |
+| `src/hooks/use-offline-sync.ts` | Replayed queued writes but never invalidated queries or the stored snapshot. |
+| `src/data/demo.ts` | Sample data lived in a screen-imported module rather than backend state. |
+
+Fixes: `staleTime = 0` with cached data injected first (`use-offline-query.ts:23–61`),
+focus/reconnect/mount revalidation (`query-client.ts:11–13`), foreground
+revalidation (`src/hooks/use-app-foreground-revalidation.ts`, mounted at
+`src/app/_layout.tsx:56`), and one `refreshProgressAfterMutation` helper
+(`use-progress.ts:35`) clearing every offline progress key and invalidating the
+progress, learning, challenges and gamification families after every mutation and
+offline replay.
+
+### Sample-data sweep
+
+- `src/data/demo.ts` was deleted. Its sample profile and week no longer exist as a
+  screen-level module.
+- The seeded demo account already carried the same data in backend state
+  (`src/services/backend/demo.ts:208–236`: 1250 XP, level 3, a 7-day streak and a
+  generated seven-day `activityDays`). Home now reads that state through
+  `getProgress()` in both backends, so demo and Supabase use the same path.
+- Guard: `src/app/__tests__/progress-screens.test.tsx` walks `src/app/` and fails if
+  any screen imports `@/data/demo`; the same suite renders Home and Profile from
+  one mocked snapshot and asserts identical XP/module/challenge/streak numbers.
+
+### Test strategy note
+
+Supabase in Jest is a **mocked-client contract test only**: `progress-contract.test.ts`
+asserts the service calls `rpc('get_progress')` once and maps its payload; it is
+**not proof of real Supabase behaviour**. RPC behaviour (including `get_progress`
+and Part 2's `m12`) is proven only by the PostgreSQL SQL suites. The new
+`supabase/tests/progress.sql` drives `get_progress` as two real `authenticated`
+roles in a throwaway PG18 cluster: one learner with a lesson, a solve and one
+paid hint, one fresh learner. It asserts all seven payload sections, flags that
+match the write rows, no answer columns, per-hint text gating, no cross-account
+leakage and no unpublished content.
+
+### Verification
+
+`npx jest --runInBand`: 40 suites / 226 tests green (six new Part 1 suites plus
+the updated challenge-helper test). `npx tsc --noEmit` clean. `npx expo lint` clean
+(no warnings).
+
+SQL verification was run early because Part 1 adds RPC behaviour: a temporary
+PostgreSQL 18 cluster (`/usr/lib/postgresql/18/bin`, superuser `postgres`, socket
+in `/tmp/opencode`, trap cleanup) loaded stubs → schema → seed → `m9_admin.sql` →
+`m11_progress.sql` twice, then ran **all nine SQL suites**, including the new
+`progress.sql`. All passed; the migration was a clean no-op on the second apply.
+`expo-doctor`, `expo export` and native-device checks are **NOT RUN** for Part 1
+(Part 3 runs the full release verification).

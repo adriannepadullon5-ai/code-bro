@@ -17,15 +17,16 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useStreak } from '@/hooks/use-gamification';
+import { useProgress } from '@/hooks/use-progress';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { buildStreakWeek, nextStreakMilestone, streakMilestones } from '@/lib/streak';
 import { useTheme } from '@/theme';
 import type { StreakSummary } from '@/types';
 
 export default function StreakScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
-  const query = useStreak();
+  const progress = useProgress();
 
   const leave = useCallback(() => {
     if (router.canGoBack()) {
@@ -38,20 +39,37 @@ export default function StreakScreen() {
 
   useHardwareBack(leave, isFocused);
 
-  const summary = query.data;
+  const snapshot = progress.data;
+  const week = snapshot
+    ? buildStreakWeek(snapshot.activityDays, snapshot.today)
+    : null;
+  const summary: StreakSummary | null = snapshot
+    ? {
+        streakCurrent: snapshot.streakCurrent,
+        streakLongest: snapshot.streakLongest,
+        lastActiveOn: snapshot.profile.lastActiveOn,
+        today: snapshot.today,
+        weekStart: week!.weekStart,
+        weekEnd: week!.weekEnd,
+        weekCompleted: snapshot.weekCompleted,
+        weekDays: snapshot.weekDays,
+        milestones: streakMilestones(snapshot.streakCurrent),
+        nextMilestone: nextStreakMilestone(snapshot.streakCurrent),
+      }
+    : null;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader title="Learning streak" onBack={leave} backLabel="Profile" />
 
-      {query.isPending ? (
+      {progress.isPending ? (
         <LoadingState message="Loading your streak…" />
-      ) : query.isError || !summary ? (
+      ) : progress.isError || !summary ? (
         <ErrorState
           title="Couldn't load your streak"
           description="Check your connection and try again."
           onRetry={() => {
-            void query.refetch();
+            void progress.refetch();
           }}
         />
       ) : summary.streakCurrent === 0 && summary.weekCompleted === 0 ? (

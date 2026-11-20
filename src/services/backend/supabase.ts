@@ -32,6 +32,7 @@ import type {
   LessonCompletionResult,
   Profile,
   ProfileUpdate,
+  ProgressData,
   Quiz,
   QuizAnswer,
   QuizAttempt,
@@ -1111,6 +1112,70 @@ export function createSupabaseBackend(): Backend {
     },
 
     gamification: {
+      async getProgress(): Promise<ProgressData> {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('get_progress');
+        if (error) fail('rpc.get_progress', error);
+        const payload = (data ?? {}) as {
+          profile: ProfileRow;
+          paths: PathRow[];
+          modules: ModuleRow[];
+          lessons: LessonRow[];
+          challenges: (ChallengeRow & { is_solved: boolean; hints: HintRow[] })[];
+          badges: (BadgeRow & { earned_at: string | null })[];
+          activity_days: string[];
+        };
+        const completedLessons = payload.lessons
+          .filter((lesson) => (lesson as LessonRow & { is_completed?: boolean }).is_completed)
+          .map((lesson) => lesson.id);
+        const progression = createProgression({
+          paths: (payload.paths ?? []).map((row) => ({ id: row.id, orderIndex: row.order_index })),
+          modules: (payload.modules ?? []).map((row) => ({
+            id: row.id,
+            pathId: row.path_id,
+            orderIndex: row.order_index,
+          })),
+          lessons: (payload.lessons ?? []).map((row) => ({
+            id: row.id,
+            moduleId: row.module_id,
+            orderIndex: row.order_index,
+          })),
+        });
+        return {
+          profile: toProfile(payload.profile),
+          paths: (payload.paths ?? []).map((row) =>
+            toPath(row, payload.modules ?? [], payload.lessons ?? [], completedLessons),
+          ),
+          modules: (payload.modules ?? []).map((row) => {
+            const path = (payload.paths ?? []).find((entry) => entry.id === row.path_id);
+            return {
+              ...toModule(row, payload.lessons ?? [], completedLessons, path?.difficulty ?? 'beginner'),
+              isLocked: !progression.moduleUnlocked(row.id, completedLessons),
+            };
+          }),
+          lessons: (payload.lessons ?? []).map(
+            (row): Lesson => ({
+              id: row.id,
+              moduleId: row.module_id,
+              slug: row.slug,
+              title: row.title,
+              summary: row.summary,
+              content: row.content,
+              orderIndex: row.order_index,
+              estimatedMinutes: row.estimated_minutes,
+              xpReward: row.xp_reward,
+              isLocked: !progression.lessonUnlocked(row.id, completedLessons),
+              isCompleted: completedLessons.includes(row.id),
+            }),
+          ),
+          challenges: (payload.challenges ?? []).map((row) =>
+            toChallenge(row, row.hints ?? [], Boolean(row.is_solved)),
+          ),
+          badges: (payload.badges ?? []).map((row) => toBadge(row, row.earned_at)),
+          activityDays: payload.activity_days ?? [],
+        };
+      },
+
       async getProfile() {
         const userId = await requireUserId();
         return fetchProfile(userId);

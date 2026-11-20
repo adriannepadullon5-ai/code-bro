@@ -1,42 +1,63 @@
-import { useQuery, type QueryKey } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useEffect } from 'react';
 
-import { readOffline, writeOffline } from '@/lib/offline-cache';
+import { readOfflineEntry, writeOffline } from '@/lib/offline-cache';
 
 type UseOfflineQueryOptions<TData> = {
-  /** Offline cache key (e.g. "module:mod-phishing"). */
+  /** Offline cache key (e.g. "progress", "module:mod-phishing"). */
   cacheKey: string;
   /** TanStack Query key. */
   queryKey: QueryKey;
   queryFn: () => Promise<TData>;
-  /** How long a cached entry is considered fresh. Defaults to 5 minutes. */
+  /**
+   * How long fetched data is considered fresh. Defaults to 0: cached data is
+   * shown instantly from AsyncStorage, while every mount revalidates in the
+   * background.
+   */
   staleTimeMs?: number;
   /** Forwarded to TanStack Query, e.g. for not-yet-resolved ids. */
   enabled?: boolean;
 };
 
 /**
- * Offline read cache: serve the last successful fetch from AsyncStorage before
- * hitting the backend, and write successful fetches back. Entries older than
- * `staleTimeMs` are refetched by TanStack Query on the next mount, so cached
- * reads keep working offline and do not go stale while the app is in use.
+ * Stale-while-revalidate read cache: a stored entry is put into the query cache
+ * immediately (with its original timestamp so TanStack knows it is stale), then
+ * the backend is always queried to replace it. Focus, reconnect and app
+ * foreground revalidation are handled by the query client defaults.
  */
 export function useOfflineQuery<TData>({
   cacheKey,
   queryKey,
   queryFn,
-  staleTimeMs = 5 * 60 * 1000,
+  staleTimeMs = 0,
   enabled,
 }: UseOfflineQueryOptions<TData>) {
+  const queryClient = useQueryClient();
+  const serializedKey = JSON.stringify(queryKey);
+
+  useEffect(() => {
+    let active = true;
+    void readOfflineEntry<TData>(cacheKey).then((entry) => {
+      if (!active || !entry || queryClient.getQueryData(queryKey) !== undefined) return;
+      queryClient.setQueryData(queryKey, entry.data, { updatedAt: entry.updatedAt });
+    });
+    return () => {
+      active = false;
+    };
+    // `serializedKey` is the stable form of `queryKey`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey, serializedKey, queryClient]);
+
   return useQuery<TData>({
     queryKey,
     queryFn: async (): Promise<TData> => {
-      const cached = await readOffline<TData>(cacheKey);
-      if (cached !== null) return cached;
       const data = await queryFn();
       await writeOffline(cacheKey, data);
       return data;
     },
     staleTime: staleTimeMs,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     enabled,
   });
 }

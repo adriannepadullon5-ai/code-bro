@@ -27,9 +27,9 @@ export function challengeStats(challenges: Challenge[]): ChallengeStats {
   return { solved, total, ratio: total === 0 ? 0 : solved / total };
 }
 
-/** The first unsolved challenge, or the first challenge when everything is solved. */
+/** The first unsolved challenge; never feature one that is already completed. */
 export function featuredChallenge(challenges: Challenge[]): Challenge | null {
-  return challenges.find((challenge) => !challenge.isSolved) ?? challenges[0] ?? null;
+  return challenges.find((challenge) => !challenge.isSolved) ?? null;
 }
 
 export function nextUnsolvedChallenge(

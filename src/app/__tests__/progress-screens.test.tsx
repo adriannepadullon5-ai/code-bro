@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, create } from 'react-test-renderer';
-import type { ReactTestRenderer } from 'react-test-renderer';
+import type { ReactTestRenderer, ReactTestRendererNode } from 'react-test-renderer';
 
 import ChallengeScreen from '@/app/challenge/[challengeId]';
 import ChallengesScreen from '@/app/(tabs)/challenges';
@@ -38,6 +38,15 @@ jest.mock('lucide-react-native', () =>
     },
   ),
 );
+
+jest.mock('@/components/motion/count-up', () => {
+  const ReactModule = jest.requireActual<typeof import('react')>('react');
+  const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    CountUpNumber: ({ value }: { value: number }) =>
+      ReactModule.createElement(RNText, null, String(value)),
+  };
+});
 
 jest.mock('@/store/auth-store', () => ({
   useProfile: () => null,
@@ -132,6 +141,19 @@ function snapshot(): ProgressSnapshot {
   };
 }
 
+/** Collects visible text and accessibility labels without serialising props. */
+function visibleText(node: ReactTestRendererNode | ReactTestRendererNode[] | null): string[] {
+  if (Array.isArray(node)) return node.flatMap(visibleText);
+  if (typeof node === 'string') return [node];
+  if (typeof node !== 'object' || node === null) return [];
+  const props = (node as { props?: Record<string, unknown> }).props ?? {};
+  const label = typeof props.accessibilityLabel === 'string' ? [props.accessibilityLabel] : [];
+  const children = ((node as { children?: unknown }).children ?? []) as
+    | ReactTestRendererNode[]
+    | null;
+  return [...label, ...visibleText(children)];
+}
+
 function renderScreen(Screen: React.ComponentType): string {
   let renderer!: ReactTestRenderer;
   act(() => {
@@ -141,7 +163,7 @@ function renderScreen(Screen: React.ComponentType): string {
       </ThemeProvider>,
     );
   });
-  return JSON.stringify(renderer.toJSON() ?? null);
+  return visibleText(renderer.toJSON()).join(' | ');
 }
 
 describe('progress screens share one source of truth', () => {
@@ -181,9 +203,11 @@ describe('progress screens share one source of truth', () => {
       expect(frame).toContain('1');
     }
     expect(home).toContain('1/4');
-    expect(home).toContain('25% complete');
+    expect(home).toContain('25');
+    expect(home).toContain('% complete');
     expect(profile).toContain('1 of 4');
-    expect(profile).toContain('500 XP in this level');
+    expect(profile).toContain('500');
+    expect(profile).toContain('XP in this level');
     expect(home).not.toContain('2/6');
     expect(home).not.toContain('33%');
   });
@@ -209,7 +233,7 @@ describe('progress screens share one source of truth', () => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
-        else if (/\.tsx?$/.test(entry.name) && fs.readFileSync(full, 'utf8').includes('@/data/demo')) {
+        else if (/\.tsx?$/.test(entry.name) && /from\s+['"]@\/data\/demo/.test(fs.readFileSync(full, 'utf8'))) {
           offenders.push(path.relative(process.cwd(), full));
         }
       }

@@ -1,17 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useOfflineQuery } from '@/hooks/use-offline-query';
+import { refreshProgressAfterMutation } from '@/hooks/use-progress';
 import { getBackend } from '@/services/backend';
 import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
-import { useAuthStore } from '@/store/auth-store';
+import { learningKeys } from '@/lib/query-keys';
 import type { Exercise, LearningModule, LearningPath, Lesson, Quiz } from '@/types';
 
-export const learningKeys = {
-  all: ['learning'] as const,
-  overview: () => [...learningKeys.all, 'overview'] as const,
-  module: (moduleId: string) => [...learningKeys.all, 'module', moduleId] as const,
-  lesson: (lessonId: string) => [...learningKeys.all, 'lesson', lessonId] as const,
-};
+export { learningKeys };
 
 export type LearnOverview = {
   paths: LearningPath[];
@@ -102,9 +98,7 @@ export function useCompleteLesson() {
     },
     onSuccess: async (_result, variables) => {
       await dismissWrite(`lesson:${variables}`);
-      queryClient.invalidateQueries({ queryKey: learningKeys.all });
-      queryClient.invalidateQueries({ queryKey: ['gamification'] });
-      await useAuthStore.getState().refreshProfile();
+      await refreshProgressAfterMutation(queryClient);
     },
   });
 }

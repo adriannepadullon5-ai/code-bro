@@ -26,10 +26,9 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useBadges, useCompletedModules } from '@/hooks/use-gamification';
-import { useProfile } from '@/store/auth-store';
+import { useProgress } from '@/hooks/use-progress';
 import { useTheme } from '@/theme';
-import { formatXp, xpIntoLevel, xpToNextLevel } from '@/lib/xp';
+import { formatXp } from '@/lib/xp';
 
 function MenuRow({
   icon: Icon,
@@ -62,17 +61,18 @@ function MenuRow({
 export default function ProfileScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const profile = useProfile();
-  const badges = useBadges();
-  const modules = useCompletedModules();
-
-  const badgeList = badges.data ?? [];
-  const earnedBadges = badgeList.filter((badge) => badge.earnedAt).length;
-  const xp = profile?.xp ?? 0;
-  const intoLevel = xpIntoLevel(xp);
-  const nextLevelXp = xpToNextLevel(xp);
-  const moduleProgress =
-    modules.data && modules.data.total > 0 ? modules.data.completed / modules.data.total : 0;
+  const progress = useProgress();
+  const snapshot = progress.data;
+  const profile = snapshot?.profile ?? null;
+  const badgeList = snapshot?.badges ?? [];
+  const earnedBadges = snapshot?.badgesEarned ?? 0;
+  const badgesPending = !snapshot;
+  const badgesError = progress.isError;
+  const xp = snapshot?.xp ?? 0;
+  const intoLevel = snapshot?.xpIntoLevel ?? 0;
+  const nextLevelXp = snapshot?.xpToNextLevel ?? snapshot?.xpPerLevel ?? 0;
+  const xpPerLevel = snapshot?.xpPerLevel ?? 500;
+  const moduleProgress = snapshot?.pathProgress ?? 0;
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -108,7 +108,7 @@ export default function ProfileScreen() {
         <Card style={styles.statsCard}>
           <View style={styles.statsRow}>
             <StatTile
-              value={String(profile?.streakCurrent ?? 0)}
+              value={String(snapshot?.streakCurrent ?? 0)}
               label="day streak"
               icon={Flame}
               iconColor={colors.warning}
@@ -139,11 +139,11 @@ export default function ProfileScreen() {
             </Text>
           </View>
           <AnimatedProgress
-            value={intoLevel / 500}
+            value={intoLevel / xpPerLevel}
             accessibilityLabel="Progress to the next level"
           />
           <Text variant="caption" color="textSecondary">
-            {formatXp(intoLevel)} of 500 XP in this level
+            {formatXp(intoLevel)} of {formatXp(xpPerLevel)} XP in this level
           </Text>
         </Card>
 
@@ -154,7 +154,7 @@ export default function ProfileScreen() {
               <Text variant="subtitle">Completed modules</Text>
             </View>
             <Text variant="caption" color="textSecondary">
-              {modules.data ? `${modules.data.completed} of ${modules.data.total}` : '—'}
+              {snapshot ? `${snapshot.modulesDone} of ${snapshot.modulesTotal}` : '—'}
             </Text>
           </View>
           <AnimatedProgress
@@ -170,17 +170,17 @@ export default function ProfileScreen() {
         <View style={styles.sectionHead}>
           <Text variant="title">Badges</Text>
           <Text variant="caption" color="textSecondary">
-            {earnedBadges} of {badgeList.length || 6} earned
+            {earnedBadges} of {badgeList.length} earned
           </Text>
         </View>
 
-        {badges.isPending ? (
+        {badgesPending ? (
           <Card padded style={styles.badgesLoading}>
             <Text variant="caption" color="textSecondary">
               Loading badges…
             </Text>
           </Card>
-        ) : badges.isError ? (
+        ) : badgesError ? (
           <Card padded style={styles.badgesLoading}>
             <Text variant="caption" color="danger">
               Couldn&apos;t load your badges. Pull to refresh.

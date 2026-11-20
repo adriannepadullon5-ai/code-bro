@@ -54,6 +54,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
       revealHint: fail('challenges.revealHint'),
     },
     gamification: {
+      getProgress: fail('gamification.getProgress'),
       getProfile: fail('gamification.getProfile'),
       getLeaderboard: fail('gamification.getLeaderboard'),
       listBadges: fail('gamification.listBadges'),

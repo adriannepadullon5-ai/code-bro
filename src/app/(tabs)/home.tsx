@@ -26,15 +26,23 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { demoStudent, demoWeek } from '@/data/demo';
-import { useProfile } from '@/store/auth-store';
+import { useProgress } from '@/hooks/use-progress';
 import { useTheme } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const profile = useProfile();
-  const firstName = profile?.displayName.split(' ')[0] ?? 'there';
+  const progress = useProgress();
+  const snapshot = progress.data;
+  const firstName = snapshot?.profile.displayName.split(' ')[0] ?? 'there';
+  const continueLesson = snapshot?.continueLesson ?? null;
+  const continueModule = snapshot?.continueModule ?? null;
+  const lessonNumber = continueLesson
+    ? (snapshot?.lessons ?? [])
+        .filter((lesson) => lesson.moduleId === continueLesson.moduleId)
+        .findIndex((lesson) => lesson.id === continueLesson.id) + 1
+    : 0;
+  const featuredChallenge = snapshot?.challenges.find((challenge) => !challenge.isSolved) ?? null;
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -61,40 +69,40 @@ export default function HomeScreen() {
             <Text variant="h1">Hey, {firstName} 👋</Text>
           </View>
           <Avatar
-            initials={profile?.initials ?? '?'}
-            accessibilityLabel={`${profile?.displayName ?? 'Your'} profile picture`}
+            initials={snapshot?.profile.initials ?? '?'}
+            accessibilityLabel={`${snapshot?.profile.displayName ?? 'Your'} profile picture`}
           />
         </View>
 
         <Card style={styles.statsCard}>
           <View style={styles.statsRow}>
             <StatTile
-              value={String(profile?.streakCurrent ?? 0)}
+              value={String(snapshot?.streakCurrent ?? 0)}
               label="day streak"
               icon={Flame}
               iconColor={colors.warning}
             />
             <View style={styles.stat}>
-              <CountUpNumber value={profile?.xp ?? 0} testID="home-xp-count" />
+              <CountUpNumber value={snapshot?.xp ?? 0} testID="home-xp-count" />
               <Text variant="caption" color="textSecondary">
                 total XP
               </Text>
             </View>
             <StatTile
-              value={`${demoStudent.modulesDone}/${demoStudent.modulesTotal}`}
+              value={`${snapshot?.modulesDone ?? 0}/${snapshot?.modulesTotal ?? 0}`}
               label="modules done"
             />
           </View>
 
           <AnimatedProgress
-            value={demoStudent.pathProgress}
-            accessibilityLabel="Beginner path progress"
+            value={snapshot?.pathProgress ?? 0}
+            accessibilityLabel="Learning path progress"
           />
           <Text variant="label" color="textSecondary" style={styles.noTracking}>
-            Beginner path · {Math.round(demoStudent.pathProgress * 100)}% complete
+            Learning path · {Math.round((snapshot?.pathProgress ?? 0) * 100)}% complete
           </Text>
 
-          <StreakWeek days={demoWeek} />
+          <StreakWeek days={snapshot?.weekDays ?? []} />
 
           <Pressable
             accessibilityRole="button"
@@ -114,17 +122,21 @@ export default function HomeScreen() {
             <Tag label="Continue learning" />
             <MailWarning size={22} color={colors.textPrimary} strokeWidth={1.8} />
           </View>
-          <Text variant="h3">Phishing defense</Text>
+          <Text variant="h3">{continueModule?.title ?? 'Your next lesson'}</Text>
           <Text variant="bodySmall" color="textSecondary">
-            Lesson 3 · Look beyond the message
+            {continueLesson
+              ? `Lesson ${lessonNumber} · ${continueLesson.title}`
+              : 'You are all caught up — new lessons are on the way.'}
           </Text>
           <AnimatedProgress
-            value={demoStudent.lessonProgress}
+            value={snapshot && snapshot.lessonsTotal > 0 ? snapshot.lessonsDone / snapshot.lessonsTotal : 0}
             accessibilityLabel="Lesson progress"
           />
           <Button
             title="Resume lesson"
-            onPress={() => router.push('/(tabs)/learn')}
+            onPress={() =>
+              router.push(continueLesson ? `/lesson/${continueLesson.id}` : '/(tabs)/learn')
+            }
             icon={<Play size={18} color={colors.onPrimary} strokeWidth={2} />}
             style={styles.lessonButton}
           />
@@ -137,10 +149,12 @@ export default function HomeScreen() {
           <Crosshair size={28} color={colors.brandPrimary} strokeWidth={1.8} />
           <View style={styles.dailyCopy}>
             <Text variant="bodyMedium" style={styles.dailyTitle}>
-              Can you spot the phish?
+              {featuredChallenge?.title ?? 'Practice lab'}
             </Text>
             <Text variant="caption" color="textSecondary">
-              Daily challenge · 3 min · +100 XP
+              {featuredChallenge
+                ? `Challenge · ${featuredChallenge.estimatedMinutes} min · +${featuredChallenge.points} XP`
+                : 'New challenges appear every week'}
             </Text>
           </View>
           <ChevronRight size={22} color={colors.textSecondary} strokeWidth={1.8} />
@@ -152,20 +166,27 @@ export default function HomeScreen() {
           onAction={() => router.push('/(tabs)/learn')}
         />
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open strong passwords module"
-          onPress={() => router.push('/(tabs)/learn')}
-          style={styles.recommendation}>
-          <KeyRound size={22} color={colors.textPrimary} strokeWidth={1.8} />
-          <View style={styles.recommendationCopy}>
-            <Text variant="bodyMedium">Strong passwords</Text>
-            <Text variant="caption" color="textSecondary">
-              5 lessons · Beginner · 20 min
-            </Text>
-          </View>
-          <ArrowUpRight size={22} color={colors.textSecondary} strokeWidth={1.8} />
-        </Pressable>
+        {(snapshot?.modules ?? []).slice(0, 2).map((module) => (
+          <Pressable
+            key={module.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${module.title} module`}
+            onPress={() => router.push(`/module/${module.id}`)}
+            style={styles.recommendation}>
+            <KeyRound size={22} color={colors.textPrimary} strokeWidth={1.8} />
+            <View style={styles.recommendationCopy}>
+              <Text variant="bodyMedium">{module.title}</Text>
+              <Text variant="caption" color="textSecondary">
+                {module.lessonCount} lessons · {module.difficulty} ·{' '}
+                {Math.round(
+                  module.lessonCount > 0 ? (module.completedLessons / module.lessonCount) * 100 : 0,
+                )}
+                % complete
+              </Text>
+            </View>
+            <ArrowUpRight size={22} color={colors.textSecondary} strokeWidth={1.8} />
+          </Pressable>
+        ))}
 
         <Pressable
           accessibilityRole="button"
@@ -173,7 +194,7 @@ export default function HomeScreen() {
           onPress={() => router.push('/leaderboard')}
           style={styles.leaderboardLink}>
           <Text variant="bodySmallMedium" style={{ color: colors.brandPrimary }}>
-            Global leaderboard · You&apos;re #4 →
+            Global leaderboard · View ranking →
           </Text>
         </Pressable>
       </ScrollView>
