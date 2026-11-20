@@ -220,7 +220,8 @@ export default function SettingsScreen() {
         ) : null}
 
         <View style={styles.section}>
-          <Text variant="title">About</Text>          <Card style={styles.aboutCard}>
+          <Text variant="title">About</Text>
+          <Card style={styles.aboutCard}>
             <InfoRow label="Version" value={version} />
             <InfoRow
               label="Backend"
