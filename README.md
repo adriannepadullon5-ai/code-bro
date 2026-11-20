@@ -353,6 +353,13 @@ not drop the database or re-create your users.
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m9_admin.sql
    ```
 
+   Every file in `supabase/migrations/` is one self-contained script: paste the
+   whole file into the SQL Editor and run it once, or use `psql` as above. Each
+   is wrapped in `begin; ... commit;`, uses no psql meta-commands (`\echo`,
+   `\set`, `\i`, `\gset`), and uses no temp tables or cross-statement session
+   state. A failure rolls back the entire file; a second run is a no-op. The
+   harness enforces all of these rules.
+
    The migration is idempotent, so re-running it is safe. It:
    - hashes every existing challenge flag into `flag_hash` /
      `accepted_flag_hashes` and drops the old plain-text `flag` and
@@ -397,13 +404,15 @@ apply `supabase/migrations/m11_progress.sql`:
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m11_progress.sql
 ```
 
-It is idempotent and touches no user data: it only creates/replaces the function
+The file is pasteable into the SQL Editor as one transactional script (see the
+rules above). It is idempotent and touches no user data: it only creates/replaces the function
 and its grant. Fresh projects already have it in `supabase/schema.sql`. The RPC
 resolves `auth.uid()` itself, returns only the caller's progress, excludes
 unpublished content, and never returns challenge answers or unpaid hint text.
-`supabase/tests/progress.sql` verifies it against a real PostgreSQL 18 cluster;
-the Supabase Jest suite is a mocked-client contract test, not proof of RPC
-behaviour.
+`supabase/tests/progress.sql` verifies it against a throwaway PostgreSQL 18
+cluster (it writes test rows — never run it on a live project; use
+`progress-live-readonly.sql` there). The Supabase Jest suite is a mocked-client
+contract test, not proof of RPC behaviour.
 
 ### Challenge answer types (Part 2)
 
@@ -414,7 +423,10 @@ Existing projects apply the challenge-type delta after `m9_admin.sql` and
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/m12_challenge_types.sql
 ```
 
-It is safe to re-run. It adds public `answer_type` / `options` columns and a
+The file is pasteable into the SQL Editor as one transactional script. Its
+conversion data is inlined in a single `DO $$ ... $$` block, so there is no
+`pg_temp` table and no dependence on session state between statements. It is
+safe to re-run. It adds public `answer_type` / `options` columns and a
 server-only `correct_option_id`, converts the ten seeded challenges **in place by
 id** (points are never changed), and replaces the grading, progress and admin
 save RPCs. Re-application does not rewrite `challenge_solves`, `xp_events`,
@@ -455,10 +467,23 @@ in `supabase/schema.sql` and `supabase/seed.sql`.
 
   The script uses pinned `/usr/lib/postgresql/18/bin` binaries, a temporary
   cluster and socket under `/tmp/opencode`, and a trap that stops and deletes the
-  cluster. It replays the migration chain against both the pre-Part-2 baseline
-  (`BASE_REF=4dc502c` by default) and the current fresh schema, then runs all ten
-  SQL suites with `ON_ERROR_STOP=1`. It runs unprivileged and touches no system
-  files. This is a test harness only; no SQL or backend logic changed in Part 3.
+  cluster. It prints PASS/FAIL per file and checks:
+
+  - a lint pass over every migration (no leading backslash or `pg_temp`, and a
+    `begin;`/`commit;` wrapper);
+  - the baseline chain (`BASE_REF=4dc502c` by default) with m9, m11 and m12 each
+    applied twice, and the current fresh schema with m12 applied twice;
+  - a populated user (solve, two hint reveals, lesson completion, XP events):
+    their rows and XP stay unchanged, and the second pass changes nothing at
+    all, including `content_versions`;
+  - every migration replayed one statement per fresh `psql` connection
+    (`split-sql.py` strips only the transaction wrapper), proving no session
+    dependence;
+  - a deliberately broken m12 run that must roll back every change;
+  - all ten SQL suites on both databases, plus a syntax run of the read-only
+    live verification script.
+
+  It runs unprivileged and touches no system files.
 
 Verification: `npx jest --runInBand` (50 suites / 262 tests), `npx tsc --noEmit`,
 `npx expo lint`, `npx expo-doctor` (20/20), `npx expo export --platform android`,
@@ -585,9 +610,11 @@ Migration steps for an existing Supabase project (in this order):
 3. `supabase/migrations/m11_progress.sql` — single `get_progress` RPC.
 4. `supabase/migrations/m12_challenge_types.sql` — challenge answer types and
    secure grading RPCs.
-5. Confirm with `supabase/tests/progress.sql` against your project. Parts 3–5
-   add **no** further migrations. Fresh projects use `supabase/schema.sql` and
-   `supabase/seed.sql` directly.
+5. Confirm with `supabase/tests/progress-live-readonly.sql` (SELECT only, safe
+   on a live project). Do **not** run `supabase/tests/progress.sql` on live: it
+   deletes and inserts rows for fixed test users and toggles
+   `lessons.is_published`. Parts 3–5 add **no** further migrations. Fresh
+   projects use `supabase/schema.sql` and `supabase/seed.sql` directly.
 
 ### Make the first admin
 

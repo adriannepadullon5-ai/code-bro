@@ -305,6 +305,9 @@ for db in baseline fresh; do
   done
 done
 
+echo '--- LIVE read-only verification script (syntax and expectations) ---'
+check fresh 'progress-live-readonly.sql' load_local_file supabase/tests/progress-live-readonly.sql
+
 printf 'TOTAL_FAILURES=%d\n' "$FAILURES"
 if [ "$FAILURES" -ne 0 ]; then
   exit 1
