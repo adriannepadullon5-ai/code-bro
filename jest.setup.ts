@@ -1,5 +1,11 @@
 import { jest } from '@jest/globals';
 
+// Test-only fixture values for the opt-in demo backend. These are not secrets
+// and are never used in app builds.
+process.env.EXPO_PUBLIC_BACKEND_MODE ??= 'demo';
+process.env.EXPO_PUBLIC_DEMO_EMAIL ??= 'demo@example.test';
+process.env.EXPO_PUBLIC_DEMO_PASSWORD ??= 'demo-password-test';
+
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

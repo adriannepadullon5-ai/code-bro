@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { env } from '@/services/env';
 
 import { createDemoBackend, resetDemoBackend } from '@/services/backend/demo';
 import { createSupabaseBackend } from '@/services/backend/supabase';
@@ -20,8 +21,8 @@ jest.mock('@/services/supabase/client', () => ({
   }),
 }));
 
-const DEMO_EMAIL = 'maya.chen@example.com';
-const DEMO_PASSWORD = 'CodeBro!2026';
+const DEMO_EMAIL = env.demoEmail;
+const DEMO_PASSWORD = env.demoPassword;
 
 /**
  * Both backends must expose exactly one progress/profile read. The demo backend

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { env } from '@/services/env';
 
 import { seedQuizQuestions } from '@/data/seed';
 
 import { createDemoBackend, resetDemoBackend } from '../demo';
 import type { Backend } from '../types';
 
-const DEMO_EMAIL = 'maya.chen@example.com';
-const DEMO_PASSWORD = 'CodeBro!2026';
+const DEMO_EMAIL = env.demoEmail;
+const DEMO_PASSWORD = env.demoPassword;
 
 function makeBackend(): Backend {
   return createDemoBackend();

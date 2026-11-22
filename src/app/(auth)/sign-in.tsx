@@ -80,7 +80,7 @@ export default function SignInScreen() {
       <View style={styles.form}>
         <Input
           label="Email address"
-          placeholder="maya.chen@example.com"
+          placeholder="you@example.com"
           value={email}
           onChangeText={(value) => {
             setEmail(value);

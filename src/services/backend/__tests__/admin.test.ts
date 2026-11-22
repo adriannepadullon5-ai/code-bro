@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
+import { env } from '@/services/env';
 
 import { createDemoBackend, resetDemoBackend } from '../demo';
 import type { Backend } from '../types';
 
-const DEMO_EMAIL = 'maya.chen@example.com';
-const DEMO_PASSWORD = 'CodeBro!2026';
+const DEMO_EMAIL = env.demoEmail;
+const DEMO_PASSWORD = env.demoPassword;
 
 function makeBackend(): Backend {
   return createDemoBackend();
@@ -56,7 +57,7 @@ describe('demo admin service', () => {
     await backend.auth.signOut();
     await backend.auth.signUp({
       email: 'learner@example.com',
-      password: 'CodeBro!2026',
+      password: 'TestPassword123!',
       displayName: 'Learner One',
     });
 
