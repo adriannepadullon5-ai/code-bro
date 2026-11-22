@@ -21,8 +21,9 @@ TanStack Query and Supabase.
   Icon-only controls, tabs, radios, progress bars, inputs and the code editor carry labels
   / roles / values; 44px minimum touch targets; font scaling up to 130%.
 - Release prep: `eas.json` (preview = internal APK, production = AAB auto-increment),
-  `android.package` `com.codebro.academy`, adaptive icon + splash assets, version 0.1.0,
-  EAS build commands documented in the README.
+  `android.package` `com.codebro.academy`, adaptive icon + splash assets, version 0.1.0
+  (`versionCode` 2), and EAS build commands documented in the README. Supabase URLs
+  are validated before client creation; demo mode requires explicit credentials.
 
 - XP / levels: one shared threshold module (`src/lib/xp.ts`, 500 XP per level) mirrors
   `public.level_for_xp` in `supabase/schema.sql`; every XP-earning result returns the
@@ -258,17 +259,11 @@ The flow is the same for both backends:
 3. Existing users sign in; the email can be remembered on the device.
 4. Forgot password sends a reset link and shows the recovery screen.
 
-**Demo credentials** (seeded, demo mode only):
-
-| Field | Value |
-|---|---|
-| Email | `maya.chen@example.com` |
-| Password | `CodeBro!2026` |
-
-Override them with `EXPO_PUBLIC_DEMO_EMAIL` / `EXPO_PUBLIC_DEMO_PASSWORD`.
-The seeded demo account is also the demo **admin** (`is_admin = true`), so the
-admin suite can be exercised without a Supabase project. Sign up a second
-account in demo mode to see the non-admin experience.
+**Demo mode** is opt-in and requires `EXPO_PUBLIC_BACKEND_MODE=demo` plus
+`EXPO_PUBLIC_DEMO_EMAIL` and `EXPO_PUBLIC_DEMO_PASSWORD`. No demo credentials
+are bundled in the app. The seeded demo account is also the demo **admin**
+(`is_admin = true`), so the admin suite can be exercised locally. Sign up a
+second account in demo mode to see the non-admin experience.
 `resetDemoBackend()` in `src/services/backend/demo.ts` restores the seeded state
 (used by tests).
 
@@ -295,22 +290,28 @@ All backend access goes through one interface (`src/services/backend`), so
 switching is env-only:
 
 ```dotenv
-# .env
+# .env — names only; values stay local and out of git
 EXPO_PUBLIC_SUPABASE_URL=
 EXPO_PUBLIC_SUPABASE_ANON_KEY=
-# Optional: "supabase" or "demo". Inferred as "supabase" when both keys are set.
+# Optional: "supabase" or "demo". Inferred as "supabase" when the URL/key are valid.
 EXPO_PUBLIC_BACKEND_MODE=
+# Required only when EXPO_PUBLIC_BACKEND_MODE=demo
+EXPO_PUBLIC_DEMO_EMAIL=
+EXPO_PUBLIC_DEMO_PASSWORD=
 ```
+
+`EXPO_PUBLIC_SUPABASE_URL` must be an `https` URL on a `*.supabase.co` host.
 
 | Configuration | Result |
 |---|---|
-| Both Supabase keys set (mode unset or `supabase`) | Supabase backend |
-| `EXPO_PUBLIC_BACKEND_MODE=demo` | Offline demo backend; every screen header shows a **Demo mode** label |
-| No Supabase keys and no explicit `demo` | Configuration error screen listing the missing variables |
+| Valid Supabase URL + anon key (mode unset or `supabase`) | Supabase backend |
+| `EXPO_PUBLIC_BACKEND_MODE=demo` with both demo variables | Offline demo backend; every screen header shows a **Demo mode** label |
+| `EXPO_PUBLIC_BACKEND_MODE=demo` without both demo variables | Configuration error screen |
+| Missing/invalid Supabase URL or missing anon key | Configuration error screen listing the missing/invalid variable |
 | Unrecognized `EXPO_PUBLIC_BACKEND_MODE` value | Configuration error screen |
 
 A build never falls back to demo mode. Demo mode is only active when
-`EXPO_PUBLIC_BACKEND_MODE=demo` is set explicitly.
+`EXPO_PUBLIC_BACKEND_MODE=demo` is set explicitly with its own credentials.
 
 Never commit `.env` or real keys. `.env.example` documents every variable.
 
@@ -695,7 +696,7 @@ signing up normally:
 
 Sign out and back in (or refresh the profile) so the app picks up the new role,
 then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
-`maya.chen@example.com` account is already an admin.
+demo account is already an admin.
 
 ## Go live on Supabase
 
@@ -716,24 +717,24 @@ then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
    - Dashboard: *Table Editor → public.profiles*, find your row and set `is_admin` to `true`.
    - SQL: `update public.profiles set is_admin = true where email = 'you@example.com';`
    - This is the only way an admin account is created — clients cannot edit this field.
-   - In demo mode the seeded `maya.chen@example.com` account is already an admin.
-6. **For EAS builds** — add the Supabase variables to your EAS project. Only
-   these two are required:
+   - In demo mode the seeded demo account is already an admin.
+6. **For EAS builds** — create the two Supabase variables in the `preview`
+   environment. Only names are shown here; paste each value at the CLI prompt.
+   Do not put values in shell history, docs or logs.
 
    ```bash
-   npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_URL <value>
-   npx eas-cli@latest env:create EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
+   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --environment preview --visibility sensitive
+   npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --environment preview --visibility sensitive
    ```
 
-   `EXPO_PUBLIC_BACKEND_MODE` is optional. Set it to `supabase` if you want the
-   intent recorded explicitly; a build with no Supabase variables shows the
-   configuration error screen, never demo mode. Use `--environment preview` /
-   `--environment production` to match the profile, or add each variable to both
-   environments. (The older `eas secret:create` is deprecated; use
-   `eas env:create` with the new EAS CLI.)
-7. **Build and test** — run `npx eas-cli@latest build -p android --profile preview` to create the APK.
-   The app will connect to your real Supabase project, enabling real accounts, real leaderboard data,
-   and admin edits reaching students.
+   The CLI marks `env:create` as deprecated in favour of `env:set`; the commands
+   above still work. Do not use `--visibility secret` for `EXPO_PUBLIC_*` values:
+   they are embedded in the app and are public to anyone who installs it.
+   `EXPO_PUBLIC_BACKEND_MODE` is optional. A build with no Supabase variables
+   shows the configuration error screen, never demo mode.
+7. **Build and test** — run `npx eas-cli@latest build -p android --profile preview`
+   to create the APK. The app will connect to your real Supabase project, enabling
+   real accounts, real leaderboard data and admin edits reaching students.
 8. **Password-reset redirect** — set *Authentication → URL Configuration → Site URL*
    and add the same URL to *Redirect URLs*. Supabase sends reset links there; the
    app currently shows a "check your inbox" screen and does not consume the
@@ -821,34 +822,92 @@ throwaway Postgres 18 cluster.
 | `preview` | **APK**, internal distribution |
 | `production` | **AAB** (`app-bundle`), auto-incrementing version |
 
-`android.package` is `com.codebro.academy` in `app.json`.
+`android.package` is `com.codebro.academy` in `app.json`; the current
+`versionCode` is `2`.
 
-First-time setup:
+### 1. Log in and link the project
 
 ```bash
 npx eas-cli@latest login
+# Run the next command only if app.json has no expo.projectId yet:
 npx eas-cli@latest init
 ```
 
-Build and install the preview APK:
+### 2. Create the preview environment variables
+
+Only the two Supabase variables are required for the preview APK. Names only are
+shown; paste each value at the CLI prompt and never commit or echo it.
 
 ```bash
-npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_URL <value>
-npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --environment preview --visibility sensitive
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --environment preview --visibility sensitive
+```
+
+`EXPO_PUBLIC_BACKEND_MODE` is optional. A demo build additionally needs
+`EXPO_PUBLIC_BACKEND_MODE`, `EXPO_PUBLIC_DEMO_EMAIL` and
+`EXPO_PUBLIC_DEMO_PASSWORD` in the same environment; no demo credentials are
+bundled by default. A build without the Supabase variables shows the
+configuration error screen — it never silently becomes a demo build.
+
+### 3. Build the APK
+
+```bash
 npx eas-cli@latest build -p android --profile preview
 ```
 
-A preview build with no Supabase variables shows the configuration error screen.
-For a demo build, add `EXPO_PUBLIC_BACKEND_MODE=demo` (the header then shows a
-**Demo mode** label); demo builds are not the default.
+EAS prints a build page and an APK download link when the build finishes.
 
-Download the APK from the link EAS prints, then install it on the device. Build the
-Play Store bundle with:
+### 4. Install and smoke-test
+
+Download the APK, enable *Install unknown apps* for the browser/file manager,
+install it and open it. Check:
+
+1. With the Supabase variables: sign-in screen loads, no **Demo mode** label and
+   no configuration error screen.
+2. As a non-admin: no Admin entry in Settings; deep-linking to `/admin`
+   redirects to Home.
+3. As an admin (`profiles.isAdmin` is true): Admin entry and dashboard open.
+4. With the Supabase variables removed from the environment and a new build:
+   configuration error screen only, no **Demo mode** label and no admin screens.
+5. With demo mode explicitly configured: **Demo mode** label is visible.
+
+### 5. Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| `Not logged in` | Run `npx eas-cli@latest login`. |
+| Project not linked / no `expo.projectId` | Run `npx eas-cli@latest init`. |
+| Configuration error screen | Create both preview variables above and rebuild; env changes are baked into the APK. |
+| URL reported invalid | `EXPO_PUBLIC_SUPABASE_URL` must be `https` on a `*.supabase.co` host. |
+| `env:create` says the variable exists | Use `--force` only when intentionally replacing that variable. |
+| Build stays queued | Free plans are queued behind paid builds; wait, or retry later. |
+| Install blocked by Android | This is a sideloaded internal APK; allow *Install unknown apps* and accept the Play Protect warning. |
+| New APK will not install over old one | Increase `android.versionCode` in `app.json` and rebuild. |
+| Admin screen reachable unexpectedly | Confirm the account has `isAdmin`; client guard is convenience only and RPCs re-check it. |
+
+Free-plan builds are queued and can take several minutes. This preview APK is
+for sideloading and testing only; it is not a Play Store artifact. Updates are
+manual: users must install each new APK, and `versionCode` must increase.
+
+### 6. Production AAB (Play Store)
+
+Use the `production` environment and the AAB profile. The AAB cannot be sideloaded
+directly; upload it to Play Console or use a preview APK for direct install.
 
 ```bash
-npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_URL <value>
-npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --environment production --visibility sensitive
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --environment production --visibility sensitive
 npx eas-cli@latest build -p android --profile production
+```
+
+### 7. Local verification before a build
+
+```bash
+npx tsc --noEmit
+npx expo lint
+npx jest --runInBand
+npx expo-doctor
+npx expo export --platform android
 ```
 
 ## Project structure

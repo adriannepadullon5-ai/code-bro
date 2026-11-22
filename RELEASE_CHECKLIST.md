@@ -2,7 +2,7 @@
 
 Run these in order. Never commit `.env`, keys, or this device's local build output.
 
-## A. Steps I run
+## A. Steps you run
 
 ### 1. Apply the database migration
 
@@ -37,28 +37,33 @@ update public.profiles set is_admin = true where email = 'you@example.com';
 
 Sign out and back in so the app refreshes the profile.
 
-### 3. Log in to EAS
+### 3. Log in and link the project
 
 ```bash
 npx eas-cli@latest login
+# Run only if app.json has no expo.projectId yet:
+npx eas-cli@latest init
 ```
 
-### 4. Create the build environment variables
+### 4. Create the preview environment variables
 
-Required (both, per environment):
+Only these two are required. Names only are shown; paste each value at the CLI
+prompt. Do not put values in shell history, docs or logs. Do not use
+`--visibility secret` for `EXPO_PUBLIC_*` values because they are embedded in
+the app.
 
 ```bash
-npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_URL <value>
-npx eas-cli@latest env:create --environment preview EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
-npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_URL <value>
-npx eas-cli@latest env:create --environment production EXPO_PUBLIC_SUPABASE_ANON_KEY <value>
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --environment preview --visibility sensitive
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --environment preview --visibility sensitive
 ```
 
-Optional: `EXPO_PUBLIC_BACKEND_MODE=supabase` (Supabase is already inferred from
-the two keys) or `EXPO_PUBLIC_BACKEND_MODE=demo` for a demo build.
+The CLI marks `env:create` as deprecated in favour of `env:set`; the commands
+above still work. `EXPO_PUBLIC_BACKEND_MODE` is optional. A demo build also
+needs `EXPO_PUBLIC_DEMO_EMAIL` and `EXPO_PUBLIC_DEMO_PASSWORD` in the preview
+environment; no demo credentials are bundled by default.
 
 A build with **no** Supabase variables must show the configuration error screen,
-not demo mode. A demo build must show the **Demo mode** label in the header.
+not demo mode and not the admin screens.
 
 ### 5. Build the preview APK
 
@@ -66,21 +71,61 @@ not demo mode. A demo build must show the **Demo mode** label in the header.
 npx eas-cli@latest build -p android --profile preview
 ```
 
-The production profile builds an AAB (`app-bundle`) for the Play Store:
+Free-plan builds are queued and can take several minutes. EAS prints the build
+page and APK download link when it finishes.
+
+### 6. Install and smoke-test the APK
+
+Download the APK, allow *Install unknown apps* for the browser/file manager,
+install it on a real Android device and confirm:
+
+- With Supabase variables: sign-in screen loads, no **Demo mode** label and no
+  configuration error screen.
+- As a non-admin: no Admin entry in Settings; deep-linking to `/admin`
+  redirects to Home.
+- As an admin (`profiles.isAdmin` is true): Admin entry and dashboard open.
+- With Supabase variables removed from the environment and a fresh build:
+  configuration error screen only, no **Demo mode** label and no admin screens.
+- With demo mode explicitly configured: **Demo mode** label is visible and only
+  the seeded demo account has admin access.
+
+This preview APK is sideload-only; it is not a Play Store artifact. Each update
+must be installed manually, and `android.versionCode` in `app.json` must
+increase for the new APK to install over the old one.
+
+### 7. Production AAB (Play Store)
+
+Use the `production` environment. The AAB cannot be sideloaded directly; upload
+it to Play Console, or use the preview APK for direct installs.
 
 ```bash
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_URL --environment production --visibility sensitive
+npx eas-cli@latest env:create --name EXPO_PUBLIC_SUPABASE_ANON_KEY --environment production --visibility sensitive
 npx eas-cli@latest build -p android --profile production
 ```
 
-### 6. Install the APK
+### 8. Local verification before building
 
-Download the APK from the link EAS prints, install it on a real Android device,
-open it, and confirm:
+```bash
+npx tsc --noEmit
+npx expo lint
+npx jest --runInBand
+npx expo-doctor
+npx expo export --platform android
+```
 
-- With Supabase variables: the sign-in screen, no **Demo mode** label.
-- Without Supabase variables: the configuration error screen.
-- With `EXPO_PUBLIC_BACKEND_MODE=demo`: the **Demo mode** label, and admin screens
-  only for the seeded demo admin account.
+### 9. Troubleshooting
+
+| Symptom | What to do |
+|---|---|
+| `Not logged in` | Run `npx eas-cli@latest login`. |
+| Project not linked / no `expo.projectId` | Run `npx eas-cli@latest init`. |
+| Configuration error screen | Create both preview variables above and rebuild; env changes are baked into the APK. |
+| URL reported invalid | `EXPO_PUBLIC_SUPABASE_URL` must be `https` on a `*.supabase.co` host. |
+| `env:create` says the variable exists | Use `--force` only when intentionally replacing that variable. |
+| Build stays queued | Free plans are queued behind paid builds; wait or retry later. |
+| Install blocked by Android | Allow *Install unknown apps* and accept the Play Protect warning. |
+| New APK will not install over old one | Increase `android.versionCode` in `app.json` and rebuild. |
 
 ## B. Real-device test list
 
