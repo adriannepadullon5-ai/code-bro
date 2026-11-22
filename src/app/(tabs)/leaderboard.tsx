@@ -1,7 +1,7 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { Check, Info } from 'lucide-react-native';
+import { Check, Lock, Trophy } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
 import { BadgePop } from '@/components/motion/badge-pop';
@@ -10,7 +10,8 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  IconButton,
+  HelpGuide,
+  LEADERBOARD_GUIDE,
   LoadingState,
   Screen,
   ScreenHeader,
@@ -21,7 +22,8 @@ import {
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
 import { addDaysIso, todayIso } from '@/lib/streak';
-import { useTheme } from '@/theme';
+import { levelForXp } from '@/lib/xp';
+import { radii, spacing, useTheme } from '@/theme';
 import type { Leaderboard, LeaderboardEntry } from '@/types';
 
 const TOP_COUNT = 8;
@@ -30,6 +32,18 @@ const SCOPES: SegmentedOption<Leaderboard['scope']>[] = [
   { value: 'weekly', label: 'Weekly' },
   { value: 'all_time', label: 'All-time' },
 ];
+
+type RankTone = {
+  background: 'warningSoft' | 'borderStrong' | 'dangerSoft' | 'surfaceMuted';
+  foreground: 'warning' | 'textSecondary' | 'danger';
+};
+
+function rankTone(rank: number): RankTone {
+  if (rank === 1) return { background: 'warningSoft', foreground: 'warning' };
+  if (rank === 2) return { background: 'borderStrong', foreground: 'textSecondary' };
+  if (rank === 3) return { background: 'dangerSoft', foreground: 'danger' };
+  return { background: 'surfaceMuted', foreground: 'textSecondary' };
+}
 
 function monthDay(iso: string): string {
   const [, month, day] = iso.split('-');
@@ -47,16 +61,6 @@ function weeklyWindowLabel(): string {
     return `${monthDay(start).split(' ')[0]} ${Number(start.slice(8))}–${Number(today.slice(8))}`;
   }
   return `${monthDay(start)}–${monthDay(today)}`;
-}
-
-function handleFor(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
-}
-
-function tierFor(rank: number): string {
-  if (rank === 1) return 'Champion';
-  if (rank <= 3) return 'Contender';
-  return 'Learner';
 }
 
 export default function LeaderboardScreen() {
@@ -82,19 +86,24 @@ export default function LeaderboardScreen() {
   const top = entries.slice(0, TOP_COUNT);
   const current = entries.find((entry) => entry.isCurrentUser) ?? null;
   const pinned = current && !top.some((entry) => entry.isCurrentUser) ? current : null;
-  const achievements = (badges.data ?? []).slice(0, 3);
+
+  // Profile derives its badge total from the full badge list; use the same
+  // source so the leaderboard never claims a smaller total than Profile.
+  const allBadges = badges.data ?? [];
+  const achievements = allBadges.slice(0, 3);
+  const earnedCount = allBadges.filter((badge) => Boolean(badge.earnedAt)).length;
+  const periodLabel = scope === 'weekly' ? 'Last 7 days' : 'Lifetime XP';
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
         title="Leaderboard"
         right={
-          <IconButton
-            icon={Info}
+          <HelpGuide
+            testID="leaderboard-help"
+            title="How rankings work"
             label="How rankings work"
-            onPress={() => {
-              // Ranking rules are also documented in DECISIONS.md.
-            }}
+            steps={LEADERBOARD_GUIDE}
           />
         }
       />
@@ -111,6 +120,7 @@ export default function LeaderboardScreen() {
         </View>
 
         <SegmentedControl
+          testID="leaderboard-segment"
           options={SCOPES}
           value={scope}
           onChange={setScope}
@@ -119,8 +129,8 @@ export default function LeaderboardScreen() {
 
         <View style={styles.sectionHead}>
           <Text variant="subtitle">Global student rankings</Text>
-          <Text variant="caption" color="textSecondary">
-            {scope === 'weekly' ? 'Last 7 days' : 'Lifetime XP'}
+          <Text testID="leaderboard-period" variant="caption" color="textSecondary">
+            {periodLabel}
           </Text>
         </View>
 
@@ -139,75 +149,118 @@ export default function LeaderboardScreen() {
             mascotLine="Finish a lesson or challenge and you'll show up here."
             title="No rankings yet"
             description="Complete a lesson or challenge to appear on the leaderboard."
+            actionLabel="Explore lessons"
+            onAction={() => router.replace('/(tabs)/learn')}
           />
         ) : (
-          <Card padded={false} style={styles.list}>
+          <Card padded={false} testID="leaderboard-list" style={styles.list}>
+            {entries.every((entry) => entry.xp === 0) ? (
+              <Text
+                testID="leaderboard-zero-xp"
+                variant="captionMedium"
+                color="textSecondary"
+                align="center"
+                style={styles.zeroXp}>
+                No XP earned yet this week
+              </Text>
+            ) : null}
             {top.map((entry, index) => (
-              <View key={`${entry.rank}-${entry.displayName}`}>
+              <View key={entry.rank}>
                 {index > 0 ? (
-                  <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                  <View
+                    testID={`leaderboard-divider-${entry.rank}`}
+                    style={styles.divider}
+                  />
                 ) : null}
-                <RankRow entry={entry} />
+                <RankRow entry={entry} scope={scope} />
               </View>
             ))}
             {pinned ? (
               <>
-                <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                <View testID="leaderboard-divider-pinned" style={styles.divider} />
                 <Text variant="label" color="textSecondary" style={styles.pinnedLabel}>
-                  Your position
+                  {`Your position · #${pinned.rank}`}
                 </Text>
-                <RankRow entry={pinned} />
+                <RankRow entry={pinned} scope={scope} />
               </>
             ) : null}
           </Card>
         )}
 
-        {achievements.length > 0 ? (
-          <View style={styles.achievements}>
-            <View style={styles.sectionHead}>
-              <Text variant="subtitle">Your achievements</Text>
-              <Text variant="caption" color="textSecondary">
-                {achievements.filter((badge) => badge.earnedAt).length} of {achievements.length} earned
-              </Text>
-            </View>
-            <View style={styles.badgeRow}>
-              {achievements.map((badge) => {
-                const Icon = badgeIcon(badge);
-                const earned = Boolean(badge.earnedAt);
-                return (
-                  <Card key={badge.id} tone={earned ? 'brand' : 'surface'} padded style={styles.badgeCard}>
-                    <BadgePop earned={earned} testID={`leaderboard-badge-${badge.id}`}>
-                      <View
-                        style={[
-                          styles.badgeIcon,
-                          {
-                            backgroundColor: earned ? colors.surface : colors.surfaceSecondary,
-                          },
-                        ]}>
-                        <Icon
-                          size={18}
-                          color={earned ? colors.brandPrimary : colors.textTertiary}
-                          strokeWidth={1.8}
-                        />
-                      </View>
-                    </BadgePop>
-                    <Text variant="captionMedium" numberOfLines={2} align="center">
-                      {badge.title}
-                    </Text>
-                    <View style={styles.badgeState}>
-                      {earned ? (
-                        <Check size={12} color={colors.success} strokeWidth={2.4} />
-                      ) : null}
-                      <Text variant="label" color={earned ? 'success' : 'textTertiary'}>
-                        {earned ? 'Earned' : 'Locked'}
-                      </Text>
-                    </View>
-                  </Card>
-                );
-              })}
-            </View>
+        <View style={styles.achievements}>
+          <View style={styles.sectionHead}>
+            <Text variant="subtitle">Your achievements</Text>
+            <Text variant="caption" color="textSecondary">
+              {`${earnedCount} of ${allBadges.length} earned`}
+            </Text>
           </View>
-        ) : null}
+          {achievements.length > 0 ? (
+            <>
+              <View style={styles.badgeRow}>
+                {achievements.map((badge, index) => {
+                  const Icon = badgeIcon(badge);
+                  const earned = Boolean(badge.earnedAt);
+                  return (
+                    <Card
+                      key={badge.id}
+                      testID={`leaderboard-achievement-${index + 1}`}
+                      tone={earned ? 'brand' : 'surface'}
+                      padded
+                      style={styles.badgeCard}>
+                      <View style={styles.badgeTile}>
+                        <BadgePop earned={earned} testID={`leaderboard-badge-${badge.id}`}>
+                          <View
+                            style={[
+                              styles.badgeIcon,
+                              {
+                                backgroundColor: earned ? colors.surface : colors.surfaceSecondary,
+                              },
+                            ]}>
+                            <Icon
+                              size={18}
+                              color={earned ? colors.brandPrimary : colors.textTertiary}
+                              strokeWidth={1.8}
+                            />
+                          </View>
+                        </BadgePop>
+                      </View>
+                      <Text variant="captionMedium" numberOfLines={2} align="center">
+                        {badge.title}
+                      </Text>
+                      <View style={styles.badgeState}>
+                        {earned ? (
+                          <Check size={12} color={colors.success} strokeWidth={2.4} />
+                        ) : (
+                          <Lock size={12} color={colors.textSecondary} strokeWidth={2.2} />
+                        )}
+                        <Text
+                          variant="caption"
+                          color={earned ? 'success' : 'textSecondary'}>
+                          {earned ? 'Earned' : 'Locked'}
+                        </Text>
+                      </View>
+                    </Card>
+                  );
+                })}
+              </View>
+              <View style={styles.badgeFooter}>
+                <Text variant="caption" color="textSecondary">
+                  {`Showing ${achievements.length} of ${allBadges.length}`}
+                </Text>
+                <Pressable
+                  testID="leaderboard-badges-view-all"
+                  accessibilityRole="button"
+                  accessibilityLabel="View all achievements"
+                  hitSlop={8}
+                  onPress={() => router.push('/(tabs)/profile')}>
+                  <Text variant="captionMedium" color="brandPrimary">
+                    View all
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          ) : null}
+        </View>
 
         <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
           Progress is personal. Every lesson is a win.
@@ -217,37 +270,89 @@ export default function LeaderboardScreen() {
   );
 }
 
-function RankRow({ entry }: { entry: LeaderboardEntry }) {
-  const { colors } = useTheme();
+function RankRow({ entry, scope }: { entry: LeaderboardEntry; scope: Leaderboard['scope'] }) {
+  const { colors, radii: themeRadii } = useTheme();
+  const tone = rankTone(entry.rank);
+  const subtitle = `Level ${levelForXp(entry.xp)} · ${entry.xp.toLocaleString('en-US')} XP ${
+    scope === 'weekly' ? 'this week' : 'all time'
+  }`;
 
   return (
     <View
+      testID={`leaderboard-row-${entry.rank}`}
       accessible
-      accessibilityLabel={`Rank ${entry.rank}, ${entry.displayName}, ${entry.xp} XP${
+      accessibilityLabel={`Rank ${entry.rank}, ${entry.displayName}${
         entry.isCurrentUser ? ', you' : ''
-      }`}
+      }, ${entry.xp} XP`}
       style={[
         styles.row,
-        entry.isCurrentUser
-          ? { backgroundColor: colors.brandPrimarySoft, borderColor: colors.brandPrimary }
-          : null,
+        entry.isCurrentUser ? { backgroundColor: colors.brandPrimarySoft } : null,
       ]}>
-      <Text variant="mono" color={entry.isCurrentUser ? 'brandPrimary' : 'textSecondary'} style={styles.rank}>
-        {entry.rank}
-      </Text>
-      <Avatar initials={entry.initials} size={34} />
-      <View style={styles.rowCopy}>
-        <Text variant="bodySmallMedium" numberOfLines={1}>
-          {entry.displayName}
-          {entry.isCurrentUser ? ' (you)' : ''}
-        </Text>
-        <Text variant="caption" color="textSecondary" numberOfLines={1}>
-          @{handleFor(entry.displayName)} · {tierFor(entry.rank)}
+      {entry.isCurrentUser ? (
+        <View
+          testID={`leaderboard-row-accent-${entry.rank}`}
+          style={[
+            styles.accent,
+            {
+              borderLeftColor: colors.brandPrimary,
+              borderTopLeftRadius: themeRadii.xl,
+              borderBottomLeftRadius: themeRadii.xl,
+            },
+          ]}
+        />
+      ) : null}
+      <View testID={`leaderboard-avatar-${entry.rank}`} style={styles.avatarWrap}>
+        <Avatar initials={entry.initials} size={40} />
+        <View
+          testID={`leaderboard-rank-${entry.rank}`}
+          style={[
+            styles.rankBadge,
+            {
+              backgroundColor: colors[tone.background],
+              borderColor: colors.surface,
+            },
+          ]}>
+          <Text
+            testID={`leaderboard-rank-label-${entry.rank}`}
+            variant="captionMedium"
+            color={tone.foreground}>
+            {entry.rank}
+          </Text>
+        </View>
+      </View>
+      <View testID={`leaderboard-row-copy-${entry.rank}`} style={styles.rowCopy}>
+        <View style={styles.nameLine}>
+          {entry.rank === 1 ? (
+            <Trophy
+              testID={`leaderboard-trophy-${entry.rank}`}
+              size={14}
+              color={colors.warning}
+              strokeWidth={2}
+            />
+          ) : null}
+          <Text
+            testID={`leaderboard-row-name-${entry.rank}`}
+            variant="bodySmallMedium"
+            numberOfLines={1}
+            ellipsizeMode="tail"
+            style={styles.name}>
+            {entry.displayName}
+            {entry.isCurrentUser ? ' (you)' : ''}
+          </Text>
+        </View>
+        <Text variant="caption" color="textSecondary" numberOfLines={1} ellipsizeMode="tail">
+          {subtitle}
         </Text>
       </View>
-      <View style={styles.xp}>
-        <Text variant="mono">{entry.xp.toLocaleString('en-US')}</Text>
-        <Text variant="label" color="textTertiary">
+      <View testID={`leaderboard-xp-${entry.rank}`} style={styles.xp}>
+        <Text
+          testID={`leaderboard-xp-value-${entry.rank}`}
+          variant="monoMd"
+          numberOfLines={1}
+          style={{ color: colors.textPrimary, fontVariant: ['tabular-nums'] }}>
+          {entry.xp.toLocaleString('en-US')}
+        </Text>
+        <Text testID={`leaderboard-xp-unit-${entry.rank}`} variant="caption" color="textSecondary">
           XP
         </Text>
       </View>
@@ -256,39 +361,72 @@ function RankRow({ entry }: { entry: LeaderboardEntry }) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 14 },
-  intro: { gap: 6 },
+  content: {
+    paddingHorizontal: spacing['2xl'],
+    paddingTop: spacing.lg,
+    paddingBottom: spacing['3xl'],
+    gap: spacing.lg,
+  },
+  intro: { gap: spacing.sm },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: spacing.sm,
   },
   list: { overflow: 'hidden' },
-  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
+  zeroXp: { paddingVertical: spacing.md },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    gap: spacing.md,
+    minHeight: 60,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
-  rank: { width: 22, textAlign: 'center', fontSize: 13 },
-  rowCopy: { flex: 1, gap: 1 },
-  xp: { alignItems: 'flex-end', gap: 1 },
-  pinnedLabel: { paddingHorizontal: 14, paddingTop: 10 },
-  achievements: { gap: 10 },
-  badgeRow: { flexDirection: 'row', gap: 8 },
-  badgeCard: { flex: 1, gap: 8, alignItems: 'center', padding: 12 },
-  badgeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
+  accent: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 2,
+    borderLeftWidth: 2,
+  },
+  avatarWrap: { width: 40, height: 40, position: 'relative' },
+  rankBadge: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeState: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  footer: { marginTop: 4 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  name: { flexShrink: 1 },
+  rowCopy: { flex: 1, minWidth: 0, gap: 1 },
+  xp: { flexShrink: 0, alignItems: 'flex-end', gap: 1 },
+  pinnedLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+  achievements: { gap: spacing.md },
+  badgeRow: { flexDirection: 'row', gap: spacing.sm },
+  badgeCard: { flex: 1, gap: spacing.sm, alignItems: 'center', padding: spacing.md },
+  badgeTile: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  badgeIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeState: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  badgeFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  footer: { marginTop: spacing.xs },
 });

@@ -12,6 +12,7 @@ export {
   EXERCISE_GUIDE,
   FirstRunGuideCard,
   HelpGuide,
+  LEADERBOARD_GUIDE,
   QUIZ_GUIDE,
   type GuideStep,
   type HelpGuideProps,

@@ -1,5 +1,5 @@
 import { ShieldCheck } from 'lucide-react-native';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Circle, Path, Svg } from 'react-native-svg';
 
 import { useTheme } from '@/theme';
@@ -84,6 +84,10 @@ const styles = StyleSheet.create({
 /**
  * Original CodeBro mark: a shield containing angle brackets and a slash, with
  * a single accent dot. The geometry is shared with assets/brand/*.svg.
+ *
+ * react-native-svg forwards `accessible` straight to the DOM on web, where
+ * React rejects a boolean value for that non-boolean attribute, so the native
+ * accessibility flag is applied only off web. accessibilityRole/Label remain.
  */
 export function CodeBroMark({
   size = 40,
@@ -105,7 +109,7 @@ export function CodeBroMark({
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      accessible={Boolean(label)}
+      accessible={Platform.OS === 'web' ? undefined : label ? true : undefined}
       accessibilityRole={label ? 'image' : undefined}
       accessibilityLabel={label}>
       <Path
@@ -144,7 +148,7 @@ export function BroMascot({
       width={size}
       height={size}
       viewBox="0 0 100 100"
-      accessible={Boolean(label)}
+      accessible={Platform.OS === 'web' ? undefined : label ? true : undefined}
       accessibilityRole={label ? 'image' : undefined}
       accessibilityLabel={label}>
       <Path

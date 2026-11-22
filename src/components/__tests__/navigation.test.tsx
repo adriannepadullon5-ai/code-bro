@@ -1,12 +1,23 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { ReactElement } from 'react';
+import { Platform, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
-import { DrawerNavigation, NavChromeProvider, TopNavigation } from '@/components/navigation';
+import {
+  DrawerNavigation,
+  NAV_ICONS,
+  NAV_ICON_SIZE,
+  NAV_ICON_STROKE_WIDTH,
+  NAV_ITEM_ICON_BOX,
+  NavChromeProvider,
+  NavItem,
+  TopNavigation,
+} from '@/components/navigation';
 import { ScreenHeader } from '@/components/ui';
 import { ThemeProvider } from '@/theme';
 
 const mockConfirm = jest.fn();
+const mockIconProps: Record<string, Record<string, unknown>> = {};
 
 jest.mock('expo-router', () => {
   const React = jest.requireActual('react') as typeof import('react');
@@ -43,23 +54,31 @@ jest.mock('react-native-reanimated', () => {
 });
 
 jest.mock('lucide-react-native', () => {
-  const empty = () => null;
+  const React = jest.requireActual('react') as typeof import('react');
+  const { View } = jest.requireActual('react-native') as typeof import('react-native');
+  // Render a stand-in with the icon's testID so the native geometry assertions
+  // can inspect size/strokeWidth without needing a native SVG implementation.
+  const icon = (props: Record<string, unknown>) => {
+    const id = typeof props.testID === 'string' ? props.testID : 'unknown';
+    mockIconProps[id] = props;
+    return React.createElement(View as never, { testID: id } as never);
+  };
   return {
-    ArrowLeft: empty,
-    ArrowRight: empty,
-    BookOpen: empty,
-    ChevronDown: empty,
-    FileText: empty,
-    Flame: empty,
-    House: empty,
-    LayoutDashboard: empty,
-    LogOut: empty,
-    Menu: empty,
-    Settings2: empty,
-    ShieldCheck: empty,
-    Trophy: empty,
-    UserRound: empty,
-    Users: empty,
+    ArrowLeft: icon,
+    ArrowRight: icon,
+    BookOpen: icon,
+    ChevronDown: icon,
+    FileText: icon,
+    Flame: icon,
+    House: icon,
+    LayoutDashboard: icon,
+    LogOut: icon,
+    Menu: icon,
+    Settings2: icon,
+    ShieldCheck: icon,
+    Trophy: icon,
+    UserRound: icon,
+    Users: icon,
   };
 });
 
@@ -68,6 +87,11 @@ jest.mock('@/lib/confirm', () => ({
     mockConfirm(options);
     options.onConfirm();
   },
+}));
+
+// Fixed insets make the edge-to-edge padding assertions deterministic in Jest.
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 32, right: 8, bottom: 24, left: 4 }),
 }));
 
 const profile = { displayName: 'Maya Chen', level: 4, xp: 620 };
@@ -277,5 +301,189 @@ describe('web top bar', () => {
       />,
     );
     expect(find(renderer, 'top-nav-link-admin').props.href).toBe('/admin');
+  });
+});
+
+function styleOf(node: ReturnType<ReturnType<typeof render>['root']['find']>) {
+  return (StyleSheet.flatten(node.props.style) ?? {}) as Record<string, unknown>;
+}
+
+function verticalOffset(style: Record<string, unknown>) {
+  const value = (key: string) => (typeof style[key] === 'number' ? (style[key] as number) : 0);
+  return value('top') - value('bottom') + value('marginTop') - value('marginBottom');
+}
+
+function withAndroid<T>(run: () => T): T {
+  const original = Platform.OS;
+  jest.replaceProperty(Platform, 'OS', 'android');
+  try {
+    return run();
+  } finally {
+    jest.replaceProperty(Platform, 'OS', original);
+  }
+}
+
+describe('shared nav item geometry', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(mockIconProps)) delete mockIconProps[key];
+  });
+
+  const renderer = render(
+    <DrawerNavigation
+      open
+      isAdmin={false}
+      profile={profile}
+      pathname="/challenges"
+      onOpen={jest.fn()}
+      onClose={jest.fn()}
+      onSignOut={jest.fn()}
+    />,
+  );
+
+  it('gives the icon box and label a shared centreline and a real gap', () => {
+    const item = find(renderer, 'nav-item-challenges');
+    const iconBox = find(renderer, 'nav-item-challenges-icon');
+    const label = find(renderer, 'nav-item-challenges-label');
+    const row = styleOf(item);
+    const box = styleOf(iconBox);
+    const text = styleOf(label);
+
+    expect(row.flexDirection).toBe('row');
+    expect(row.alignItems).toBe('center');
+    expect(Number(row.gap)).toBeGreaterThanOrEqual(12);
+    expect(Number(row.gap)).toBeLessThanOrEqual(16);
+    expect(box.width).toBe(24);
+    expect(box.height).toBe(24);
+    // Neither child offsets itself vertically, so 'center' puts both centres
+    // on the same line even when the platform font scale grows the label.
+    expect(verticalOffset(box)).toBe(verticalOffset(text));
+    expect(label.props.numberOfLines).toBe(1);
+    expect(text.flexShrink).toBeTruthy();
+  });
+
+  it('uses predictable Android text metrics and a full-size 24px glyph', () => {
+    withAndroid(() => {
+      const android = render(
+        <DrawerNavigation
+          open
+          isAdmin={false}
+          profile={profile}
+          pathname="/challenges"
+          onOpen={jest.fn()}
+          onClose={jest.fn()}
+          onSignOut={jest.fn()}
+        />,
+      );
+      const text = styleOf(find(android, 'nav-item-challenges-label'));
+      const labelBox = styleOf(find(android, 'nav-item-challenges-label-box'));
+      const iconBox = styleOf(find(android, 'nav-item-challenges-icon'));
+
+      expect(text.includeFontPadding).toBe(false);
+      expect(text.textAlignVertical).toBe('center');
+      expect(Number(text.lineHeight)).toBe(20);
+      expect(Number(text.height)).toBe(NAV_ITEM_ICON_BOX);
+      expect(Number(labelBox.height)).toBe(NAV_ITEM_ICON_BOX);
+      expect(labelBox.justifyContent).toBe('center');
+      expect(labelBox.alignItems).toBe('flex-start');
+      expect(Number(iconBox.height)).toBe(NAV_ITEM_ICON_BOX);
+      expect(iconBox.alignItems).toBe('center');
+      expect(iconBox.justifyContent).toBe('center');
+      expect(iconBox.overflow).not.toBe('hidden');
+      expect(verticalOffset(iconBox)).toBe(0);
+      expect(verticalOffset(labelBox)).toBe(0);
+      expect(verticalOffset(text)).toBe(0);
+      expect(verticalOffset(iconBox)).toBe(verticalOffset(text));
+
+      const glyph = mockIconProps['nav-item-challenges-glyph'];
+      expect(glyph).toBeDefined();
+      expect(glyph.size).toBe(NAV_ICON_SIZE);
+      expect(glyph.strokeWidth).toBe(NAV_ICON_STROKE_WIDTH);
+      expect(glyph.style).toBeUndefined();
+    });
+  });
+
+  it('centres the drawer header labels with the same Android text metrics', () => {
+    withAndroid(() => {
+      const android = render(
+        <DrawerNavigation
+          open
+          isAdmin={false}
+          profile={profile}
+          pathname="/home"
+          onOpen={jest.fn()}
+          onClose={jest.fn()}
+          onSignOut={jest.fn()}
+        />,
+      );
+
+      for (const id of ['nav-profile-name', 'nav-profile-level']) {
+        const text = styleOf(find(android, id));
+        const box = styleOf(find(android, `${id}-box`));
+
+        expect(text.includeFontPadding).toBe(false);
+        expect(text.textAlignVertical).toBe('center');
+        expect(Number(text.lineHeight)).toBe(20);
+        expect(Number(text.height)).toBe(NAV_ITEM_ICON_BOX);
+        expect(Number(box.height)).toBe(NAV_ITEM_ICON_BOX);
+        expect(box.justifyContent).toBe('center');
+        expect(verticalOffset(box)).toBe(verticalOffset(text));
+      }
+    });
+  });
+
+  it('outlines the icon and label boxes in the debug rows', () => {
+    const debug = render(
+      <NavItem icon={NAV_ICONS.home} label="Home" testID="debug-nav-item" debugOutlines />,
+    );
+
+    expect(styleOf(find(debug, 'debug-nav-item-icon')).borderWidth).toBe(1);
+    expect(styleOf(find(debug, 'debug-nav-item-label-box')).borderWidth).toBe(1);
+  });
+
+  it('uses one 48px pill radius for the selected row', () => {
+    const row = styleOf(find(renderer, 'nav-item-challenges'));
+
+    expect(row.minHeight).toBe(48);
+    expect(row.height).toBe(48);
+    expect(row.borderRadius).toBe(24);
+    expect(row.paddingHorizontal).toBe(16);
+    expect(row.backgroundColor).toBeTruthy();
+  });
+
+  it('pads drawer content by safe-area insets while the panel stays full bleed', () => {
+    const panel = styleOf(find(renderer, 'nav-drawer'));
+
+    expect(panel.top).toBe(0);
+    expect(panel.bottom).toBe(0);
+    expect(panel.backgroundColor).toBeTruthy();
+    expect(panel.paddingTop).toBe(32 + 16);
+    expect(panel.paddingBottom).toBe(24 + 16);
+    expect(panel.paddingLeft).toBe(4 + 16);
+    expect(panel.paddingRight).toBe(8 + 16);
+  });
+
+  it('shows an avatar, name and level in the drawer header', () => {
+    expect(find(renderer, 'nav-profile-avatar')).toBeTruthy();
+    expect(renderer.root.findAllByProps({ initials: 'M' }).length).toBeGreaterThan(0);
+    expect(find(renderer, 'nav-profile-name').props.children).toBe('Maya Chen');
+    expect(find(renderer, 'nav-profile-level').props.children).toBe('Level 4 · 620 XP');
+  });
+
+  it('uses the shared item in the web overflow menu and admin entries', () => {
+    const web = render(
+      <TopNavigation
+        isAdmin
+        profile={profile}
+        pathname="/home"
+        width={768}
+        onSignOut={jest.fn()}
+      />,
+    );
+    press(web, 'top-nav-overflow');
+
+    for (const id of ['top-nav-menu-leaderboard', 'top-nav-link-admin']) {
+      expect(find(web, `${id}-icon`)).toBeTruthy();
+      expect(find(web, `${id}-label`).props.numberOfLines).toBe(1);
+    }
   });
 });

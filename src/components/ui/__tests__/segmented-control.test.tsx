@@ -87,4 +87,29 @@ describe('shared SegmentedControl responsive layout', () => {
     expect(selected.backgroundColor).not.toBe(unselected.backgroundColor);
     expect(selected.height).toBeUndefined();
   });
+
+  it('matches the selected pill radius to the container and marks selection beyond colour', () => {
+    const renderer = renderControl();
+    const group = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radiogroup')[0];
+    const segments = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radio');
+    const groupStyle = flattenStyle(group);
+    const selected = flattenStyle(segments[0]);
+    const unselected = flattenStyle(segments[1]);
+
+    expect(selected.borderRadius).toBe(groupStyle.borderRadius);
+    expect(unselected.borderRadius).toBe(groupStyle.borderRadius);
+    expect(segments[0].props.accessibilityState).toEqual({ selected: true });
+    expect(segments[1].props.accessibilityState).toEqual({ selected: false });
+
+    expect(
+      segments[0]
+        .findAllByProps({ testID: 'segmented-indicator-all' })
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(1);
+    expect(
+      segments[1]
+        .findAllByProps({ testID: 'segmented-indicator-in_progress' })
+        .filter((node) => typeof node.type === 'string'),
+    ).toHaveLength(0);
+  });
 });

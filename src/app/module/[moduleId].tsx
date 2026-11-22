@@ -112,14 +112,10 @@ export default function ModuleDetailScreen() {
                 : 'current';
           const lockedReason = lesson.isLocked ? lessonLockReason(lessons, lesson) : null;
 
+          // One interactive element per row. Card is a plain View here so the
+          // outer Pressable (or the locked row's View) is the only button on web.
           const row = (
-            <Card
-              tone="surface"
-              padded={false}
-              onPress={state === 'locked' ? undefined : () => router.push(`/lesson/${lesson.id}`)}
-              style={styles.lessonCard}
-              accessibilityLabel={lesson.title}
-              testID={`lesson-row-${lesson.id}`}>
+            <Card tone="surface" padded={false} style={styles.lessonCard}>
               <View style={styles.lessonRow}>
                 <View style={styles.lessonIcon}>
                   {state === 'completed' ? (
@@ -144,7 +140,7 @@ export default function ModuleDetailScreen() {
 
           if (state === 'locked') {
             return (
-              <View key={lesson.id} style={styles.lessonItem}>
+              <View key={lesson.id} testID={`lesson-row-${lesson.id}`} style={styles.lessonItem}>
                 {row}
               </View>
             );
@@ -153,6 +149,7 @@ export default function ModuleDetailScreen() {
           return (
             <Pressable
               key={lesson.id}
+              testID={`lesson-row-${lesson.id}`}
               accessibilityRole="button"
               accessibilityLabel={`${lesson.title}, ${state}`}
               onPress={() => router.push(`/lesson/${lesson.id}`)}

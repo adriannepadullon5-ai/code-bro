@@ -73,17 +73,40 @@ export default function StreakScreen() {
           }}
         />
       ) : summary.streakCurrent === 0 && summary.weekCompleted === 0 ? (
-        <EmptyState
-          mascotLine="Everyone starts somewhere. One short lesson today starts your streak."
-          title="Your streak starts today"
-          description="Finish one short lesson each day to build a streak. Miss a day and it resets."
-          actionLabel="Start a lesson"
-          onAction={() => router.replace('/(tabs)/learn')}
-        />
+        <View style={styles.emptyWrap}>
+          <StreakWeekCard summary={summary} />
+          <EmptyState
+            mascotLine="Everyone starts somewhere. One short lesson today starts your streak."
+            title="Your streak starts today"
+            description="Finish one short lesson each day to build a streak. Miss a day and it resets."
+            actionLabel="Start a lesson"
+            onAction={() => router.replace('/(tabs)/learn')}
+          />
+        </View>
       ) : (
         <StreakContent summary={summary} onContinue={() => router.replace('/(tabs)/learn')} />
       )}
     </Screen>
+  );
+}
+
+function StreakWeekCard({ summary }: { summary: StreakSummary }) {
+  const todayLabel =
+    summary.weekDays.find((day) => day.isToday)?.label ?? summary.weekDays[0]?.label ?? '';
+
+  return (
+    <Card padded style={styles.weekCard}>
+      <View style={styles.cardHead}>
+        <Text variant="subtitle">This week</Text>
+        <Text variant="caption" color="textSecondary">
+          Mon–Sun
+        </Text>
+      </View>
+      <StreakWeek days={summary.weekDays} circleSize={36} style={styles.weekRow} />
+      <Text variant="caption" color="textSecondary">
+        ✓ {summary.weekCompleted} of 7 days complete · Today: {todayLabel}
+      </Text>
+    </Card>
   );
 }
 
@@ -101,8 +124,6 @@ function StreakContent({
     const span = Math.max(1, next - base);
     const progress = Math.min(1, Math.max(0, (summary.streakCurrent - base) / span));
     const remaining = Math.max(0, next - summary.streakCurrent);
-    const todayLabel =
-      summary.weekDays.find((day) => day.isToday)?.label ?? summary.weekDays[0]?.label ?? '';
 
     return (
       <ScrollView
@@ -128,22 +149,7 @@ function StreakContent({
           </View>
         </Card>
 
-        <Card padded style={styles.weekCard}>
-          <View style={styles.cardHead}>
-            <Text variant="subtitle">This week</Text>
-            <Text variant="caption" color="textSecondary">
-              Mon–Sun
-            </Text>
-          </View>
-          <StreakWeek
-            days={summary.weekDays}
-            circleSize={36}
-            style={styles.weekRow}
-          />
-          <Text variant="caption" color="textSecondary">
-            ✓ {summary.weekCompleted} of 7 days complete · Today: {todayLabel}
-          </Text>
-        </Card>
+        <StreakWeekCard summary={summary} />
 
         <View style={styles.sectionHead}>
           <Text variant="title">Milestones</Text>
@@ -213,6 +219,13 @@ function StreakContent({
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 14 },
+  emptyWrap: {
+    flex: 1,
+    gap: 14,
+    paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 32,
+  },
   hero: { gap: 6, alignItems: 'flex-start' },
   flame: {
     width: 52,

@@ -16,6 +16,7 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel?: string;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -24,12 +25,17 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  testID,
   style,
 }: SegmentedControlProps<T>) {
   const { colors, radii } = useTheme();
+  const groupTestID = testID ?? 'segmented-control';
+  const optionTestID = (option: T) =>
+    testID ? `${testID}-${option}` : `segmented-option-${option}`;
 
   return (
     <View
+      testID={groupTestID}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
       style={[
@@ -43,6 +49,7 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={option.value}
+            testID={optionTestID(option.value)}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
@@ -50,7 +57,7 @@ export function SegmentedControl<T extends string>({
             style={[
               styles.option,
               {
-                borderRadius: radii.sm,
+                borderRadius: radii.md,
                 backgroundColor: selected ? colors.surface : 'transparent',
               },
             ]}>
@@ -67,6 +74,12 @@ export function SegmentedControl<T extends string>({
               style={{ color: selected ? colors.textPrimary : colors.textSecondary }}>
               {option.label}
             </Text>
+            {selected ? (
+              <View
+                testID={`segmented-indicator-${option.value}`}
+                style={[styles.indicator, { backgroundColor: colors.brandPrimary }]}
+              />
+            ) : null}
           </Pressable>
         );
       })}
@@ -90,5 +103,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 8,
+  },
+  // Shape reinforces selection without relying on colour alone.
+  indicator: {
+    position: 'absolute',
+    bottom: 6,
+    width: 24,
+    height: 2,
+    borderRadius: 1,
   },
 });

@@ -17,7 +17,7 @@ export function Avatar({ initials, size, style, accessibilityLabel }: AvatarProp
 
   return (
     <View
-      accessible={Boolean(accessibilityLabel)}
+      accessible={accessibilityLabel ? true : undefined}
       accessibilityLabel={accessibilityLabel}
       style={[
         styles.base,

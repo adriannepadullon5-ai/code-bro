@@ -226,14 +226,11 @@ function LearnModuleCard({
   const openable = module.isLocked ? false : Boolean(onOpen);
   const progress = module.lessonCount > 0 ? module.completedLessons / module.lessonCount : 0;
 
+  // One interactive element per card. react-native-web renders Pressable as a
+  // <button>, so a pressable Card inside this Pressable would nest <button>s
+  // on web. Card stays a plain View; this wrapper owns the press and labels.
   const card = (
-    <Card
-      tone={module.isLocked ? 'surface' : 'secondary'}
-      padded={false}
-      onPress={openable ? onOpen : undefined}
-      accessibilityLabel={module.title}
-      style={styles.card}
-      testID={`module-card-${module.id}`}>
+    <Card tone={module.isLocked ? 'surface' : 'secondary'} padded={false} style={styles.card}>
       <View style={[styles.cardInner, { padding: 14 }]}>
         <View style={styles.cardRow}>
           <ModuleIcon name={module.icon} size={34} />
@@ -266,6 +263,7 @@ function LearnModuleCard({
 
   return (
     <Pressable
+      testID={`module-card-${module.id}`}
       accessibilityRole="button"
       accessibilityLabel={module.isCompleted ? `${module.title} module completed` : module.title}
       onPress={onOpen}

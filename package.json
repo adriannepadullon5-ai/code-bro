@@ -58,7 +58,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:ci": "jest --ci --coverage"
+    "test:ci": "jest --ci --coverage",
+    "check:web-console": "node scripts/check-web-console.mjs"
   },
   "private": true
 }

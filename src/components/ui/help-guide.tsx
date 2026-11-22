@@ -35,6 +35,21 @@ export const EXERCISE_GUIDE: readonly GuideStep[] = [
   { title: 'Practise again', body: 'Completed exercises stay open. Extra XP is only awarded once.' },
 ];
 
+export const LEADERBOARD_GUIDE: readonly GuideStep[] = [
+  {
+    title: 'Weekly window',
+    body: 'Weekly rankings use XP earned in the last seven days. All-time uses every XP event.',
+  },
+  {
+    title: 'XP comes from learning',
+    body: 'Lessons, quizzes and challenges earn XP. Hint costs can lower your weekly total.',
+  },
+  {
+    title: 'Find your place',
+    body: 'The top eight are listed first. If you are outside them, your position is pinned below.',
+  },
+];
+
 export type HelpGuideProps = {
   steps: readonly GuideStep[];
   title?: string;

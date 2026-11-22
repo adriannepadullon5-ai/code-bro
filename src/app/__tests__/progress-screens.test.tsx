@@ -9,8 +9,10 @@ import ChallengeScreen from '@/app/challenge/[challengeId]';
 import ChallengesScreen from '@/app/(tabs)/challenges';
 import HomeScreen from '@/app/(tabs)/home';
 import ProfileScreen from '@/app/(tabs)/profile';
+import StreakScreen from '@/app/(tabs)/streak';
 import { useProgress } from '@/hooks/use-progress';
 import { useChallenge, useChallenges } from '@/hooks/use-challenges';
+import { buildStreakWeek } from '@/lib/streak';
 import { ThemeProvider } from '@/theme';
 import type { Challenge, ChallengeDetail, ProgressSnapshot } from '@/types';
 
@@ -219,6 +221,50 @@ describe('progress screens share one source of truth', () => {
     const challenges = renderScreen(ChallengesScreen);
     expect(challenges).toContain('1 / 10');
     expect(challenges).toContain('Completed');
+  });
+
+  it('shows all seven week marks before any learning activity exists', () => {
+    const base = snapshot();
+    mockUseProgress.mockReturnValue({
+      data: {
+        ...base,
+        streakCurrent: 0,
+        weekCompleted: 0,
+        activityDays: [],
+        weekDays: buildStreakWeek([], '2026-11-20').weekDays,
+      },
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useProgress>);
+
+    const streak = renderScreen(StreakScreen);
+    expect(streak).toContain('Your streak starts today');
+    expect(streak).toContain('Mon, not completed');
+    expect(streak).toContain('Sun, not completed');
+  });
+
+  it('marks days with completed learning activity', () => {
+    const base = snapshot();
+    const activeDays = ['2026-11-19', '2026-11-20'];
+    mockUseProgress.mockReturnValue({
+      data: {
+        ...base,
+        streakCurrent: 2,
+        weekCompleted: 2,
+        activityDays: activeDays,
+        weekDays: buildStreakWeek(activeDays, '2026-11-20').weekDays,
+      },
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useProgress>);
+
+    const streak = renderScreen(StreakScreen);
+    expect(streak).toContain('Thu, completed');
+    expect(streak).toContain('Fri, completed');
   });
 
   it('opens a solved challenge as a read-only review without an answer input', () => {

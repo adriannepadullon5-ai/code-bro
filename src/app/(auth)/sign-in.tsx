@@ -112,19 +112,27 @@ export default function SignInScreen() {
           error={fieldErrors.password}
         />
 
-        <View style={styles.passwordRow}>
+        <View testID="password-row" style={styles.passwordRow}>
           <Checkbox
+            testID="remember-checkbox"
             checked={rememberMe}
             onChange={setRememberMe}
             label="Remember me"
             accessibilityLabel="Remember my email address"
+            style={styles.rememberCheckbox}
           />
           <Pressable
+            testID="forgot-password-link"
             accessibilityRole="link"
             accessibilityLabel="Forgot password"
             onPress={() => router.push('/(auth)/forgot-password')}
-            hitSlop={8}>
-            <Text variant="bodySmallMedium" style={{ color: colors.brandPrimary }}>
+            hitSlop={8}
+            style={styles.forgotLink}>
+            <Text
+              testID="forgot-password-label"
+              variant="bodySmallMedium"
+              numberOfLines={1}
+              style={{ color: colors.brandPrimary }}>
               Forgot password?
             </Text>
           </Pressable>
@@ -195,7 +203,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // On narrow phones the checkbox label must never squeeze the reset link
+    // into a clipped sliver; let the row wrap instead.
+    flexWrap: 'wrap',
     gap: 12,
+  },
+  rememberCheckbox: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  forgotLink: {
+    flexShrink: 0,
+    paddingVertical: 4,
   },
   errorCard: {
     paddingVertical: 10,

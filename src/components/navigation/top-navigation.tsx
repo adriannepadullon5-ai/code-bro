@@ -13,6 +13,7 @@ import {
 } from '@/lib/navigation-config';
 import { useTheme } from '@/theme';
 
+import { NAV_ICONS, NavItem } from './nav-item';
 import type { NavProfile } from './types';
 
 export type TopNavigationProps = {
@@ -119,7 +120,23 @@ export function TopNavigation({
         </Link>
 
         <View style={styles.links} accessibilityLabel="Main links">
-          {inline.map((item) => link(item, `top-nav-link-${item.id}`))}
+          {inline.map((item) =>
+            item.adminOnly ? (
+              <NavItem
+                key={item.id}
+                icon={NAV_ICONS[item.icon]}
+                label={item.label}
+                testID={`top-nav-link-${item.id}`}
+                href={item.href}
+                selected={isActive(item)}
+                onFocus={() => setFocused(item.id)}
+                onBlur={() => setFocused(null)}
+                style={focusStyle(item.id)}
+              />
+            ) : (
+              link(item, `top-nav-link-${item.id}`)
+            ),
+          )}
           {overflow.length > 0 ? (
             <View>
               <Pressable
@@ -148,7 +165,19 @@ export function TopNavigation({
                       borderColor: colors.border,
                     },
                   ]}>
-                  {overflow.map((item) => link(item, `top-nav-menu-${item.id}`))}
+                  {overflow.map((item) => (
+                    <NavItem
+                      key={item.id}
+                      icon={NAV_ICONS[item.icon]}
+                      label={item.label}
+                      testID={`top-nav-menu-${item.id}`}
+                      href={item.href}
+                      selected={isActive(item)}
+                      onFocus={() => setFocused(item.id)}
+                      onBlur={() => setFocused(null)}
+                      style={focusStyle(item.id)}
+                    />
+                  ))}
                 </View>
               ) : null}
             </View>
@@ -187,26 +216,19 @@ export function TopNavigation({
               <Text variant="caption" color="textSecondary" style={styles.menuHeading}>
                 {`Level ${profile?.level ?? 1} · ${profile?.xp ?? 0} XP`}
               </Text>
-              <Link
-                href="/settings"
+              <NavItem
+                icon={Settings2}
+                label="Settings"
                 testID="top-nav-menu-settings"
-                accessibilityRole="link"
-                accessibilityLabel="Settings"
-                style={styles.menuItem}>
-                <Settings2 size={16} color={colors.textPrimary} />
-                <Text variant="bodySmall">Settings</Text>
-              </Link>
-              <Pressable
+                href="/settings"
+              />
+              <NavItem
+                icon={LogOut}
+                label="Sign out"
                 testID="top-nav-menu-sign-out"
-                accessibilityRole="button"
-                accessibilityLabel="Sign out"
+                tone="danger"
                 onPress={handleSignOut}
-                style={styles.menuItem}>
-                <LogOut size={16} color={colors.danger} />
-                <Text variant="bodySmall" style={{ color: colors.danger }}>
-                  Sign out
-                </Text>
-              </Pressable>
+              />
             </View>
           ) : null}
         </View>

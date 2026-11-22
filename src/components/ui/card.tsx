@@ -62,7 +62,7 @@ export function Card({
   if (!onPress) {
     return (
       <View
-        accessible={Boolean(accessibilityLabel)}
+        accessible={accessibilityLabel ? true : undefined}
         accessibilityLabel={accessibilityLabel}
         testID={testID}
         style={baseStyle}>

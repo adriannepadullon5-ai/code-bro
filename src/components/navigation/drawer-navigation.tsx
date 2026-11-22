@@ -1,23 +1,9 @@
-import { Link } from 'expo-router';
-import {
-  BookOpen,
-  FileText,
-  Flame,
-  House,
-  LayoutDashboard,
-  LogOut,
-  Settings2,
-  ShieldCheck,
-  Trophy,
-  UserRound,
-  Users,
-  type LucideIcon,
-} from 'lucide-react-native';
 import { useMemo } from 'react';
 import { PanResponder, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CodeBroMark, Wordmark } from '@/components/brand';
-import { Text } from '@/components/ui/text';
+import { Avatar, Text } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import {
   isDrawerGestureAllowed,
@@ -26,21 +12,14 @@ import {
 } from '@/lib/navigation-config';
 import { useTheme } from '@/theme';
 
+import {
+  NAV_ICONS,
+  NAV_ITEM_ICON_BOX,
+  NAV_TEXT_LINE_HEIGHT,
+  NavItem,
+  navAndroidTextStyle,
+} from './nav-item';
 import type { NavProfile } from './types';
-
-const ICONS: Record<string, LucideIcon> = {
-  home: House,
-  learn: BookOpen,
-  challenges: ShieldCheck,
-  leaderboard: Trophy,
-  streak: Flame,
-  profile: UserRound,
-  settings: Settings2,
-  signOut: LogOut,
-  admin: LayoutDashboard,
-  users: Users,
-  content: FileText,
-};
 
 export type DrawerNavigationProps = {
   open: boolean;
@@ -66,9 +45,11 @@ export function DrawerNavigation({
   onClose,
   onSignOut,
 }: DrawerNavigationProps) {
-  const { colors, radii, sizes } = useTheme();
+  const { colors, sizes } = useTheme();
+  const insets = useSafeAreaInsets();
   const destinations = navigationDestinations(isAdmin);
   const gestureAllowed = isDrawerGestureAllowed(pathname);
+  const displayName = profile?.displayName?.trim() || 'Learner';
 
   const panHandlers = useMemo(
     () =>
@@ -94,47 +75,32 @@ export function DrawerNavigation({
   };
 
   const renderItem = (item: NavDestination) => {
-    const Icon = ICONS[item.icon] ?? House;
     const active = item.href ? pathname === item.href || pathname.startsWith(`${item.href}/`) : false;
-    const label = active ? `${item.label}, current page, selected` : item.label;
-    const content = (
-      <>
-        <Icon size={sizes.icon} color={active ? colors.navActive : colors.navInactive} strokeWidth={1.9} />
-        <Text
-          variant="bodyMedium"
-          style={{ color: active ? colors.navActive : colors.textPrimary }}>
-          {item.label}
-        </Text>
-      </>
-    );
-    const style = [styles.item, { backgroundColor: active ? colors.brandPrimarySoft : 'transparent' }];
 
     if (item.action === 'signOut') {
       return (
-        <Pressable
+        <NavItem
           key={item.id}
+          icon={NAV_ICONS.signOut}
+          label={item.label}
           testID="nav-sign-out"
-          accessibilityRole="button"
-          accessibilityLabel="Sign out"
+          tone="danger"
           onPress={handleSignOut}
-          style={[style, styles.signOut]}>
-          {content}
-        </Pressable>
+          style={styles.signOut}
+        />
       );
     }
 
     return (
-      <Link
+      <NavItem
         key={item.id}
-        href={item.href ?? '/home'}
+        icon={NAV_ICONS[item.icon]}
+        label={item.label}
         testID={`nav-item-${item.id}`}
-        accessibilityRole="link"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: active }}
+        href={item.href ?? '/home'}
+        selected={active}
         onPress={onClose}
-        style={style}>
-        {content}
-      </Link>
+      />
     );
   };
 
@@ -163,7 +129,12 @@ export function DrawerNavigation({
               {
                 backgroundColor: colors.surface,
                 borderRightColor: colors.border,
-                paddingHorizontal: sizes.screenPadding,
+                // The panel itself is full bleed; only its content respects
+                // the status bar, navigation bar and display cutouts.
+                paddingTop: insets.top + 16,
+                paddingBottom: insets.bottom + 16,
+                paddingLeft: insets.left + 16,
+                paddingRight: insets.right + 16,
               },
             ]}>
             <View style={styles.brand}>
@@ -172,11 +143,39 @@ export function DrawerNavigation({
             </View>
             <View
               testID="nav-profile-summary"
-              style={[styles.summary, { borderBottomColor: colors.border, borderRadius: radii.md }]}>
-              <Text variant="subtitle">{profile?.displayName ?? 'Learner'}</Text>
-              <Text variant="caption" color="textSecondary">
-                {`Level ${profile?.level ?? 1} · ${profile?.xp ?? 0} XP`}
-              </Text>
+              style={[styles.header, { borderBottomColor: colors.border }]}>
+              <View testID="nav-profile-avatar">
+                <Avatar
+                  initials={displayName.charAt(0).toUpperCase()}
+                  size={sizes.avatar}
+                  accessibilityLabel={`${displayName}'s avatar`}
+                />
+              </View>
+              <View style={styles.headerDetails}>
+                <View testID="nav-profile-name-box" style={styles.headerText}>
+                  <Text
+                    testID="nav-profile-name"
+                    variant="subtitle"
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    maxFontSizeMultiplier={2}
+                    style={[navAndroidTextStyle(), styles.headerLabel]}>
+                    {displayName}
+                  </Text>
+                </View>
+                <View testID="nav-profile-level-box" style={styles.headerText}>
+                  <Text
+                    testID="nav-profile-level"
+                    variant="caption"
+                    color="textSecondary"
+                    numberOfLines={1}
+                    ellipsizeMode="tail"
+                    maxFontSizeMultiplier={2}
+                    style={[navAndroidTextStyle(), styles.headerLabel]}>
+                    {`Level ${profile?.level ?? 1} · ${profile?.xp ?? 0} XP`}
+                  </Text>
+                </View>
+              </View>
             </View>
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.items}>
               {destinations.filter((item) => !item.action).map(renderItem)}
@@ -211,32 +210,36 @@ const styles = StyleSheet.create({
     width: 300,
     maxWidth: '86%',
     borderRightWidth: StyleSheet.hairlineWidth,
-    paddingTop: 24,
-    paddingBottom: 24,
     zIndex: 3,
   },
   brand: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginBottom: 20,
-  },
-  summary: {
-    gap: 2,
-    padding: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     marginBottom: 12,
   },
-  items: {
-    gap: 4,
-  },
-  item: {
-    minHeight: 44,
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingBottom: 12,
+    marginBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  headerDetails: {
+    flexShrink: 1,
+    gap: 2,
+  },
+  headerText: {
+    height: NAV_ITEM_ICON_BOX,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  headerLabel: {
+    lineHeight: NAV_TEXT_LINE_HEIGHT,
+  },
+  items: {
+    gap: 4,
   },
   signOut: {
     marginTop: 8,
