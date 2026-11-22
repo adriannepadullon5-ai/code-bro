@@ -36,8 +36,8 @@ export function ConfigErrorScreen({ missingKeys = DEFAULT_MISSING_KEYS }: Config
 
       <Text variant="body" color="textSecondary" align="center" style={styles.body}>
         {hasMissingKeys
-          ? 'The required Supabase environment variables are missing. Set them and rebuild the app.'
-          : 'EXPO_PUBLIC_BACKEND_MODE is not a valid value. Use “supabase” with the required keys, or “demo”.'}
+          ? 'The required environment variables are missing or invalid. Set them and rebuild the app.'
+          : 'EXPO_PUBLIC_BACKEND_MODE is not a valid value. Use “supabase” with valid keys, or “demo”.'}
       </Text>
 
       {hasMissingKeys ? (
@@ -51,8 +51,8 @@ export function ConfigErrorScreen({ missingKeys = DEFAULT_MISSING_KEYS }: Config
       ) : null}
 
       <Text variant="caption" color="textTertiary" align="center">
-        For local development, set EXPO_PUBLIC_BACKEND_MODE=demo to use the offline
-        demo backend.
+        For local development, set EXPO_PUBLIC_BACKEND_MODE=demo and provide the
+        demo email/password variables.
       </Text>
     </Screen>
   );

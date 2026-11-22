@@ -728,6 +728,12 @@ function pushAudit(
 }
 
 export function createDemoBackend(): Backend {
+  if (!env.demoEmail || !env.demoPassword) {
+    throw new Error(
+      'Demo mode requires EXPO_PUBLIC_DEMO_EMAIL and EXPO_PUBLIC_DEMO_PASSWORD.',
+    );
+  }
+
   const backend: Backend = {
     mode: 'demo',
     auth: {

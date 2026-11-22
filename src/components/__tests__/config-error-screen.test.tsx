@@ -42,4 +42,13 @@ describe('ConfigErrorScreen', () => {
     expect(json).toContain('EXPO_PUBLIC_BACKEND_MODE');
     expect(json).not.toContain('EXPO_PUBLIC_SUPABASE_ANON_KEY');
   });
+
+  it('lists demo variables when demo mode is incomplete', () => {
+    const json = renderScreen({
+      missingKeys: ['EXPO_PUBLIC_DEMO_EMAIL', 'EXPO_PUBLIC_DEMO_PASSWORD'],
+    });
+    expect(json).toContain('EXPO_PUBLIC_DEMO_EMAIL');
+    expect(json).toContain('EXPO_PUBLIC_DEMO_PASSWORD');
+    expect(json).not.toContain('EXPO_PUBLIC_SUPABASE_ANON_KEY');
+  });
 });

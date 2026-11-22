@@ -1,4 +1,4 @@
-import { backendMode } from '@/services/env';
+import { backendMode, isDemoConfigured } from '@/services/env';
 
 import { createDemoBackend } from './demo';
 import { createSupabaseBackend } from './supabase';
@@ -25,6 +25,11 @@ export function getBackend(): Backend {
         'Backend is not configured. Set EXPO_PUBLIC_SUPABASE_URL and ' +
           'EXPO_PUBLIC_SUPABASE_ANON_KEY to use Supabase, or set ' +
           'EXPO_PUBLIC_BACKEND_MODE=demo to use the offline demo backend.',
+      );
+    }
+    if (backendMode === 'demo' && !isDemoConfigured) {
+      throw new Error(
+        'Demo mode requires EXPO_PUBLIC_DEMO_EMAIL and EXPO_PUBLIC_DEMO_PASSWORD.',
       );
     }
     activeBackend = backendMode === 'supabase' ? createSupabaseBackend() : createDemoBackend();

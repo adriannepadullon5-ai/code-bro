@@ -19,7 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfigErrorScreen } from '@/components/config-error-screen';
 import { adminRouteRedirect } from '@/lib/admin-access';
-import { isErrorMode, missingSupabaseKeys } from '@/services/env';
+import { isErrorMode, missingConfigKeys } from '@/services/env';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
 import { useOfflineSync } from '@/hooks/use-offline-sync';
@@ -71,7 +71,7 @@ export default function RootLayout() {
     return (
       <SafeAreaProvider>
         <ThemeProvider>
-          <ConfigErrorScreen missingKeys={missingSupabaseKeys} />
+          <ConfigErrorScreen missingKeys={missingConfigKeys} />
         </ThemeProvider>
       </SafeAreaProvider>
     );
