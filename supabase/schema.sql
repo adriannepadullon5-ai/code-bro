@@ -3273,3 +3273,54 @@ alter default privileges in schema public revoke all on sequences from anon;
 alter default privileges in schema public revoke all on sequences from public;
 alter default privileges in schema public revoke execute on functions from anon;
 alter default privileges in schema public revoke execute on functions from public;
+
+-- ===========================================================================
+-- M14 — real admin user deletion
+-- ===========================================================================
+-- Hard-deletes a non-admin account. Re-checks is_admin(), blocks self/admin
+-- targets, audits before deleting auth.users, and relies on profile cascades.
+-- Executed after M13, so PUBLIC/anon EXECUTE is revoked before the grant.
+create or replace function public.admin_delete_user(p_user uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_before jsonb;
+  v_is_admin boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'Admin access required.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_user = auth.uid() then
+    raise exception 'You cannot delete your own account.';
+  end if;
+
+  select to_jsonb(p), p.is_admin
+    into v_before, v_is_admin
+    from public.profiles p
+   where p.id = p_user;
+
+  if not found then
+    raise exception 'User not found.';
+  end if;
+
+  if v_is_admin then
+    raise exception 'Admin accounts cannot be deleted here.';
+  end if;
+
+  perform public.admin_audit(
+    auth.uid(),
+    'user_deleted',
+    'profile',
+    p_user::text,
+    v_before,
+    null
+  );
+
+  delete from auth.users where id = p_user;
+end;
+$$;
+
+revoke all on function public.admin_delete_user(uuid) from public, anon;
+grant execute on function public.admin_delete_user(uuid) to authenticated;

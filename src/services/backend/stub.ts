@@ -76,6 +76,7 @@ export function createStubBackend(mode: Backend['mode']): Backend {
       setPublished: fail('admin.setPublished'),
       listUsers: fail('admin.listUsers'),
       handleDeletionRequest: fail('admin.handleDeletionRequest'),
+      deleteUser: fail('admin.deleteUser'),
     },
   };
 }

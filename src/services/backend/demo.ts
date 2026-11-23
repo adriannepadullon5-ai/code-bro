@@ -1948,6 +1948,29 @@ export function createDemoBackend(): Backend {
           });
           await persist(state);
         },
+
+        async deleteUser(userId: string): Promise<void> {
+          const state = await loadState();
+          const { user } = await requireAdmin(state);
+          const match = Object.entries(state.users).find(
+            ([, entry]) => entry.profile.id === userId,
+          );
+          if (!match) {
+            throw new Error('User not found.');
+          }
+          const [email, target] = match;
+          if (target.profile.id === user.profile.id) {
+            throw new Error('You cannot delete your own account.');
+          }
+          if (target.profile.isAdmin) {
+            throw new Error('Admin accounts cannot be deleted here.');
+          }
+
+          pushAudit(user, 'user_deleted', 'profile', userId, copyProfile(target.profile), null);
+          delete state.users[email];
+          delete state.progress[email];
+          await persist(state);
+        },
       },
   };
 

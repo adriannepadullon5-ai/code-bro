@@ -1,4 +1,5 @@
--- CodeBro · M9 verification: admin RPCs, audit log, content publish state.
+-- CodeBro · M9/M14 verification: admin RPCs, audit log, content publish state,
+-- and real user deletion.
 -- Run against a throwaway database after applying supabase/schema.sql and
 -- supabase/seed.sql, with the auth stub from supabase/tests/stubs.sql (or the
 -- local validation stub).
@@ -651,3 +652,82 @@ begin
   end;
 end
 $$;
+
+-- ---------------------------------------------------------------------------
+-- M14: real user deletion. Non-admins, self and admin targets are rejected;
+-- a successful delete removes the auth user, cascades progress and audits it.
+-- ---------------------------------------------------------------------------
+reset role;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  (
+    'a7a7a7a7-a7a7-4a7a-9a7a-a7a7a7a7a7a7',
+    'm9-admin-2@example.com',
+    '{"display_name": "M9 Admin Two", "skill_level": "beginner", "interests": ["Phishing defense"]}'::jsonb
+  );
+
+update public.profiles set is_admin = true
+ where id = 'a7a7a7a7-a7a7-4a7a-9a7a-a7a7a7a7a7a7';
+
+do $$
+begin
+  set request.jwt.claim.sub = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7';
+  set role authenticated;
+
+  begin
+    perform public.admin_delete_user('f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7');
+    raise exception 'User deletion must deny a non-admin.';
+  exception when insufficient_privilege then null;
+  end;
+
+  set request.jwt.claim.sub = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7';
+  set role authenticated;
+
+  begin
+    perform public.admin_delete_user('e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7');
+    raise exception 'Admins must not delete themselves.';
+  exception when others then
+    if sqlerrm not like '%own account%' then
+      raise;
+    end if;
+  end;
+
+  begin
+    perform public.admin_delete_user('a7a7a7a7-a7a7-4a7a-9a7a-a7a7a7a7a7a7');
+    raise exception 'Admins must not delete other admins.';
+  exception when others then
+    if sqlerrm not like '%Admin accounts%' then
+      raise;
+    end if;
+  end;
+
+  perform public.admin_delete_user('f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7');
+end
+$$;
+
+-- Assertions read auth.users directly, so run them as the table owner.
+reset role;
+
+do $$
+begin
+  if exists (select 1 from auth.users where id = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7') then
+    raise exception 'User deletion must remove the auth user.';
+  end if;
+  if exists (select 1 from public.profiles where id = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7') then
+    raise exception 'User deletion must cascade the profile.';
+  end if;
+  if exists (select 1 from public.xp_events where user_id = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7') then
+    raise exception 'User deletion must cascade progress.';
+  end if;
+  if not exists (
+    select 1 from public.admin_audit_log
+     where action = 'user_deleted'
+       and entity_id = 'f7f7f7f7-f7f7-4f7f-8f7f-f7f7f7f7f7f7'
+       and admin_id = 'e7e7e7e7-e7e7-4e7e-9e7e-e7e7e7e7e7e7'
+  ) then
+    raise exception 'User deletion must write a user_deleted audit row.';
+  end if;
+end
+$$;
+
+reset role;

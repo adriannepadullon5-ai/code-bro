@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { env } from '@/services/env';
 
 import { createDemoBackend, resetDemoBackend } from '../demo';
@@ -80,6 +81,9 @@ describe('demo admin service', () => {
       }),
     ).rejects.toThrow('Admin access required.');
     await expect(backend.admin.handleDeletionRequest('demo-maya')).rejects.toThrow(
+      'Admin access required.',
+    );
+    await expect(backend.admin.deleteUser('demo-maya')).rejects.toThrow(
       'Admin access required.',
     );
   });
@@ -170,6 +174,69 @@ describe('demo admin service', () => {
     const audit = await backend.admin.getAuditLog(20);
     expect(audit[0]?.action).toBe('deletion_request_handled');
     expect(audit[0]?.entity).toBe('profile');
+  });
+
+  it('deletes a non-admin account and its progress through the admin interface', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+    const learner = await backend.auth.signUp({
+      email: 'delete-me@example.com',
+      password: 'TestPassword123!',
+      displayName: 'Delete Me',
+    });
+    await backend.auth.signIn({ email: DEMO_EMAIL, password: DEMO_PASSWORD });
+
+    const before = await backend.admin.listUsers('Delete Me');
+    expect(before.map((row) => row.id)).toEqual([learner.profile.id]);
+
+    await backend.admin.deleteUser(learner.profile.id);
+
+    await expect(backend.admin.listUsers('Delete Me')).resolves.toEqual([]);
+    const audit = await backend.admin.getAuditLog(20);
+    expect(audit[0]?.action).toBe('user_deleted');
+    expect(audit[0]?.entity).toBe('profile');
+    expect(audit[0]?.entityId).toBe(learner.profile.id);
+  });
+
+  it('refuses to delete the signed-in admin', async () => {
+    const backend = makeBackend();
+    const session = await signInSeeded(backend);
+
+    await expect(backend.admin.deleteUser(session.profile.id)).rejects.toThrow('own account');
+    await expect(
+      backend.admin.listUsers(session.profile.displayName),
+    ).resolves.toHaveLength(1);
+  });
+
+  it('refuses to delete another admin account', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+    const raw = await AsyncStorage.getItem('codebro.demo.state.v1');
+    const state = JSON.parse(raw!) as {
+      users: Record<string, { profile: { id: string; email: string; displayName: string; isAdmin: boolean }; password: string }>;
+      progress: Record<string, unknown>;
+    };
+    const seeded = Object.values(state.users)[0]!;
+    state.users['other-admin@example.com'] = {
+      ...seeded,
+      profile: {
+        ...seeded.profile,
+        id: 'demo-other-admin',
+        email: 'other-admin@example.com',
+        displayName: 'Other Admin',
+        isAdmin: true,
+      },
+    };
+    state.progress['other-admin@example.com'] = {};
+
+    await resetDemoBackend();
+    await AsyncStorage.setItem('codebro.demo.state.v1', JSON.stringify(state));
+
+    const reloaded = makeBackend();
+    await signInSeeded(reloaded);
+    await expect(reloaded.admin.deleteUser('demo-other-admin')).rejects.toThrow(
+      'Admin accounts cannot be deleted here.',
+    );
   });
 
   it('rejects a module that reuses an order slot in the same path', async () => {

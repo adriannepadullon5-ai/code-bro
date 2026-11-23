@@ -1532,6 +1532,14 @@ export function createSupabaseBackend(): Backend {
           });
           if (error) fail('rpc.admin_handle_deletion_request', error);
         },
+
+        async deleteUser(userId: string): Promise<void> {
+          const client = getSupabaseClient();
+          const { error } = await client.rpc('admin_delete_user', {
+            p_user: userId,
+          });
+          if (error) fail('rpc.admin_delete_user', error);
+        },
       },
   };
 

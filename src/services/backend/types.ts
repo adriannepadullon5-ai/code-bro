@@ -125,6 +125,8 @@ export interface AdminService {
   /** Learner rows for the users view; search matches display names. */
   listUsers(search?: string): Promise<AdminUserRow[]>;
   handleDeletionRequest(userId: string): Promise<void>;
+  /** Permanently deletes a non-admin account and its progress. */
+  deleteUser(userId: string): Promise<void>;
 }
 
 export interface Backend {
