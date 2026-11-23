@@ -3,13 +3,13 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { AdminHeader } from '@/components/admin';
 import { ContentEditor } from '@/components/admin/content-editors';
 import {
   EmptyState,
   ErrorState,
   LoadingState,
   Screen,
-  ScreenHeader,
 } from '@/components/ui';
 import { useAdminContent, useAdminQuestions } from '@/hooks/use-admin';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
@@ -105,9 +105,9 @@ export default function AdminContentEditorScreen() {
 
   if (!validEntity) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title="Content" onBack={leave} backLabel="Content" />
-        <View style={styles.state}>
+      <Screen edges={[]} wide contentContainerStyle={styles.state}>
+        <AdminHeader title="Content" breadcrumb={['Console', 'Content']} />
+        <View style={styles.stateBody}>
           <EmptyState
             title="Unknown content type"
             description="Pick an entity from the content library."
@@ -119,8 +119,8 @@ export default function AdminContentEditorScreen() {
 
   if (!isNew && !existing && (contentQuery.isPending || contentQuery.isFetching)) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title={title} onBack={leave} backLabel="Content" />
+      <Screen edges={[]} wide contentContainerStyle={styles.state}>
+        <AdminHeader title={title} breadcrumb={['Console', 'Content', title]} />
         <LoadingState message={`Loading ${label}…`} />
       </Screen>
     );
@@ -128,9 +128,9 @@ export default function AdminContentEditorScreen() {
 
   if (!isNew && !existing) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title={title} onBack={leave} backLabel="Content" />
-        <View style={styles.state}>
+      <Screen edges={[]} wide contentContainerStyle={styles.state}>
+        <AdminHeader title={title} breadcrumb={['Console', 'Content', title]} />
+        <View style={styles.stateBody}>
           <ErrorState
             title={`Couldn't find that ${label}`}
             description="It may have been removed. Go back to the content library and try again."
@@ -144,10 +144,14 @@ export default function AdminContentEditorScreen() {
   const questions = questionsQuery.data ?? [];
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title={title} onBack={leave} backLabel="Content" />
+    <Screen edges={[]} wide contentContainerStyle={styles.content}>
+      <AdminHeader
+        title={title}
+        breadcrumb={['Console', 'Content', title]}
+        subtitle={isNew ? 'Create a new record' : `Record ${id}`}
+      />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never">
@@ -176,6 +180,20 @@ export default function AdminContentEditorScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 40 },
-  state: { paddingHorizontal: 24, paddingTop: 24 },
+  content: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  scrollContent: { paddingBottom: 40 },
+  state: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  stateBody: { paddingTop: 16 },
 });

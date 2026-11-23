@@ -1,9 +1,7 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import {
-  Activity,
   BookOpen,
   ChevronRight,
-  ClipboardCheck,
   Flag,
   LayoutDashboard,
   ListChecks,
@@ -12,17 +10,21 @@ import {
   Users,
 } from 'lucide-react-native';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-
 import {
-  Card,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+
+import { AdminHeader, AdminMetric, AdminPanel } from '@/components/admin';
+import {
   EmptyState,
   ErrorState,
   IconButton,
   LoadingState,
   Screen,
-  ScreenHeader,
-  StatTile,
   Text,
 } from '@/components/ui';
 import { useAdminAuditLog, useAdminStats } from '@/hooks/use-admin';
@@ -50,10 +52,12 @@ function actionLabel(action: string): string {
 export default function AdminDashboardScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const profile = useProfile();
   const stats = useAdminStats();
   const audit = useAdminAuditLog(6);
+  const twoColumn = width >= 1000;
 
   const leave = useCallback(() => {
     if (router.canGoBack()) {
@@ -72,31 +76,27 @@ export default function AdminDashboardScreen() {
   };
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
-        title="Admin"
+    <Screen edges={[]} wide contentContainerStyle={styles.content}>
+      <AdminHeader
+        title="Overview"
+        breadcrumb={['Console']}
+        subtitle={`Signed in as ${profile?.displayName ?? 'Administrator'}`}
         right={
           <IconButton
             icon={RefreshCw}
             label="Refresh admin data"
             onPress={refresh}
+            variant="ghost"
           />
         }
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
-        <View style={styles.intro}>
-          <Text variant="h1">Admin dashboard</Text>
-          <Text variant="bodySmall" color="textSecondary">
-            {profile?.displayName ?? 'Admin'} · Admin access
-          </Text>
-        </View>
-
         {stats.isPending ? (
-          <LoadingState message="Loading dashboard…" />
+          <LoadingState message="Loading console data…" />
         ) : stats.isError ? (
           <ErrorState
             title="Couldn't load the dashboard"
@@ -107,131 +107,97 @@ export default function AdminDashboardScreen() {
           />
         ) : (
           <>
-            <View style={styles.statRow}>
-              <Card style={styles.statCard}>
-                <StatTile
-                  value={String(stats.data.totalUsers)}
-                  label="Learners"
-                  icon={Users}
-                  iconColor={colors.brandPrimary}
-                />
-              </Card>
-              <Card style={styles.statCard}>
-                <StatTile
-                  value={String(stats.data.activeLearners)}
-                  label="Active · 7 days"
-                  icon={Activity}
-                  iconColor={colors.success}
-                />
-              </Card>
-            </View>
-            <View style={styles.statRow}>
-              <Card style={styles.statCard}>
-                <StatTile
-                  value={`${stats.data.completionRatePct}%`}
-                  label="Completion rate"
-                  icon={ClipboardCheck}
-                  iconColor={colors.brandAccent}
-                />
-              </Card>
-              <Card style={styles.statCard}>
-                <StatTile
-                  value={String(stats.data.pendingReviews)}
-                  label="Pending reviews"
-                  icon={ShieldCheck}
-                  iconColor={colors.warning}
-                />
-              </Card>
+            <View style={styles.metrics}>
+              <AdminMetric
+                label="Learners"
+                value={String(stats.data.totalUsers)}
+                hint="Total accounts"
+                tone="brand"
+              />
+              <AdminMetric
+                label="Active 7d"
+                value={String(stats.data.activeLearners)}
+                hint="Recent activity"
+                tone="success"
+              />
+              <AdminMetric
+                label="Completion"
+                value={`${stats.data.completionRatePct}%`}
+                hint="Lesson progress"
+              />
+              <AdminMetric
+                label="Pending"
+                value={String(stats.data.pendingReviews)}
+                hint="Open requests"
+                tone="warning"
+              />
             </View>
 
-            <View style={styles.sectionHead}>
-              <Text variant="subtitle">Library</Text>
-              <Text variant="caption" color="textSecondary">
-                Published content
-              </Text>
+            <View style={[styles.panelGrid, twoColumn ? styles.panelGridWide : null]}>
+              <AdminPanel title="Content library" subtitle="Published records">
+                <View style={styles.countRow}>
+                  <CountCell
+                    icon={BookOpen}
+                    value={stats.data.totalLessons}
+                    label="Lessons"
+                  />
+                  <View style={[styles.countDivider, { backgroundColor: colors.border }]} />
+                  <CountCell
+                    icon={ListChecks}
+                    value={stats.data.totalQuizzes}
+                    label="Quizzes"
+                  />
+                  <View style={[styles.countDivider, { backgroundColor: colors.border }]} />
+                  <CountCell
+                    icon={Flag}
+                    value={stats.data.totalChallenges}
+                    label="Challenges"
+                  />
+                </View>
+              </AdminPanel>
+
+              <AdminPanel title="Operations" subtitle="Open a management area">
+                <ShortcutRow
+                  icon={LayoutDashboard}
+                  title="Content library"
+                  description="Modules, lessons, quizzes and more"
+                  tone="brand"
+                  onPress={() => router.push('/admin/content')}
+                />
+                <ShortcutRow
+                  icon={Users}
+                  title="Users"
+                  description="Accounts and deletion requests"
+                  tone="success"
+                  onPress={() => router.push('/admin/users')}
+                />
+              </AdminPanel>
             </View>
-            <Card padded={false}>
-              <View style={styles.countRow}>
-                <CountCell
-                  icon={BookOpen}
-                  value={stats.data.totalLessons}
-                  label="Lessons"
-                />
-                <View style={[styles.countDivider, { backgroundColor: colors.border }]} />
-                <CountCell
-                  icon={ListChecks}
-                  value={stats.data.totalQuizzes}
-                  label="Quizzes"
-                />
-                <View style={[styles.countDivider, { backgroundColor: colors.border }]} />
-                <CountCell
-                  icon={Flag}
-                  value={stats.data.totalChallenges}
-                  label="Challenges"
-                />
-              </View>
-            </Card>
           </>
         )}
 
-        <View style={styles.sectionHead}>
-          <Text variant="subtitle">Manage</Text>
-        </View>
-        <Card padded={false} onPress={() => router.push('/admin/content')}>
-          <View style={styles.linkRow}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.brandPrimarySoft }]}>
-              <LayoutDashboard size={18} color={colors.brandPrimary} strokeWidth={1.8} />
-            </View>
-            <View style={styles.linkCopy}>
-              <Text variant="bodyMedium">Content library</Text>
-              <Text variant="caption" color="textSecondary">
-                Modules, lessons, quizzes, exercises, challenges and badges
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
-          </View>
-        </Card>
-        <Card padded={false} onPress={() => router.push('/admin/users')}>
-          <View style={styles.linkRow}>
-            <View style={[styles.iconCircle, { backgroundColor: colors.successSoft }]}>
-              <Users size={18} color={colors.success} strokeWidth={1.8} />
-            </View>
-            <View style={styles.linkCopy}>
-              <Text variant="bodyMedium">Learners</Text>
-              <Text variant="caption" color="textSecondary">
-                Progress, search and account-deletion requests
-              </Text>
-            </View>
-            <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
-          </View>
-        </Card>
-
-        <View style={styles.sectionHead}>
-          <Text variant="subtitle">Recent admin activity</Text>
-          <Text variant="caption" color="textSecondary">
-            Latest 6
-          </Text>
-        </View>
-
-        {audit.isPending ? (
-          <LoadingState message="Loading activity…" />
-        ) : audit.isError ? (
-          <ErrorState
-            title="Couldn't load admin activity"
-            description="Check your connection and try again."
-            onRetry={() => {
-              void audit.refetch();
-            }}
-          />
-        ) : (audit.data ?? []).length === 0 ? (
-          <EmptyState
-            icon={ShieldCheck}
-            title="No admin activity yet"
-            description="Publishing content and handling learner requests will appear here."
-          />
-        ) : (
-          <Card padded={false} style={styles.auditCard}>
-            {(audit.data ?? []).map((entry: AdminAuditEntry, index: number) => (
+        <AdminPanel
+          title="Audit trail"
+          subtitle="Most recent administrative actions"
+          action={<Text variant="caption" color="textTertiary">LAST 6</Text>}>
+          {audit.isPending ? (
+            <LoadingState message="Loading activity…" />
+          ) : audit.isError ? (
+            <ErrorState
+              title="Couldn't load admin activity"
+              description="Check your connection and try again."
+              onRetry={() => {
+                void audit.refetch();
+              }}
+            />
+          ) : (audit.data ?? []).length === 0 ? (
+            <EmptyState
+              icon={ShieldCheck}
+              title="No activity recorded"
+              description="Content changes and request reviews will appear here."
+            />
+          ) : (
+            (audit.data ?? []).map((entry: AdminAuditEntry, index: number) => (
               <View key={entry.id}>
                 {index > 0 ? (
                   <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -248,12 +214,12 @@ export default function AdminDashboardScreen() {
                   </Text>
                 </View>
               </View>
-            ))}
-          </Card>
-        )}
+            ))
+          )}
+        </AdminPanel>
 
         <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
-          Admin actions are recorded in the audit log.
+          Administrative actions are recorded in the audit log.
         </Text>
       </ScrollView>
     </Screen>
@@ -273,7 +239,7 @@ function CountCell({
   return (
     <View style={styles.countCell}>
       <Icon size={16} color={colors.textSecondary} strokeWidth={1.8} />
-      <Text variant="bodyMedium">{value}</Text>
+      <Text variant="title">{value}</Text>
       <Text variant="label" color="textTertiary">
         {label}
       </Text>
@@ -281,45 +247,85 @@ function CountCell({
   );
 }
 
+function ShortcutRow({
+  icon: Icon,
+  title,
+  description,
+  tone,
+  onPress,
+}: {
+  icon: typeof Users;
+  title: string;
+  description: string;
+  tone: 'brand' | 'success';
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const tint = tone === 'brand' ? colors.brandPrimary : colors.success;
+  const soft = tone === 'brand' ? colors.brandPrimarySoft : colors.successSoft;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.shortcut,
+        pressed ? { backgroundColor: colors.surfaceSecondary } : null,
+      ]}>
+      <View style={[styles.shortcutIcon, { backgroundColor: soft }]}>
+        <Icon size={17} color={tint} strokeWidth={1.8} />
+      </View>
+      <View style={styles.shortcutCopy}>
+        <Text variant="bodySmallMedium">{title}</Text>
+        <Text variant="caption" color="textSecondary" numberOfLines={1}>
+          {description}
+        </Text>
+      </View>
+      <ChevronRight size={17} color={colors.textTertiary} strokeWidth={1.8} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 14 },
-  intro: { gap: 6 },
-  statRow: { flexDirection: 'row', gap: 10 },
-  statCard: { flex: 1 },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 4,
+  content: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
   },
+  scrollContent: { paddingTop: 14, paddingBottom: 32, gap: 12 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  panelGrid: { gap: 12 },
+  panelGridWide: { flexDirection: 'row', alignItems: 'flex-start' },
   countRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
-  countCell: { flex: 1, alignItems: 'center', gap: 3 },
+  countCell: { flex: 1, alignItems: 'center', gap: 2 },
   countDivider: { width: StyleSheet.hairlineWidth, height: 32 },
-  linkRow: {
+  shortcut: {
+    minHeight: 56,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  shortcutIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  linkCopy: { flex: 1, gap: 2 },
-  auditCard: { overflow: 'hidden' },
+  shortcutCopy: { flex: 1, gap: 1 },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
   auditRow: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
   },
-  auditCopy: { flex: 1, gap: 2 },
-  footer: { marginTop: 4 },
+  auditCopy: { flex: 1, gap: 1 },
+  footer: { marginTop: 2 },
 });

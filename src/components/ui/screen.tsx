@@ -17,6 +17,8 @@ export type ScreenProps = {
   scroll?: boolean;
   padded?: boolean;
   edges?: Edge[];
+  /** Skip the phone-width web column for console layouts that need real width. */
+  wide?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   style?: StyleProp<ViewStyle>;
   keyboardShouldPersistTaps?: ScrollViewProps['keyboardShouldPersistTaps'];
@@ -29,6 +31,7 @@ export function Screen({
   scroll = false,
   padded = false,
   edges = DEFAULT_EDGES,
+  wide = false,
   contentContainerStyle,
   style,
   keyboardShouldPersistTaps = 'handled',
@@ -42,7 +45,7 @@ export function Screen({
           style={styles.flex}
           contentContainerStyle={[
             styles.scrollContent,
-            Platform.OS === 'web' ? styles.webContent : null,
+            Platform.OS === 'web' && !wide ? styles.webContent : null,
             padded ? { paddingHorizontal: sizes.screenPadding } : null,
             contentContainerStyle,
             style,
@@ -56,7 +59,7 @@ export function Screen({
         <View
           style={[
             styles.flex,
-            Platform.OS === 'web' ? styles.webContent : null,
+            Platform.OS === 'web' && !wide ? styles.webContent : null,
             padded ? { paddingHorizontal: sizes.screenPadding } : null,
             style,
           ]}>

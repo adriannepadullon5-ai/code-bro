@@ -1,17 +1,17 @@
 import { Stack } from 'expo-router';
 
-import { AppShell } from '@/components/navigation';
+import { AdminShell } from '@/components/admin';
 
-/** Admin destinations reuse the same responsive drawer/top-bar system. */
+/** Admin routes run inside their own console chrome, separate from learner navigation. */
 export default function AdminLayout() {
   return (
-    <AppShell>
+    <AdminShell>
       <Stack
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: 'transparent' },
         }}
       />
-    </AppShell>
+    </AdminShell>
   );
 }

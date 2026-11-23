@@ -1,12 +1,17 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { RefreshCw, Search, UserRound, Users } from 'lucide-react-native';
+import { RefreshCw, Search, Users } from 'lucide-react-native';
 import { useCallback, useDeferredValue, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { AdminHeader, AdminMetric, AdminPanel } from '@/components/admin';
 import {
   Avatar,
   Button,
-  Card,
   EmptyState,
   ErrorState,
   IconButton,
@@ -14,7 +19,6 @@ import {
   LoadingState,
   ProgressBar,
   Screen,
-  ScreenHeader,
   Tag,
   Text,
 } from '@/components/ui';
@@ -51,44 +55,96 @@ function isOpenRequest(user: AdminUserRow): boolean {
   return Boolean(user.deletionRequestedAt) && !user.deletionRequestHandledAt;
 }
 
-function LearnerRow({ user }: { user: AdminUserRow }) {
-  const progress =
-    user.lessonsTotal > 0 ? Math.min(1, user.lessonsCompleted / user.lessonsTotal) : 0;
+function progressValue(user: AdminUserRow): number {
+  return user.lessonsTotal > 0 ? Math.min(1, user.lessonsCompleted / user.lessonsTotal) : 0;
+}
 
-  return (
-    <View
-      accessible
-      accessibilityLabel={`${user.displayName}, level ${user.level}, ${user.xp} XP, ${user.streakCurrent} day streak, ${user.lessonsCompleted} of ${user.lessonsTotal} lessons`}
-      style={styles.learnerRow}>
-      <Avatar initials={initialsFrom(user.displayName)} accessibilityLabel={user.displayName} />
-      <View style={styles.learnerCopy}>
-        <View style={styles.nameRow}>
-          <Text variant="bodySmallMedium" numberOfLines={1} style={styles.name}>
-            {user.displayName}
-          </Text>
-          {user.isAdmin ? <Tag label="Admin" tone="brand" /> : null}
+function LearnerRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
+  const progress = progressValue(user);
+  const accessibilityLabel = `${user.displayName}, level ${user.level}, ${user.xp} XP, ${user.streakCurrent} day streak, ${user.lessonsCompleted} of ${user.lessonsTotal} lessons`;
+
+  if (wide) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} style={styles.tableRow}>
+        <View style={styles.userCell}>
+          <Avatar
+            initials={initialsFrom(user.displayName)}
+            size={38}
+            accessibilityLabel={user.displayName}
+          />
+          <View style={styles.userCopy}>
+            <Text variant="bodySmallMedium" numberOfLines={1}>
+              {user.displayName}
+            </Text>
+            <Text variant="caption" color="textTertiary" numberOfLines={1}>
+              {user.id.slice(0, 8)}
+            </Text>
+          </View>
         </View>
-        <Text variant="caption" color="textSecondary" numberOfLines={1}>
-          Level {user.level} · {formatNumber(user.xp)} XP · {user.streakCurrent}-day streak
-        </Text>
-        <View style={styles.progressRow}>
+        <View style={styles.roleCell}>
+          {user.isAdmin ? <Tag label="Admin" tone="brand" /> : <Tag label="Learner" tone="neutral" />}
+        </View>
+        <View style={styles.progressCell}>
           <ProgressBar
             value={progress}
             height={6}
             accessibilityLabel={`${user.displayName} lesson progress`}
-            style={styles.progressBar}
           />
-          <Text variant="caption" color="textTertiary">
+          <Text variant="caption" color="textSecondary">
             {user.lessonsTotal > 0
               ? `${user.lessonsCompleted}/${user.lessonsTotal}`
               : 'No lessons'}
           </Text>
         </View>
+        <View style={styles.joinedCell}>
+          <Text variant="caption" color="textSecondary" numberOfLines={1}>
+            {formatDate(user.joinedAt)}
+          </Text>
+        </View>
+        <View style={styles.statusCell}>
+          {isOpenRequest(user) ? (
+            <Tag label="Deletion" tone="warning" />
+          ) : (
+            <Text variant="caption" color="textTertiary">
+              —
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View accessible accessibilityLabel={accessibilityLabel} style={styles.phoneRow}>
+      <View style={styles.phoneRowHead}>
+        <Avatar initials={initialsFrom(user.displayName)} accessibilityLabel={user.displayName} />
+        <View style={styles.phoneRowCopy}>
+          <View style={styles.nameRow}>
+            <Text variant="bodySmallMedium" numberOfLines={1} style={styles.name}>
+              {user.displayName}
+            </Text>
+            {user.isAdmin ? <Tag label="Admin" tone="brand" /> : null}
+          </View>
+          <Text variant="caption" color="textSecondary" numberOfLines={1}>
+            Level {user.level} · {formatNumber(user.xp)} XP · {user.streakCurrent}-day streak
+          </Text>
+        </View>
+        {isOpenRequest(user) ? <Tag label="Deletion" tone="warning" /> : null}
+      </View>
+      <View style={styles.progressRow}>
+        <ProgressBar
+          value={progress}
+          height={6}
+          accessibilityLabel={`${user.displayName} lesson progress`}
+          style={styles.progressBar}
+        />
         <Text variant="caption" color="textTertiary">
-          Joined {formatDate(user.joinedAt)}
+          {user.lessonsTotal > 0 ? `${user.lessonsCompleted}/${user.lessonsTotal}` : 'No lessons'}
         </Text>
       </View>
-      {isOpenRequest(user) ? <Tag label="Deletion" tone="warning" /> : null}
+      <Text variant="caption" color="textTertiary">
+        Joined {formatDate(user.joinedAt)}
+      </Text>
     </View>
   );
 }
@@ -116,44 +172,46 @@ function DeletionRequestCard({
   };
 
   return (
-    <Card style={styles.requestCard}>
+    <View style={[styles.requestCard, { borderColor: colors.border }]}>
       <View style={styles.requestHead}>
         <View style={[styles.iconCircle, { backgroundColor: colors.warningSoft }]}>
-          <UserRound size={18} color={colors.warning} strokeWidth={1.8} />
+          <Users size={17} color={colors.warning} strokeWidth={1.8} />
         </View>
         <View style={styles.requestCopy}>
-          <Text variant="bodyMedium" numberOfLines={1}>
+          <Text variant="bodySmallMedium" numberOfLines={1}>
             {user.displayName}
           </Text>
           <Text variant="caption" color="textSecondary">
             Requested {formatDate(user.deletionRequestedAt)}
           </Text>
         </View>
+        <Button
+          title="Mark handled"
+          variant="outline"
+          size="sm"
+          loading={handling}
+          onPress={confirm}
+        />
       </View>
       {error ? (
         <Text variant="caption" color="danger">
           {error}
         </Text>
       ) : null}
-      <Button
-        title="Mark handled"
-        variant="outline"
-        size="md"
-        loading={handling}
-        onPress={confirm}
-      />
-    </Card>
+    </View>
   );
 }
 
 export default function AdminUsersScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const users = useAdminUsers(deferredSearch.trim());
   const handleRequest = useHandleDeletionRequest();
+  const wide = width >= 900;
 
   const leave = useCallback(() => {
     if (router.canGoBack()) {
@@ -170,11 +228,11 @@ export default function AdminUsersScreen() {
   const pending = rows.filter(isOpenRequest);
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
+    <Screen edges={[]} wide contentContainerStyle={styles.content}>
+      <AdminHeader
         title="Users"
-        onBack={leave}
-        backLabel="Admin"
+        breadcrumb={['Console', 'Users']}
+        subtitle="Accounts, access levels and support queues"
         right={
           <IconButton
             icon={RefreshCw}
@@ -182,39 +240,21 @@ export default function AdminUsersScreen() {
             onPress={() => {
               void users.refetch();
             }}
+            variant="ghost"
           />
         }
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never">
-        <View style={styles.intro}>
-          <Text variant="h1">Learners</Text>
-          <Text variant="bodySmall" color="textSecondary">
-            Display name, level, XP, streak and lesson progress. Every admin action is
-            recorded in the audit log.
-          </Text>
-        </View>
-
-        <Input
-          leftIcon={Search}
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search by display name"
-          accessibilityLabel="Search learners"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-
         {users.isPending ? (
-          <LoadingState message="Loading learners…" />
+          <LoadingState message="Loading users…" />
         ) : users.isError ? (
           <ErrorState
-            title="Couldn't load learners"
+            title="Couldn't load users"
             description="Check your connection and try again."
             onRetry={() => {
               void users.refetch();
@@ -222,19 +262,31 @@ export default function AdminUsersScreen() {
           />
         ) : (
           <>
+            <View style={styles.metrics}>
+              <AdminMetric label="Accounts" value={String(rows.length)} hint="Current result set" tone="brand" />
+              <AdminMetric
+                label="Admins"
+                value={String(rows.filter((user) => user.isAdmin).length)}
+                hint="Elevated access"
+              />
+              <AdminMetric
+                label="Open requests"
+                value={String(pending.length)}
+                hint="Deletion queue"
+                tone="warning"
+              />
+            </View>
+
             {pending.length > 0 ? (
-              <>
-                <View style={styles.sectionHead}>
-                  <Text variant="subtitle">Deletion requests</Text>
-                  <Tag label={`${pending.length} open`} tone="warning" />
-                </View>
+              <AdminPanel
+                title="Action required"
+                subtitle="Deletion requests awaiting review"
+                action={<Tag label={`${pending.length} open`} tone="warning" />}>
                 {pending.map((user) => (
                   <DeletionRequestCard
                     key={user.id}
                     user={user}
-                    handling={
-                      handleRequest.isPending && handleRequest.variables === user.id
-                    }
+                    handling={handleRequest.isPending && handleRequest.variables === user.id}
                     error={
                       handleRequest.isError && handleRequest.variables === user.id
                         ? handleRequest.error.message
@@ -243,82 +295,127 @@ export default function AdminUsersScreen() {
                     onHandle={() => handleRequest.mutate(user.id)}
                   />
                 ))}
-              </>
+              </AdminPanel>
             ) : null}
 
-            <View style={styles.sectionHead}>
-              <Text variant="subtitle">All learners</Text>
-              <Text variant="caption" color="textSecondary">
-                {rows.length}
-              </Text>
-            </View>
+            <AdminPanel
+              title="User directory"
+              subtitle={wide ? 'Select a row for more details' : 'Search and review accounts'}
+              action={
+                <View style={styles.searchBox}>
+                  <Input
+                    leftIcon={Search}
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Search name"
+                    accessibilityLabel="Search learners"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="search"
+                  />
+                </View>
+              }>
+              {wide && rows.length > 0 ? (
+                <View style={[styles.tableHead, { borderBottomColor: colors.border }]}>
+                  <Text variant="label" color="textTertiary" style={styles.userCell}>
+                    ACCOUNT
+                  </Text>
+                  <Text variant="label" color="textTertiary" style={styles.roleCell}>
+                    ROLE
+                  </Text>
+                  <Text variant="label" color="textTertiary" style={styles.progressCell}>
+                    PROGRESS
+                  </Text>
+                  <Text variant="label" color="textTertiary" style={styles.joinedCell}>
+                    JOINED
+                  </Text>
+                  <Text variant="label" color="textTertiary" style={styles.statusCell}>
+                    STATUS
+                  </Text>
+                </View>
+              ) : null}
 
-            {rows.length === 0 ? (
-              <EmptyState
-                icon={Users}
-                title={deferredSearch.trim() ? 'No learners match' : 'No learners yet'}
-                description={
-                  deferredSearch.trim()
-                    ? 'Try a different display name.'
-                    : 'Learners appear here after they register.'
-                }
-              />
-            ) : (
-              <Card padded={false} style={styles.list}>
-                {rows.map((user, index) => (
+              {rows.length === 0 ? (
+                <EmptyState
+                  icon={Users}
+                  title={deferredSearch.trim() ? 'No matching users' : 'No users yet'}
+                  description={
+                    deferredSearch.trim()
+                      ? 'Try a different display name.'
+                      : 'Accounts appear here after registration.'
+                  }
+                />
+              ) : (
+                rows.map((user, index) => (
                   <View key={user.id}>
                     {index > 0 ? (
                       <View style={[styles.divider, { backgroundColor: colors.border }]} />
                     ) : null}
-                    <LearnerRow user={user} />
+                    <LearnerRow user={user} wide={wide} />
                   </View>
-                ))}
-              </Card>
-            )}
+                ))
+              )}
+            </AdminPanel>
+
+            <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
+              Admins can review requests, but cannot impersonate users or edit progress.
+            </Text>
           </>
         )}
-
-        <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
-          Admins can review requests, but cannot impersonate learners or edit XP.
-        </Text>
       </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 14 },
-  intro: { gap: 6 },
-  sectionHead: {
+  content: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+  },
+  scrollContent: { paddingTop: 14, paddingBottom: 32, gap: 12 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  searchBox: { width: 220 },
+  tableHead: {
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
-    marginTop: 4,
+    paddingHorizontal: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  requestCard: { gap: 12 },
-  requestHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  requestCopy: { flex: 1, gap: 2 },
-  iconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: { overflow: 'hidden' },
-  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
-  learnerRow: {
+  tableRow: {
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
-  learnerCopy: { flex: 1, gap: 4 },
+  userCell: { flex: 2, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  userCopy: { flex: 1, gap: 1 },
+  roleCell: { flex: 1 },
+  progressCell: { flex: 1, gap: 4 },
+  joinedCell: { flex: 1 },
+  statusCell: { flex: 1 },
+  phoneRow: { gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  phoneRowHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  phoneRowCopy: { flex: 1, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progressBar: { flex: 1 },
-  footer: { marginTop: 4 },
+  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
+  requestCard: { gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth },
+  requestHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  requestCopy: { flex: 1, gap: 1 },
+  iconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footer: { marginTop: 2 },
 });

@@ -3,8 +3,9 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { AdminHeader } from '@/components/admin';
 import { QuestionEditor } from '@/components/admin/content-editors';
-import { ErrorState, LoadingState, Screen, ScreenHeader } from '@/components/ui';
+import { ErrorState, LoadingState, Screen } from '@/components/ui';
 import { useAdminQuestions } from '@/hooks/use-admin';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
 import { invalidateContentCaches } from '@/lib/admin-cache';
@@ -47,8 +48,8 @@ export default function AdminQuestionEditorScreen() {
 
   if (!isNew && questionsQuery.isPending) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title={title} onBack={leave} backLabel="Quiz" />
+      <Screen edges={[]} wide contentContainerStyle={styles.state}>
+        <AdminHeader title={title} breadcrumb={['Console', 'Content', 'Quiz', title]} />
         <LoadingState message="Loading question…" />
       </Screen>
     );
@@ -56,9 +57,9 @@ export default function AdminQuestionEditorScreen() {
 
   if (!isNew && !existing) {
     return (
-      <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title={title} onBack={leave} backLabel="Quiz" />
-        <View style={styles.state}>
+      <Screen edges={[]} wide contentContainerStyle={styles.state}>
+        <AdminHeader title={title} breadcrumb={['Console', 'Content', 'Quiz', title]} />
+        <View style={styles.stateBody}>
           <ErrorState
             title="Couldn't find that question"
             description="It may have been removed. Go back to the quiz and try again."
@@ -70,10 +71,14 @@ export default function AdminQuestionEditorScreen() {
   }
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title={title} onBack={leave} backLabel="Quiz" />
+    <Screen edges={[]} wide contentContainerStyle={styles.content}>
+      <AdminHeader
+        title={title}
+        breadcrumb={['Console', 'Content', 'Quiz', title]}
+        subtitle={`Quiz ${quizId}`}
+      />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="never">
@@ -92,6 +97,20 @@ export default function AdminQuestionEditorScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 40 },
-  state: { paddingHorizontal: 24, paddingTop: 24 },
+  content: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  scrollContent: { paddingBottom: 40 },
+  state: {
+    width: '100%',
+    maxWidth: 1120,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  stateBody: { paddingTop: 16 },
 });
