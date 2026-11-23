@@ -17,7 +17,6 @@ import {
   IconButton,
   Input,
   LoadingState,
-  ProgressBar,
   Screen,
   Tag,
   Text,
@@ -37,10 +36,6 @@ function formatDate(iso: string | null): string {
   return `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
-function formatNumber(value: number): string {
-  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
 function initialsFrom(displayName: string): string {
   const parts = displayName
     .trim()
@@ -55,13 +50,18 @@ function isOpenRequest(user: AdminUserRow): boolean {
   return Boolean(user.deletionRequestedAt) && !user.deletionRequestHandledAt;
 }
 
-function progressValue(user: AdminUserRow): number {
-  return user.lessonsTotal > 0 ? Math.min(1, user.lessonsCompleted / user.lessonsTotal) : 0;
+function roleLabel(user: AdminUserRow): string {
+  return user.isAdmin ? 'Admin' : 'Member';
 }
 
-function LearnerRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
-  const progress = progressValue(user);
-  const accessibilityLabel = `${user.displayName}, level ${user.level}, ${user.xp} XP, ${user.streakCurrent} day streak, ${user.lessonsCompleted} of ${user.lessonsTotal} lessons`;
+function statusLabel(user: AdminUserRow): string {
+  return isOpenRequest(user) ? 'Deletion request open' : 'No open request';
+}
+
+function UserRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
+  const role = roleLabel(user);
+  const status = statusLabel(user);
+  const accessibilityLabel = `${user.displayName}, ${role}, joined ${formatDate(user.joinedAt)}, ${status}`;
 
   if (wide) {
     return (
@@ -82,19 +82,7 @@ function LearnerRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
           </View>
         </View>
         <View style={styles.roleCell}>
-          {user.isAdmin ? <Tag label="Admin" tone="brand" /> : <Tag label="Learner" tone="neutral" />}
-        </View>
-        <View style={styles.progressCell}>
-          <ProgressBar
-            value={progress}
-            height={6}
-            accessibilityLabel={`${user.displayName} lesson progress`}
-          />
-          <Text variant="caption" color="textSecondary">
-            {user.lessonsTotal > 0
-              ? `${user.lessonsCompleted}/${user.lessonsTotal}`
-              : 'No lessons'}
-          </Text>
+          <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
         </View>
         <View style={styles.joinedCell}>
           <Text variant="caption" color="textSecondary" numberOfLines={1}>
@@ -106,7 +94,7 @@ function LearnerRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
             <Tag label="Deletion" tone="warning" />
           ) : (
             <Text variant="caption" color="textTertiary">
-              —
+              Clear
             </Text>
           )}
         </View>
@@ -123,28 +111,22 @@ function LearnerRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
             <Text variant="bodySmallMedium" numberOfLines={1} style={styles.name}>
               {user.displayName}
             </Text>
-            {user.isAdmin ? <Tag label="Admin" tone="brand" /> : null}
+            <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
           </View>
-          <Text variant="caption" color="textSecondary" numberOfLines={1}>
-            Level {user.level} · {formatNumber(user.xp)} XP · {user.streakCurrent}-day streak
+          <Text variant="caption" color="textTertiary" numberOfLines={1}>
+            {user.id.slice(0, 8)}
           </Text>
         </View>
         {isOpenRequest(user) ? <Tag label="Deletion" tone="warning" /> : null}
       </View>
-      <View style={styles.progressRow}>
-        <ProgressBar
-          value={progress}
-          height={6}
-          accessibilityLabel={`${user.displayName} lesson progress`}
-          style={styles.progressBar}
-        />
-        <Text variant="caption" color="textTertiary">
-          {user.lessonsTotal > 0 ? `${user.lessonsCompleted}/${user.lessonsTotal}` : 'No lessons'}
+      <View style={styles.phoneMeta}>
+        <Text variant="caption" color="textSecondary">
+          Joined {formatDate(user.joinedAt)}
+        </Text>
+        <Text variant="caption" color={isOpenRequest(user) ? 'warning' : 'textTertiary'}>
+          {status}
         </Text>
       </View>
-      <Text variant="caption" color="textTertiary">
-        Joined {formatDate(user.joinedAt)}
-      </Text>
     </View>
   );
 }
@@ -165,7 +147,7 @@ function DeletionRequestCard({
   const confirm = () => {
     confirmAction({
       title: 'Mark this request as handled?',
-      message: `${user.displayName}'s account and progress stay untouched. This only clears the request from the review queue; support still performs the deletion.`,
+      message: `${user.displayName}'s account stays untouched. This only clears the request from the review queue; support still performs the deletion.`,
       confirmLabel: 'Mark handled',
       onConfirm: onHandle,
     });
@@ -236,7 +218,7 @@ export default function AdminUsersScreen() {
         right={
           <IconButton
             icon={RefreshCw}
-            label="Refresh learners"
+            label="Refresh users"
             onPress={() => {
               void users.refetch();
             }}
@@ -308,7 +290,7 @@ export default function AdminUsersScreen() {
                     value={search}
                     onChangeText={setSearch}
                     placeholder="Search name"
-                    accessibilityLabel="Search learners"
+                    accessibilityLabel="Search users"
                     autoCapitalize="none"
                     autoCorrect={false}
                     returnKeyType="search"
@@ -322,9 +304,6 @@ export default function AdminUsersScreen() {
                   </Text>
                   <Text variant="label" color="textTertiary" style={styles.roleCell}>
                     ROLE
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.progressCell}>
-                    PROGRESS
                   </Text>
                   <Text variant="label" color="textTertiary" style={styles.joinedCell}>
                     JOINED
@@ -351,14 +330,14 @@ export default function AdminUsersScreen() {
                     {index > 0 ? (
                       <View style={[styles.divider, { backgroundColor: colors.border }]} />
                     ) : null}
-                    <LearnerRow user={user} wide={wide} />
+                    <UserRow user={user} wide={wide} />
                   </View>
                 ))
               )}
             </AdminPanel>
 
             <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
-              Admins can review requests, but cannot impersonate users or edit progress.
+              Admins can review requests, but cannot impersonate users or change account data.
             </Text>
           </>
         )}
@@ -396,7 +375,6 @@ const styles = StyleSheet.create({
   userCell: { flex: 2, flexDirection: 'row', alignItems: 'center', gap: 10 },
   userCopy: { flex: 1, gap: 1 },
   roleCell: { flex: 1 },
-  progressCell: { flex: 1, gap: 4 },
   joinedCell: { flex: 1 },
   statusCell: { flex: 1 },
   phoneRow: { gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
@@ -404,8 +382,7 @@ const styles = StyleSheet.create({
   phoneRowCopy: { flex: 1, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1 },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  progressBar: { flex: 1 },
+  phoneMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
   requestCard: { gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth },
   requestHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },

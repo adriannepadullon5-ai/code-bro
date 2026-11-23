@@ -29,7 +29,6 @@ import {
 } from '@/components/ui';
 import { useAdminAuditLog, useAdminStats } from '@/hooks/use-admin';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
-import { useProfile } from '@/store/auth-store';
 import { useTheme } from '@/theme';
 import type { AdminAuditEntry } from '@/types';
 
@@ -54,7 +53,6 @@ export default function AdminDashboardScreen() {
   const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
-  const profile = useProfile();
   const stats = useAdminStats();
   const audit = useAdminAuditLog(6);
   const twoColumn = width >= 1000;
@@ -80,7 +78,7 @@ export default function AdminDashboardScreen() {
       <AdminHeader
         title="Overview"
         breadcrumb={['Console']}
-        subtitle={`Signed in as ${profile?.displayName ?? 'Administrator'}`}
+        subtitle="Operational snapshot and review queues"
         right={
           <IconButton
             icon={RefreshCw}
@@ -109,26 +107,25 @@ export default function AdminDashboardScreen() {
           <>
             <View style={styles.metrics}>
               <AdminMetric
-                label="Learners"
+                label="Accounts"
                 value={String(stats.data.totalUsers)}
-                hint="Total accounts"
+                hint="Managed accounts"
                 tone="brand"
               />
               <AdminMetric
-                label="Active 7d"
-                value={String(stats.data.activeLearners)}
-                hint="Recent activity"
+                label="Content records"
+                value={String(
+                  stats.data.totalLessons +
+                    stats.data.totalQuizzes +
+                    stats.data.totalChallenges,
+                )}
+                hint="Lessons, quizzes, challenges"
                 tone="success"
               />
               <AdminMetric
-                label="Completion"
-                value={`${stats.data.completionRatePct}%`}
-                hint="Lesson progress"
-              />
-              <AdminMetric
-                label="Pending"
+                label="Open queue"
                 value={String(stats.data.pendingReviews)}
-                hint="Open requests"
+                hint="Requests to review"
                 tone="warning"
               />
             </View>

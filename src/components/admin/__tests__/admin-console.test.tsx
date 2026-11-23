@@ -70,7 +70,6 @@ jest.mock('react-native-safe-area-context', () => {
 jest.mock('@/lib/confirm', () => ({ confirmAction: jest.fn() }));
 
 jest.mock('@/store/auth-store', () => ({
-  useProfile: () => ({ displayName: 'Ada Admin', level: 9, xp: 9999 }),
   useAuthStore: (selector: (state: { signOut: () => Promise<void> }) => unknown) =>
     selector({ signOut: jest.fn(async () => undefined) }),
 }));
@@ -104,13 +103,15 @@ describe('admin console chrome', () => {
 
     expect(find(renderer, 'admin-sidebar')).toBeTruthy();
     expect(find(renderer, 'admin-nav-dashboard').props.accessibilityState.selected).toBe(true);
+    expect(find(renderer, 'admin-sign-out')).toBeTruthy();
     expect(json).toContain('ADMIN CONSOLE');
-    expect(json).toContain('Ada Admin');
+    expect(json).toContain('Administrator');
+    expect(json).not.toContain('Back to app');
     expect(json).not.toContain('XP');
     expect(json).not.toContain('nav-item-admin');
   });
 
-  it('switches to a compact console bar and tabs on phones', () => {
+  it('keeps a permanent icon rail on phones', () => {
     mockViewport.width = 390;
     const renderer = render(
       <AdminShell>
@@ -119,9 +120,13 @@ describe('admin console chrome', () => {
     );
     const json = JSON.stringify(renderer.toJSON());
 
-    expect(find(renderer, 'admin-phone-bar')).toBeTruthy();
-    expect(find(renderer, 'admin-phone-nav')).toBeTruthy();
-    expect(() => find(renderer, 'admin-sidebar')).toThrow();
+    expect(find(renderer, 'admin-sidebar')).toBeTruthy();
+    expect(JSON.stringify(find(renderer, 'admin-sidebar').props.style)).toContain('"width":64');
+    expect(find(renderer, 'admin-nav-users').props.accessibilityLabel).toBe('Users');
+    expect(find(renderer, 'admin-sign-out')).toBeTruthy();
+    expect(() => find(renderer, 'admin-phone-bar')).toThrow();
+    expect(() => find(renderer, 'admin-phone-nav')).toThrow();
+    expect(json).not.toContain('Back to app');
     expect(json).not.toContain('Level 9');
     expect(json).not.toContain('9999 XP');
   });

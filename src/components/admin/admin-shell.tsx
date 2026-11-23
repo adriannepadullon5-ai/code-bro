@@ -1,6 +1,5 @@
 import { Link, usePathname } from 'expo-router';
 import {
-  ArrowLeft,
   FolderOpen,
   LayoutDashboard,
   LogOut,
@@ -14,7 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
 import { confirmAction } from '@/lib/confirm';
-import { useAuthStore, useProfile } from '@/store/auth-store';
+import { useAuthStore } from '@/store/auth-store';
 import { useTheme } from '@/theme';
 
 const ADMIN_NAV_BREAKPOINT = 768;
@@ -22,42 +21,27 @@ const ADMIN_NAV_BREAKPOINT = 768;
 type AdminLink = {
   id: 'dashboard' | 'users' | 'content';
   label: string;
-  shortLabel: string;
   href: string;
   icon: LucideIcon;
 };
 
 const ADMIN_LINKS: AdminLink[] = [
-  {
-    id: 'dashboard',
-    label: 'Overview',
-    shortLabel: 'Overview',
-    href: '/admin',
-    icon: LayoutDashboard,
-  },
-  { id: 'users', label: 'Users', shortLabel: 'Users', href: '/admin/users', icon: Users },
-  {
-    id: 'content',
-    label: 'Content',
-    shortLabel: 'Content',
-    href: '/admin/content',
-    icon: FolderOpen,
-  },
+  { id: 'dashboard', label: 'Overview', href: '/admin', icon: LayoutDashboard },
+  { id: 'users', label: 'Users', href: '/admin/users', icon: Users },
+  { id: 'content', label: 'Content', href: '/admin/content', icon: FolderOpen },
 ];
 
 /**
- * Admin-only application chrome. It deliberately does not use the learner
- * drawer/top bar: no level, XP, streak, or student navigation appears here.
- * Wide viewports get a permanent sidebar; phones get a compact console bar.
+ * Admin-only application chrome. The sidebar never unmounts: wide viewports
+ * get labels, narrow viewports get a permanent icon rail. No student drawer,
+ * profile summary, XP or "back to app" escape hatch lives here.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
-  const profile = useProfile();
   const signOut = useAuthStore((state) => state.signOut);
   const { colors, radii } = useTheme();
-  const wide = width >= ADMIN_NAV_BREAKPOINT;
-  const displayName = profile?.displayName?.trim() || 'Administrator';
+  const expanded = width >= ADMIN_NAV_BREAKPOINT;
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -73,7 +57,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     });
   };
 
-  const navItem = (item: AdminLink, compact = false) => {
+  const navItem = (item: AdminLink) => {
     const active = isActive(item.href);
     const Icon = item.icon;
     const label = active ? `${item.label}, current page, selected` : item.label;
@@ -87,23 +71,25 @@ export function AdminShell({ children }: { children: ReactNode }) {
         accessibilityLabel={label}
         accessibilityState={{ selected: active }}
         style={[
-          compact ? styles.compactItem : styles.sideItem,
+          expanded ? styles.sideItem : styles.railItem,
           {
             borderRadius: radii.sm,
             backgroundColor: active ? colors.brandPrimarySoft : 'transparent',
           },
         ]}>
         <Icon
-          size={18}
+          size={expanded ? 18 : 20}
           color={active ? colors.brandPrimary : colors.textSecondary}
           strokeWidth={1.8}
         />
-        <Text
-          variant={compact ? 'captionMedium' : 'bodySmallMedium'}
-          numberOfLines={1}
-          style={{ color: active ? colors.brandPrimary : colors.textSecondary }}>
-          {compact ? item.shortLabel : item.label}
-        </Text>
+        {expanded ? (
+          <Text
+            variant="bodySmallMedium"
+            numberOfLines={1}
+            style={{ color: active ? colors.brandPrimary : colors.textSecondary }}>
+            {item.label}
+          </Text>
+        ) : null}
       </Link>
     );
   };
@@ -112,134 +98,84 @@ export function AdminShell({ children }: { children: ReactNode }) {
     <SafeAreaView
       edges={['top', 'left', 'right', 'bottom']}
       style={[styles.root, { backgroundColor: colors.background }]}>
-      {wide ? (
-        <View style={styles.wideRoot}>
-          <View
-            testID="admin-sidebar"
-            accessibilityLabel="Admin console navigation"
-            style={[
-              styles.sidebar,
-              {
-                backgroundColor: colors.surface,
-                borderRightColor: colors.border,
-              },
-            ]}>
-            <View style={styles.brandRow}>
-              <View style={[styles.brandMark, { backgroundColor: colors.brandPrimary }]}>
-                <ShieldCheck size={18} color={colors.onPrimary} strokeWidth={2} />
-              </View>
+      <View style={styles.rootRow}>
+        <View
+          testID="admin-sidebar"
+          accessibilityLabel="Admin console navigation"
+          style={[
+            styles.sidebar,
+            expanded ? styles.sidebarExpanded : styles.sidebarRail,
+            {
+              backgroundColor: colors.surface,
+              borderRightColor: colors.border,
+            },
+          ]}>
+          <View style={expanded ? styles.brandRow : styles.railBrand}>
+            <View style={[styles.brandMark, { backgroundColor: colors.brandPrimary }]}>
+              <ShieldCheck size={18} color={colors.onPrimary} strokeWidth={2} />
+            </View>
+            {expanded ? (
               <View style={styles.brandCopy}>
                 <Text variant="subtitle">CodeBro</Text>
                 <Text variant="label" color="textTertiary">
                   ADMIN CONSOLE
                 </Text>
               </View>
-            </View>
+            ) : null}
+          </View>
 
+          {expanded ? (
             <Text variant="label" color="textTertiary" style={styles.navHeading}>
               MANAGE
             </Text>
-            <View style={styles.sideLinks}>{ADMIN_LINKS.map((item) => navItem(item))}</View>
+          ) : null}
+          <View style={styles.sideLinks}>{ADMIN_LINKS.map(navItem)}</View>
 
-            <View style={styles.sideFooter}>
+          <View style={styles.sideFooter}>
+            {expanded ? (
               <View style={[styles.sessionCard, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text variant="caption" color="textSecondary" numberOfLines={1}>
-                  Signed in as
+                <Text variant="caption" color="textSecondary">
+                  Session
                 </Text>
-                <Text variant="bodySmallMedium" numberOfLines={1}>
-                  {displayName}
-                </Text>
+                <Text variant="bodySmallMedium">Administrator</Text>
               </View>
-              <Link
-                href="/home"
-                testID="admin-back-to-app"
-                accessibilityRole="link"
-                accessibilityLabel="Back to learner app"
-                style={styles.footerItem}>
-                <ArrowLeft size={17} color={colors.textSecondary} strokeWidth={1.8} />
-                <Text variant="bodySmallMedium" color="textSecondary">
-                  Back to app
-                </Text>
-              </Link>
-              <Pressable
-                testID="admin-sign-out"
-                accessibilityRole="button"
-                accessibilityLabel="Sign out of admin"
-                onPress={handleSignOut}
-                style={styles.footerItem}>
-                <LogOut size={17} color={colors.danger} strokeWidth={1.8} />
+            ) : null}
+            <Pressable
+              testID="admin-sign-out"
+              accessibilityRole="button"
+              accessibilityLabel="Sign out of admin"
+              onPress={handleSignOut}
+              style={[
+                expanded ? styles.footerItem : styles.railItem,
+                { borderRadius: radii.sm },
+              ]}>
+              <LogOut size={18} color={colors.danger} strokeWidth={1.8} />
+              {expanded ? (
                 <Text variant="bodySmallMedium" color="danger">
                   Sign out
                 </Text>
-              </Pressable>
-            </View>
+              ) : null}
+            </Pressable>
           </View>
-          <View style={styles.content}>{children}</View>
         </View>
-      ) : (
-        <View style={styles.phoneRoot}>
-          <View
-            testID="admin-phone-bar"
-            accessibilityLabel="Admin console header"
-            style={[
-              styles.phoneBar,
-              {
-                backgroundColor: colors.surface,
-                borderBottomColor: colors.border,
-              },
-            ]}>
-            <View style={styles.phoneBrand}>
-              <View style={[styles.brandMark, { backgroundColor: colors.brandPrimary }]}>
-                <ShieldCheck size={16} color={colors.onPrimary} strokeWidth={2} />
-              </View>
-              <View>
-                <Text variant="bodySmallMedium">Admin console</Text>
-                <Text variant="label" color="textTertiary" numberOfLines={1}>
-                  {displayName}
-                </Text>
-              </View>
-            </View>
-            <Link
-              href="/home"
-              testID="admin-back-to-app"
-              accessibilityRole="link"
-              accessibilityLabel="Back to learner app"
-              style={[styles.phoneBack, { borderRadius: radii.sm }]}>
-              <Text variant="captionMedium" color="textSecondary">
-                App
-              </Text>
-            </Link>
-          </View>
-          <View
-            testID="admin-phone-nav"
-            accessibilityLabel="Admin console navigation"
-            style={[
-              styles.phoneNav,
-              {
-                backgroundColor: colors.surface,
-                borderBottomColor: colors.border,
-              },
-            ]}>
-            {ADMIN_LINKS.map((item) => navItem(item, true))}
-          </View>
-          <View style={styles.content}>{children}</View>
-        </View>
-      )}
+        <View style={styles.content}>{children}</View>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  wideRoot: { flex: 1, flexDirection: 'row' },
+  rootRow: { flex: 1, flexDirection: 'row' },
   sidebar: {
-    width: 224,
     borderRightWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
     paddingTop: 16,
     paddingBottom: 16,
   },
+  sidebarExpanded: { width: 224, paddingHorizontal: 14 },
+  sidebarRail: { width: 64, paddingHorizontal: 8, alignItems: 'center' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
+  railBrand: { alignItems: 'center', justifyContent: 'center', width: 48 },
   brandMark: {
     width: 32,
     height: 32,
@@ -249,57 +185,36 @@ const styles = StyleSheet.create({
   },
   brandCopy: { gap: 1 },
   navHeading: { marginTop: 24, marginBottom: 8, paddingHorizontal: 8 },
-  sideLinks: { gap: 4 },
+  sideLinks: { gap: 4, width: '100%' },
   sideItem: {
+    width: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 10,
   },
-  sideFooter: { marginTop: 'auto', gap: 4 },
-  sessionCard: { gap: 2, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 10 },
+  railItem: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sideFooter: { marginTop: 'auto', gap: 4, width: '100%', alignItems: 'center' },
+  sessionCard: {
+    width: '100%',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
   footerItem: {
+    width: '100%',
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 10,
-  },
-  phoneRoot: { flex: 1 },
-  phoneBar: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingHorizontal: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  phoneBrand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
-  phoneBack: {
-    minHeight: 44,
-    minWidth: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  phoneNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  compactItem: {
-    minHeight: 40,
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 6,
   },
   content: { flex: 1 },
 });
