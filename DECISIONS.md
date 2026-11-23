@@ -566,7 +566,7 @@ Screens with no Figma frame are built from the same tokens and patterns:
 - Every admin RPC (`admin_dashboard_stats`, `admin_get_audit_log`, `admin_list_content`,
   `admin_list_users`,
   `admin_save_*`, `admin_set_published`, `admin_get_quiz_questions`,
-  `admin_handle_deletion_request`) is security definer with `set search_path = public` and
+  `admin_handle_deletion_request`, `admin_delete_user`) is security definer with `set search_path = public` and
   raises `insufficient_privilege` unless `public.is_admin()` (auth.uid() + protected
   `profiles.is_admin`) is true.
 
@@ -638,7 +638,7 @@ Screens with no Figma frame are built from the same tokens and patterns:
 - **Exercise validators are not editable in M9.** The form preserves an existing validator
   on edit; a new exercise gets `{ successMessage: 'Checks passed.' }` in the demo backend and
   `{}` in Supabase until a validator editor exists.
-- **Publishing is the destructive boundary.** There is no hard-delete RPC. Unpublishing asks
+- **Publishing is the destructive boundary for content.** There is no content hard-delete RPC. Unpublishing asks
   for confirmation, hides the row from learners, and keeps progress/XP. Publish and unpublish
   both append an audit row.
 - **Cache invalidation.** `src/lib/admin-cache.ts` removes the offline keys `overview`,
@@ -697,8 +697,9 @@ Screens with no Figma frame are built from the same tokens and patterns:
 - **Accessibility fix.** `Input` now prefers an explicit `accessibilityLabel` over its visual
   label/placeholder, so the learners search field is announced as “Search learners” instead
   of its placeholder.
-- **No destructive deletes.** Publishing/unpublishing is the destructive boundary; there is
-  no hard-delete RPC, and deletion requests only clear the review queue.
+- **Account deletion is separate from content publishing.** Publishing/unpublishing is the
+  content boundary; deletion requests only clear the review queue. Real account deletion was
+  added later as the explicit M14 `admin_delete_user` action.
 - **Final verification.** `npx tsc --noEmit`, `npx expo lint` and `npx jest` are clean
   (24 suites / 172 tests, including the admin→learner e2e, form validation, route guard,
   cache invalidation, flag hashing and the demo admin service). All eight SQL suites pass on
@@ -1348,9 +1349,30 @@ Parts 3–5 add no migrations. For an existing M8 project, in order:
 3. `supabase/migrations/m11_progress.sql` — the `get_progress` RPC.
 4. `supabase/migrations/m12_challenge_types.sql` — public answer fields,
    server-only correct option id and secure grading.
-5. Verify with `supabase/tests/progress.sql` against the live database.
+5. `supabase/migrations/m13_anon_lockdown.sql` — anon lockdown.
+6. `supabase/migrations/m14_user_deletion.sql` — real admin user deletion.
+7. Verify with `supabase/tests/progress.sql` against the live database.
 
-All three migrations are idempotent. Fresh projects run `supabase/schema.sql`
+All five migrations are idempotent. Fresh projects run `supabase/schema.sql`
 then `supabase/seed.sql` instead. See the README sections "Applying M9 to an
 existing Supabase project", "Single progress read" and "Challenge answer types"
 for the full commands and verification queries.
+
+### User deletion (M14)
+
+- **Real deletion, not just queue handling.** `admin_delete_user(uuid)` is a
+  security-definer RPC that re-checks `public.is_admin()`, refuses self and admin
+  targets, audits the before image as `user_deleted`, then deletes `auth.users`;
+  profiles and every progress table cascade. `admin_handle_deletion_request`
+  still only stamps `deletion_request_handled_at` — **Mark handled** remains a
+  queue action, with **Delete** as a separate destructive action in both the
+  request card and the directory row.
+- **No privileged client key.** The RPC runs with the owner's rights; the app
+  calls it with the signed-in admin's session. No `service_role` key is bundled.
+- **M13 interaction.** PostgreSQL grants EXECUTE on new functions to PUBLIC,
+  which M13's one-time blanket revoke cannot cover. M14 revokes PUBLIC/anon
+  EXECUTE on the new function before granting `authenticated`.
+- **Demo parity and tests.** The demo backend removes the user and progress,
+  blocks the same targets and audits `user_deleted`. `admin.test.ts` covers
+  deletion, non-admin denial, self and admin-target rejection;
+  `admin_suite.sql` covers the same guards, cascade and audit on PostgreSQL.

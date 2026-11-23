@@ -675,7 +675,9 @@ Migration steps for an existing Supabase project (in this order):
    secure grading RPCs.
 5. `supabase/migrations/m13_anon_lockdown.sql` — revoke signed-out access to
    tables, columns and RPCs, keeping only `content_version()`.
-6. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
+6. `supabase/migrations/m14_user_deletion.sql` — real admin account deletion
+   RPC (`admin_delete_user`), with self/admin guards and audit.
+7. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
    a live project). Do **not** run `supabase/tests/progress.sql` on live: it
    deletes and inserts rows for fixed test users and toggles
    `lessons.is_published`. Fresh projects use `supabase/schema.sql` and
@@ -697,6 +699,15 @@ signing up normally:
 Sign out and back in (or refresh the profile) so the app picks up the new role,
 then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
 demo account is already an admin.
+
+### Delete a user
+
+After applying M14, open *Console → Users*. Each non-admin row and each open
+deletion-request card has a **Delete** button. The confirmation explains that
+the account, progress and badges are permanently removed; **Mark handled** still
+only clears the review queue and leaves the account untouched. Admin and
+self-deletion are rejected by the server RPC. The app uses the signed-in admin's
+session for this — no `service_role` key is bundled or needed.
 
 ## Go live on Supabase
 
@@ -792,7 +803,7 @@ Run this walkthrough against your real Supabase project to verify the full flow:
     - Create or edit a module, lesson, quiz, question, exercise, challenge or badge. Every form validates required fields, unique order slots per parent, quiz questions before publishing, and challenge flags.
     - Challenge flags are typed once and stored as SHA-256 hashes. The admin UI never shows an existing flag or a quiz answer outside the question editor.
     - Unpublishing asks for confirmation and keeps learner progress. Saving an edit clears the offline content cache and invalidates the student queries.
-    - **Learners** lists every account with display name, level, XP, streak, lesson progress and join date, and searches by display name. Admins can mark an account-deletion request handled after a confirmation; the request is cleared but the account and progress are left untouched. There is no impersonation and no XP editing.
+    - **Users** lists every account with role, join date and request status, and searches by display name. Admins can mark an account-deletion request handled (queue only) or permanently delete a non-admin account with a separate destructive confirmation. Self/admin deletion is blocked server-side. There is no impersonation and no XP editing.
     - Sign in as a non-admin and deep-link to `/admin`; the app redirects to the student home, and the server rejects admin RPCs regardless.
 
 ## Scripts

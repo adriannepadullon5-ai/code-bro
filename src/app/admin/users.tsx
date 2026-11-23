@@ -21,7 +21,7 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useAdminUsers, useHandleDeletionRequest } from '@/hooks/use-admin';
+import { useAdminUsers, useDeleteUser, useHandleDeletionRequest } from '@/hooks/use-admin';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
 import { confirmAction } from '@/lib/confirm';
 import { useTheme } from '@/theme';
@@ -58,98 +58,155 @@ function statusLabel(user: AdminUserRow): string {
   return isOpenRequest(user) ? 'Deletion request open' : 'No open request';
 }
 
-function UserRow({ user, wide }: { user: AdminUserRow; wide: boolean }) {
+type UserRowProps = {
+  user: AdminUserRow;
+  wide: boolean;
+  onDelete: () => void;
+  deleting: boolean;
+  deleteError: string | null;
+};
+
+function UserRow({ user, wide, onDelete, deleting, deleteError }: UserRowProps) {
   const role = roleLabel(user);
   const status = statusLabel(user);
   const accessibilityLabel = `${user.displayName}, ${role}, joined ${formatDate(user.joinedAt)}, ${status}`;
+  const deleteButton = (
+    <Button
+      title="Delete"
+      variant="danger"
+      size="sm"
+      fullWidth={false}
+      loading={deleting}
+      disabled={user.isAdmin}
+      accessibilityHint={
+        user.isAdmin ? 'Admin accounts cannot be deleted' : `Permanently delete ${user.displayName}`
+      }
+      onPress={onDelete}
+    />
+  );
+  const errorText = deleteError ? (
+    <Text variant="caption" color="danger" numberOfLines={2}>
+      {deleteError}
+    </Text>
+  ) : null;
 
   if (wide) {
     return (
-      <View accessible accessibilityLabel={accessibilityLabel} style={styles.tableRow}>
-        <View style={styles.userCell}>
-          <Avatar
-            initials={initialsFrom(user.displayName)}
-            size={38}
-            accessibilityLabel={user.displayName}
-          />
-          <View style={styles.userCopy}>
-            <Text variant="bodySmallMedium" numberOfLines={1}>
-              {user.displayName}
-            </Text>
-            <Text variant="caption" color="textTertiary" numberOfLines={1}>
-              {user.id.slice(0, 8)}
+      <View style={styles.tableRow}>
+        <View accessible accessibilityLabel={accessibilityLabel} style={styles.rowData}>
+          <View style={styles.userCell}>
+            <Avatar
+              initials={initialsFrom(user.displayName)}
+              size={38}
+              accessibilityLabel={user.displayName}
+            />
+            <View style={styles.userCopy}>
+              <Text variant="bodySmallMedium" numberOfLines={1}>
+                {user.displayName}
+              </Text>
+              <Text variant="caption" color="textTertiary" numberOfLines={1}>
+                {user.id.slice(0, 8)}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.roleCell}>
+            <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
+          </View>
+          <View style={styles.joinedCell}>
+            <Text variant="caption" color="textSecondary" numberOfLines={1}>
+              {formatDate(user.joinedAt)}
             </Text>
           </View>
+          <View style={styles.statusCell}>
+            {isOpenRequest(user) ? (
+              <Tag label="Deletion" tone="warning" />
+            ) : (
+              <Text variant="caption" color="textTertiary">
+                Clear
+              </Text>
+            )}
+          </View>
         </View>
-        <View style={styles.roleCell}>
-          <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
-        </View>
-        <View style={styles.joinedCell}>
-          <Text variant="caption" color="textSecondary" numberOfLines={1}>
-            {formatDate(user.joinedAt)}
-          </Text>
-        </View>
-        <View style={styles.statusCell}>
-          {isOpenRequest(user) ? (
-            <Tag label="Deletion" tone="warning" />
-          ) : (
-            <Text variant="caption" color="textTertiary">
-              Clear
-            </Text>
-          )}
+        <View style={styles.actionCell}>
+          {deleteButton}
+          {errorText}
         </View>
       </View>
     );
   }
 
   return (
-    <View accessible accessibilityLabel={accessibilityLabel} style={styles.phoneRow}>
-      <View style={styles.phoneRowHead}>
-        <Avatar initials={initialsFrom(user.displayName)} accessibilityLabel={user.displayName} />
-        <View style={styles.phoneRowCopy}>
-          <View style={styles.nameRow}>
-            <Text variant="bodySmallMedium" numberOfLines={1} style={styles.name}>
-              {user.displayName}
+    <View style={styles.phoneRow}>
+      <View accessible accessibilityLabel={accessibilityLabel} style={styles.phoneData}>
+        <View style={styles.phoneRowHead}>
+          <Avatar initials={initialsFrom(user.displayName)} accessibilityLabel={user.displayName} />
+          <View style={styles.phoneRowCopy}>
+            <View style={styles.nameRow}>
+              <Text variant="bodySmallMedium" numberOfLines={1} style={styles.name}>
+                {user.displayName}
+              </Text>
+              <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
+            </View>
+            <Text variant="caption" color="textTertiary" numberOfLines={1}>
+              {user.id.slice(0, 8)}
             </Text>
-            <Tag label={role} tone={user.isAdmin ? 'brand' : 'neutral'} />
           </View>
-          <Text variant="caption" color="textTertiary" numberOfLines={1}>
-            {user.id.slice(0, 8)}
+          {isOpenRequest(user) ? <Tag label="Deletion" tone="warning" /> : null}
+        </View>
+        <View style={styles.phoneMeta}>
+          <Text variant="caption" color="textSecondary">
+            Joined {formatDate(user.joinedAt)}
+          </Text>
+          <Text variant="caption" color={isOpenRequest(user) ? 'warning' : 'textTertiary'}>
+            {status}
           </Text>
         </View>
-        {isOpenRequest(user) ? <Tag label="Deletion" tone="warning" /> : null}
       </View>
-      <View style={styles.phoneMeta}>
-        <Text variant="caption" color="textSecondary">
-          Joined {formatDate(user.joinedAt)}
-        </Text>
-        <Text variant="caption" color={isOpenRequest(user) ? 'warning' : 'textTertiary'}>
-          {status}
-        </Text>
+      <View style={styles.phoneActions}>
+        {deleteButton}
+        {errorText}
       </View>
     </View>
   );
 }
 
+type DeletionRequestCardProps = {
+  user: AdminUserRow;
+  onHandle: () => void;
+  handling: boolean;
+  handleError: string | null;
+  onDelete: () => void;
+  deleting: boolean;
+  deleteError: string | null;
+};
+
 function DeletionRequestCard({
   user,
   onHandle,
   handling,
-  error,
-}: {
-  user: AdminUserRow;
-  onHandle: () => void;
-  handling: boolean;
-  error: string | null;
-}) {
+  handleError,
+  onDelete,
+  deleting,
+  deleteError,
+}: DeletionRequestCardProps) {
   const { colors } = useTheme();
 
-  const confirm = () => {
+  const confirmHandle = () => {
     confirmAction({
       title: 'Mark this request as handled?',
-      message: `${user.displayName}'s account stays untouched. This only clears the request from the review queue; support still performs the deletion.`,
+      message: `${user.displayName}'s account stays untouched. This only clears the request from the review queue.`,
       confirmLabel: 'Mark handled',
       onConfirm: onHandle,
+    });
+  };
+
+  const confirmDelete = () => {
+    confirmAction({
+      title: `Delete ${user.displayName}?`,
+      message: 'This permanently deletes the account, progress and badges. It cannot be undone.',
+      confirmLabel: 'Delete user',
+      destructive: true,
+      onConfirm: onDelete,
     });
   };
 
@@ -167,17 +224,31 @@ function DeletionRequestCard({
             Requested {formatDate(user.deletionRequestedAt)}
           </Text>
         </View>
-        <Button
-          title="Mark handled"
-          variant="outline"
-          size="sm"
-          loading={handling}
-          onPress={confirm}
-        />
+        <View style={styles.requestActions}>
+          <Button
+            title="Mark handled"
+            variant="outline"
+            size="sm"
+            loading={handling}
+            onPress={confirmHandle}
+          />
+          <Button
+            title="Delete user"
+            variant="danger"
+            size="sm"
+            loading={deleting}
+            onPress={confirmDelete}
+          />
+        </View>
       </View>
-      {error ? (
+      {handleError ? (
         <Text variant="caption" color="danger">
-          {error}
+          {handleError}
+        </Text>
+      ) : null}
+      {deleteError ? (
+        <Text variant="caption" color="danger">
+          {deleteError}
         </Text>
       ) : null}
     </View>
@@ -193,6 +264,7 @@ export default function AdminUsersScreen() {
   const deferredSearch = useDeferredValue(search);
   const users = useAdminUsers(deferredSearch.trim());
   const handleRequest = useHandleDeletionRequest();
+  const deleteUser = useDeleteUser();
   const wide = width >= 900;
 
   const leave = useCallback(() => {
@@ -269,12 +341,19 @@ export default function AdminUsersScreen() {
                     key={user.id}
                     user={user}
                     handling={handleRequest.isPending && handleRequest.variables === user.id}
-                    error={
+                    handleError={
                       handleRequest.isError && handleRequest.variables === user.id
                         ? handleRequest.error.message
                         : null
                     }
                     onHandle={() => handleRequest.mutate(user.id)}
+                    deleting={deleteUser.isPending && deleteUser.variables === user.id}
+                    deleteError={
+                      deleteUser.isError && deleteUser.variables === user.id
+                        ? deleteUser.error.message
+                        : null
+                    }
+                    onDelete={() => deleteUser.mutate(user.id)}
                   />
                 ))}
               </AdminPanel>
@@ -299,17 +378,22 @@ export default function AdminUsersScreen() {
               }>
               {wide && rows.length > 0 ? (
                 <View style={[styles.tableHead, { borderBottomColor: colors.border }]}>
-                  <Text variant="label" color="textTertiary" style={styles.userCell}>
-                    ACCOUNT
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.roleCell}>
-                    ROLE
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.joinedCell}>
-                    JOINED
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.statusCell}>
-                    STATUS
+                  <View style={styles.rowData}>
+                    <Text variant="label" color="textTertiary" style={styles.userCell}>
+                      ACCOUNT
+                    </Text>
+                    <Text variant="label" color="textTertiary" style={styles.roleCell}>
+                      ROLE
+                    </Text>
+                    <Text variant="label" color="textTertiary" style={styles.joinedCell}>
+                      JOINED
+                    </Text>
+                    <Text variant="label" color="textTertiary" style={styles.statusCell}>
+                      STATUS
+                    </Text>
+                  </View>
+                  <Text variant="label" color="textTertiary" style={styles.actionCell}>
+                    ACTIONS
                   </Text>
                 </View>
               ) : null}
@@ -330,14 +414,24 @@ export default function AdminUsersScreen() {
                     {index > 0 ? (
                       <View style={[styles.divider, { backgroundColor: colors.border }]} />
                     ) : null}
-                    <UserRow user={user} wide={wide} />
+                    <UserRow
+                      user={user}
+                      wide={wide}
+                      onDelete={() => deleteUser.mutate(user.id)}
+                      deleting={deleteUser.isPending && deleteUser.variables === user.id}
+                      deleteError={
+                        deleteUser.isError && deleteUser.variables === user.id
+                          ? deleteUser.error.message
+                          : null
+                      }
+                    />
                   </View>
                 ))
               )}
             </AdminPanel>
 
             <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
-              Admins can review requests, but cannot impersonate users or change account data.
+              Admins can review requests and delete non-admin accounts. They cannot impersonate users or edit XP.
             </Text>
           </>
         )}
@@ -372,21 +466,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
+  rowData: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   userCell: { flex: 2, flexDirection: 'row', alignItems: 'center', gap: 10 },
   userCopy: { flex: 1, gap: 1 },
   roleCell: { flex: 1 },
   joinedCell: { flex: 1 },
   statusCell: { flex: 1 },
-  phoneRow: { gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  actionCell: { width: 92, gap: 4 },
+  phoneRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  phoneData: { flex: 1, gap: 8 },
   phoneRowHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   phoneRowCopy: { flex: 1, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { flexShrink: 1 },
   phoneMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  phoneActions: { width: 88, gap: 4 },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 14 },
   requestCard: { gap: 8, paddingHorizontal: 14, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth },
   requestHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   requestCopy: { flex: 1, gap: 1 },
+  requestActions: { width: 120, gap: 6 },
   iconCircle: {
     width: 32,
     height: 32,
