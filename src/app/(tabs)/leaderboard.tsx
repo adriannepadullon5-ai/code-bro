@@ -91,8 +91,8 @@ function ordinal(rank: number): string {
   }
 }
 
-function podiumCardStyle(colors: Palette, rank: 1 | 2 | 3): ViewStyle {
-  const accent = rankColor(rank);
+function podiumCardStyle(colors: Palette, rank: 1 | 2 | 3, isCurrentUser = false): ViewStyle {
+  const accent = isCurrentUser ? colors.brandPrimary : rankColor(rank);
   return {
     backgroundColor: colors.surface,
     borderColor: accent,
@@ -520,7 +520,11 @@ function PodiumCard({
   return (
     <Animated.View
       testID={`leaderboard-podium-${rank}`}
-      style={[styles.podiumSlot, podiumCardStyle(colors, rank), animatedStyle]}>
+      style={[
+        styles.podiumSlot,
+        podiumCardStyle(colors, rank, entry.isCurrentUser),
+        animatedStyle,
+      ]}>
       <View style={styles.podiumLabel}>
         <Icon size={14} color={accent} strokeWidth={2.2} />
         <Text
@@ -529,6 +533,7 @@ function PodiumCard({
           style={[styles.podiumRankText, { color: accent }]}>
           {ordinal(rank)}
         </Text>
+        {entry.isCurrentUser ? <YouPill rank={rank} /> : null}
       </View>
       <View testID={`leaderboard-avatar-${rank}`}>
         <Avatar
@@ -539,17 +544,36 @@ function PodiumCard({
         />
       </View>
       <Text
+        testID={`leaderboard-podium-name-${rank}`}
         variant="bodySmallMedium"
         color="textPrimary"
         numberOfLines={1}
         ellipsizeMode="tail"
         style={[styles.podiumName, { fontSize: rank === 1 ? 18 : 16, fontFamily: fonts.bold }]}>
         {entry.displayName}
+        {entry.isCurrentUser ? ' (you)' : ''}
       </Text>
       <Text variant="bodySmall" color="textSecondary" style={styles.podiumXp}>
         {`${entry.xp.toLocaleString('en-US')} XP`}
       </Text>
     </Animated.View>
+  );
+}
+
+function YouPill({ rank }: { rank: number }) {
+  const { colors, radii: themeRadii } = useTheme();
+
+  return (
+    <View
+      testID={`leaderboard-you-pill-${rank}`}
+      style={[
+        styles.youPill,
+        { backgroundColor: colors.brandPrimary, borderRadius: themeRadii.full },
+      ]}>
+      <Text variant="label" color="onPrimary" style={styles.youPillText}>
+        YOU
+      </Text>
+    </View>
   );
 }
 
@@ -600,7 +624,17 @@ function RankRow({ entry }: { entry: LeaderboardViewEntry }) {
           backgroundColor: colors.surface,
           borderColor: colors.border,
         },
-        entry.isCurrentUser ? { backgroundColor: colors.brandPrimarySoft } : null,
+        entry.isCurrentUser
+          ? {
+              backgroundColor: colors.brandPrimarySoft,
+              borderColor: colors.brandPrimary,
+              shadowColor: colors.brandPrimary,
+              shadowOpacity: 0.18,
+              shadowOffset: { width: 0, height: 2 },
+              shadowRadius: 10,
+              elevation: 3,
+            }
+          : null,
       ]}>
       {entry.isCurrentUser ? (
         <View
@@ -623,16 +657,19 @@ function RankRow({ entry }: { entry: LeaderboardViewEntry }) {
           {ordinal(entry.rank)}
         </Text>
       </View>
-      <Text
-        testID={`leaderboard-row-name-${entry.rank}`}
-        variant="bodySmallMedium"
-        color="textPrimary"
-        numberOfLines={1}
-        ellipsizeMode="tail"
-        style={[styles.name, { fontFamily: fonts.semibold }]}>
-        {entry.displayName}
-        {entry.isCurrentUser ? ' (you)' : ''}
-      </Text>
+      <View style={styles.nameCell}>
+        <Text
+          testID={`leaderboard-row-name-${entry.rank}`}
+          variant="bodySmallMedium"
+          color="textPrimary"
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={[styles.name, { fontFamily: fonts.semibold }]}>
+          {entry.displayName}
+          {entry.isCurrentUser ? ' (you)' : ''}
+        </Text>
+        {entry.isCurrentUser ? <YouPill rank={entry.rank} /> : null}
+      </View>
       <View testID={`leaderboard-xp-${entry.rank}`} style={styles.xp}>
         <Text
           testID={`leaderboard-xp-value-${entry.rank}`}
@@ -704,6 +741,13 @@ const styles = StyleSheet.create({
     letterSpacing: 1.04,
     textTransform: 'uppercase',
   },
+  youPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  youPillText: { fontSize: 10, lineHeight: 12, letterSpacing: 0.04 },
   podiumAvatar: { borderWidth: 2 },
   podiumName: { maxWidth: '100%', textAlign: 'center' },
   podiumXp: { textAlign: 'center' },
@@ -743,6 +787,7 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
   },
   rankColumn: { width: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  nameCell: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4 },
   name: { flex: 1, minWidth: 0 },
   xp: { flexShrink: 0, alignItems: 'flex-end', gap: 1 },
   pinnedLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },

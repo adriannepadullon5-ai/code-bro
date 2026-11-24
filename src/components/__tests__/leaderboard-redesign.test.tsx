@@ -294,6 +294,47 @@ describe('Leaderboard redesign', () => {
     expect(find(renderer, 'leaderboard-list-fade')).toBeDefined();
   });
 
+  it('highlights the current user on the podium with a YOU pill', () => {
+    const renderer = render();
+    const podium = find(renderer, 'leaderboard-podium-2');
+    const style = StyleSheet.flatten(podium.props.style);
+    const pill = find(renderer, 'leaderboard-you-pill-2');
+    const pillStyle = StyleSheet.flatten(pill.props.style);
+
+    expect(style?.borderColor).toBe(palettes.light.brandPrimary);
+    expect(style?.shadowColor).toBe(palettes.light.brandPrimary);
+    expect(style?.borderWidth).toBe(1);
+    expect(pillStyle?.backgroundColor).toBe(palettes.light.brandPrimary);
+    expect(pillStyle?.borderRadius).toBe(999);
+    expect(JSON.stringify(find(renderer, 'leaderboard-podium-name-2').props.children)).toContain(
+      '(you)',
+    );
+  });
+
+  it('highlights the current user in place in the ranks 4+ list', () => {
+    setData(
+      overview({
+        me: { rank: 4, xp: 120, level: 1, xp_to_next: 60, rank_change: 0, visible: true },
+        entries: [
+          ...overview().entries.map((entry) => ({ ...entry, is_current_user: false })),
+          { rank: 4, display_name: 'adrianne', initials: 'A', xp: 120, level: 1, rank_change: 0, is_current_user: true },
+        ],
+      }),
+    );
+    const renderer = render();
+    const row = find(renderer, 'leaderboard-row-4');
+    const style = StyleSheet.flatten(row.props.style);
+    const pill = find(renderer, 'leaderboard-you-pill-4');
+    const pillStyle = StyleSheet.flatten(pill.props.style);
+
+    expect(style?.borderColor).toBe(palettes.light.brandPrimary);
+    expect(style?.shadowColor).toBe(palettes.light.brandPrimary);
+    expect(pillStyle?.backgroundColor).toBe(palettes.light.brandPrimary);
+    expect(JSON.stringify(find(renderer, 'leaderboard-row-name-4').props.children)).toContain(
+      '(you)',
+    );
+  });
+
   it('announces rows with rank, name, you and XP', () => {
     setData(
       overview({
