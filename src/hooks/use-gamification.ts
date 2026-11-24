@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { leaderboardFromOverview } from '@/lib/leaderboard-view';
 import { gamificationKeys } from '@/lib/query-keys';
 import { getBackend } from '@/services/backend';
 import { useAuthStore } from '@/store/auth-store';
@@ -17,7 +18,10 @@ export function useStreak() {
 export function useLeaderboard(scope: Leaderboard['scope']) {
   return useQuery<Leaderboard>({
     queryKey: gamificationKeys.leaderboard(scope),
-    queryFn: () => getBackend().gamification.getLeaderboard(scope),
+    queryFn: async () => {
+      const overview = await getBackend().gamification.getLeaderboardOverview(scope);
+      return leaderboardFromOverview(overview, scope);
+    },
   });
 }
 

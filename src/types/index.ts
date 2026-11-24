@@ -330,6 +330,38 @@ export interface Leaderboard {
   scope: 'weekly' | 'all_time';
   entries: LeaderboardEntry[];
   currentUserRank: number | null;
+  /** Present when the M15 overview RPC (or the demo fixture) answered. */
+  overview?: LeaderboardOverview;
+}
+
+export type LeaderboardOverviewMe = {
+  rank: number | null;
+  xp: number;
+  level: number;
+  /** XP still needed to reach the next visible rank; null when unranked. */
+  xp_to_next: number | null;
+  /** Positive means the learner climbed since the previous week. */
+  rank_change: number | null;
+  visible: boolean;
+};
+
+export type LeaderboardOverviewEntry = {
+  rank: number;
+  display_name: string;
+  initials: string;
+  xp: number;
+  level: number;
+  rank_change: number | null;
+  is_current_user: boolean;
+};
+
+/** The server-owned, privacy-safe leaderboard snapshot. */
+export interface LeaderboardOverview {
+  period_start: string | null;
+  period_end: string | null;
+  participants: number;
+  me: LeaderboardOverviewMe;
+  entries: LeaderboardOverviewEntry[];
 }
 
 export interface StreakDay {

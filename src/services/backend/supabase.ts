@@ -29,6 +29,7 @@ import type {
   LearningModule,
   LearningPath,
   Leaderboard,
+  LeaderboardOverview,
   Lesson,
   LessonBlock,
   LessonCompletionResult,
@@ -47,6 +48,7 @@ import type {
 } from '@/types';
 import { createProgression } from '@/lib/progression';
 import { todayIso } from '@/lib/streak';
+import { levelForXp } from '@/lib/xp';
 
 import { getSupabaseClient } from '@/services/supabase/client';
 
@@ -618,6 +620,41 @@ function adminItemFrom(entity: string, raw: unknown): AdminContentItem {
     title: adminStr(data.title),
     status: data.isPublished ? 'published' : 'draft',
     jsonbData: data,
+  };
+}
+
+/**
+ * Deployments that have not applied M15 still answer the legacy RPC. Derive a
+ * reduced snapshot so the redesigned screen works without a broken state.
+ */
+function overviewFromLegacy(
+  scope: Leaderboard['scope'],
+  leaderboard: Leaderboard,
+): LeaderboardOverview {
+  const own = leaderboard.entries.find((entry) => entry.isCurrentUser) ?? null;
+  const end = new Date();
+  const start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
+  return {
+    period_start: scope === 'weekly' ? start.toISOString() : null,
+    period_end: scope === 'weekly' ? end.toISOString() : null,
+    participants: leaderboard.entries.filter((entry) => entry.xp > 0).length,
+    me: {
+      rank: leaderboard.currentUserRank,
+      xp: own?.xp ?? 0,
+      level: own ? levelForXp(own.xp) : 1,
+      xp_to_next: null,
+      rank_change: null,
+      visible: true,
+    },
+    entries: leaderboard.entries.map((entry) => ({
+      rank: entry.rank,
+      display_name: entry.displayName,
+      initials: entry.initials,
+      xp: entry.xp,
+      level: levelForXp(entry.xp),
+      rank_change: null,
+      is_current_user: entry.isCurrentUser,
+    })),
   };
 }
 
@@ -1211,6 +1248,43 @@ export function createSupabaseBackend(): Backend {
           entries,
           currentUserRank: entries.find((entry) => entry.isCurrentUser)?.rank ?? null,
         } satisfies Leaderboard;
+      },
+
+      async getLeaderboardOverview(scope: Leaderboard['scope']) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('get_leaderboard_overview', {
+          p_scope: scope,
+          p_limit: 25,
+        });
+        if (error) {
+          const message = error.message ?? '';
+          // 42883/PGRST202 mean the migration has not been applied yet. Any
+          // other failure is real and must surface instead of hiding behind a
+          // fallback.
+          if (!/get_leaderboard_overview|42883|PGRST202/i.test(message)) {
+            fail('rpc.get_leaderboard_overview', error);
+          }
+          return overviewFromLegacy(scope, await backend.gamification.getLeaderboard(scope));
+        }
+        const payload = data as LeaderboardOverview | null;
+        if (!payload || !payload.me || !Array.isArray(payload.entries)) {
+          fail('rpc.get_leaderboard_overview', null);
+        }
+        return payload;
+      },
+
+      async setLeaderboardVisibility(visible: boolean) {
+        const client = getSupabaseClient();
+        const { error } = await client.rpc('set_leaderboard_visibility', {
+          p_visible: visible,
+        });
+        if (error) fail('rpc.set_leaderboard_visibility', error);
+      },
+
+      async setNickname(nickname: string) {
+        const client = getSupabaseClient();
+        const { error } = await client.rpc('set_nickname', { p_nickname: nickname });
+        if (error) fail('rpc.set_nickname', error);
       },
 
       async listBadges() {

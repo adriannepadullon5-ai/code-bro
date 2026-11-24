@@ -60,6 +60,7 @@ import type {
   LearningPath,
   Leaderboard,
   LeaderboardEntry,
+  LeaderboardOverview,
   Lesson,
   Profile,
   ProfileUpdate,
@@ -88,6 +89,9 @@ const demoAdminAuditLog: AdminAuditEntry[] = [];
 type DemoUser = {
   profile: Profile;
   password: string;
+  /** Demo mirror of the M15 privacy/nickname RPCs. */
+  leaderboardVisible?: boolean;
+  nickname?: string;
 };
 
 type DemoProgress = {
@@ -1284,6 +1288,85 @@ export function createDemoBackend(): Backend {
         const state = await loadState();
         const { user } = await requireSession(state);
         return copyProfile(user.profile);
+      },
+
+      async getLeaderboardOverview(scope: Leaderboard['scope']): Promise<LeaderboardOverview> {
+        const state = await loadState();
+        const { user, progress } = await requireSession(state);
+        const weeklyXp = sumWeeklyXp(progress.xpEvents);
+        const ownXp = scope === 'weekly' ? weeklyXp : user.profile.xp;
+        const ownName = user.nickname?.trim() || user.profile.displayName;
+
+        const sorted = [
+          ...demoCompetitors.map((entry) => ({
+            displayName: entry.displayName as string,
+            initials: entry.initials as string,
+            xp: scope === 'weekly' ? entry.weeklyXp : entry.xp,
+            isCurrentUser: false,
+          })),
+          {
+            displayName: ownName,
+            initials: initialsFrom(ownName),
+            xp: ownXp,
+            isCurrentUser: true,
+          },
+        ].sort((a, b) => b.xp - a.xp || a.displayName.localeCompare(b.displayName));
+        const rows = sorted.map((entry) => ({
+          ...entry,
+          // Competition ranking, matching the SQL overview (1, 2, 2, 4).
+          rank: 1 + sorted.filter((other) => other.xp > entry.xp).length,
+        }));
+
+        const ownRow = rows.find((entry) => entry.isCurrentUser)!;
+        const better = rows.find((entry) => entry.xp > ownRow.xp && entry.displayName !== ownRow.displayName);
+        const end = new Date();
+        const start = new Date(end.getTime() - 7 * 24 * 60 * 60 * 1000);
+        return {
+          period_start: scope === 'weekly' ? start.toISOString() : null,
+          period_end: scope === 'weekly' ? end.toISOString() : null,
+          participants: rows.filter((entry) => entry.xp > 0).length,
+          me: {
+            rank: ownRow.xp > 0 ? ownRow.rank : null,
+            xp: ownXp,
+            level: levelForXp(ownXp),
+            xp_to_next: better ? better.xp - ownRow.xp : null,
+            rank_change: ownRow.xp > 0 ? 1 : null,
+            visible: user.leaderboardVisible !== false,
+          },
+          entries: rows.map((entry, index) => ({
+            rank: entry.rank,
+            display_name: entry.displayName,
+            initials: entry.initials,
+            xp: entry.xp,
+            level: levelForXp(entry.xp),
+            rank_change: entry.isCurrentUser ? 1 : index % 2 === 0 ? 0 : -1,
+            is_current_user: entry.isCurrentUser,
+          })),
+        };
+      },
+
+      async setLeaderboardVisibility(visible: boolean) {
+        const state = await loadState();
+        const { user } = await requireSession(state);
+        user.leaderboardVisible = visible;
+        await persist(state);
+      },
+
+      async setNickname(nickname: string) {
+        const state = await loadState();
+        const { user } = await requireSession(state);
+        const value = nickname.trim();
+        if (!/^[A-Za-z0-9_-]{3,20}$/.test(value)) {
+          throw new Error('Nickname must be 3 to 20 characters: letters, numbers, _ or -.');
+        }
+        const taken = Object.entries(state.users).some(
+          ([email, entry]) =>
+            email !== state.sessionEmail &&
+            entry.nickname?.toLowerCase() === value.toLowerCase(),
+        );
+        if (taken) throw new Error('Nickname is already taken.');
+        user.nickname = value;
+        await persist(state);
       },
 
       async getLeaderboard(scope: Leaderboard['scope']) {

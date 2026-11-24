@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { clearLastSeenRank } from '@/lib/leaderboard-last-seen';
 import { readOffline, removeOffline, writeOffline } from '@/lib/offline-cache';
 import { withTimeout } from '@/lib/with-timeout';
 import { getBackend } from '@/services/backend';
@@ -104,9 +105,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   async signOut() {
+    const userId = get().session?.profile.id;
     try {
       await getBackend().auth.signOut();
     } finally {
+      // Celebration state must never survive into another account. Await it so
+      // callers can safely refetch immediately after sign-out resolves.
+      if (userId) await clearLastSeenRank(userId).catch(() => {});
       void removeOffline(PROFILE_CACHE_KEY).catch(() => {});
       queryClient.clear();
       set({ status: 'unauthenticated', session: null, error: null });

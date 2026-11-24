@@ -29,7 +29,11 @@ jest.mock('@/hooks/use-gamification', () => ({
 jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
 
 jest.mock('@/components/motion/use-ambient-motion', () => ({
-  useAmbientMotion: jest.fn(() => true),
+  useAmbientMotion: jest.fn(() => ({
+    active: true,
+    reduceMotion: false,
+    staticFallback: false,
+  })),
 }));
 
 jest.mock('lucide-react-native', () => ({
@@ -162,7 +166,7 @@ describe('Leaderboard redesign', () => {
     mockBadges.mockReset();
     mockProgress.mockReset();
     mockMotion.mockReset();
-    mockMotion.mockReturnValue(true);
+    mockMotion.mockReturnValue({ active: true, reduceMotion: false, staticFallback: false });
     setData(overview());
     setBadges();
   });

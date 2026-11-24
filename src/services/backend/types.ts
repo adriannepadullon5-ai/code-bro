@@ -25,6 +25,7 @@ import type {
   LearningModule,
   LearningPath,
   Leaderboard,
+  LeaderboardOverview,
   Lesson,
   LessonCompletionResult,
   Profile,
@@ -105,6 +106,10 @@ export interface GamificationService {
   getProgress(): Promise<ProgressData>;
   getProfile(): Promise<Profile>;
   getLeaderboard(scope: Leaderboard['scope']): Promise<Leaderboard>;
+  /** Privacy-safe snapshot with the caller's rank, streak and window metadata. */
+  getLeaderboardOverview(scope: Leaderboard['scope']): Promise<LeaderboardOverview>;
+  setLeaderboardVisibility(visible: boolean): Promise<void>;
+  setNickname(nickname: string): Promise<void>;
   listBadges(): Promise<Badge[]>;
   getStreak(): Promise<StreakSummary>;
 }
