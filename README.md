@@ -319,6 +319,8 @@ Never commit `.env` or real keys. `.env.example` documents every variable.
 
 1. Create a Supabase project.
 2. In the SQL editor, run `supabase/schema.sql`, then `supabase/seed.sql`.
+   Fresh schemas already include the M15 leaderboard overview RPC and privacy
+   fields; existing projects apply the delta in the migration list below.
 3. Copy the project URL and anon key into `.env` (`EXPO_PUBLIC_SUPABASE_URL`,
    `EXPO_PUBLIC_SUPABASE_ANON_KEY`). `EXPO_PUBLIC_BACKEND_MODE` is optional:
    Supabase is inferred when both keys are present, and a missing key shows the
@@ -677,11 +679,58 @@ Migration steps for an existing Supabase project (in this order):
    tables, columns and RPCs, keeping only `content_version()`.
 6. `supabase/migrations/m14_user_deletion.sql` — real admin account deletion
    RPC (`admin_delete_user`), with self/admin guards and audit.
-7. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
+7. `supabase/migrations/m15_leaderboard.sql` — privacy-safe leaderboard
+   overview RPC, nickname/visibility RPCs and generated public names.
+8. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
    a live project). Do **not** run `supabase/tests/progress.sql` on live: it
    deletes and inserts rows for fixed test users and toggles
    `lessons.is_published`. Fresh projects use `supabase/schema.sql` and
    `supabase/seed.sql` directly.
+
+### Leaderboard overview (m15_leaderboard.sql)
+
+Existing projects apply this after `m14_user_deletion.sql`; fresh projects get
+the same definitions from `supabase/schema.sql`. The file is one pasteable,
+transactional, idempotent script and never updates or deletes user rows.
+
+- `get_leaderboard_overview(text, integer)` returns `{ period_start, period_end,
+  participants, me, entries }`. `me` always exists, even for admins and for a
+  caller with zero weekly XP; those callers get `rank: null`. `xp_to_next` is the
+  gap to the next visible rank (for example 180 XP to catch #1), and
+  `rank_change` is positive when the learner climbed since the previous weekly
+  window.
+- Rankings exclude admins. Hidden learners are absent from everyone else's
+  entries and from `participants`; a hidden caller still receives a virtual
+  `me.rank` with `visible: false`. `participants` counts visible, non-admin
+  users with XP > 0 for the weekly scope.
+- `get_leaderboard(text)` is unchanged. Clients that have not applied the
+  migration fall back to the old RPC and lose only movement and XP-to-next copy.
+- `set_nickname(text)` accepts 3–20 letters, numbers, `_` or `-`, is
+  case-insensitively unique, and is used as the public board name. Without one,
+  the RPC generates a stable `Learner-XXXX` label. `set_leaderboard_visibility`
+  writes only `auth.uid()`'s row. Both RPCs are revoked from `public`/`anon` and
+  granted to `authenticated`; `leaderboard_snapshot` stays internal. Re-run the
+  grant block if these functions or the trigger are replaced.
+- `profiles.nickname` and `profiles.leaderboard_visible` are server-owned by the
+  trigger, so a client cannot edit them through the generic profile update.
+
+The learner screen shows a rank hero, a top-three podium, 64px rows with
+tabular XP, a client-side gap marker when ranks are skipped, an offline banner
+that keeps cached rankings visible, and a per-user rank-jump celebration that
+respects reduced motion. Settings → **Leaderboard profile** saves the nickname
+and visibility through those RPCs, invalidates gamification queries and
+refreshes the profile.
+
+Development fixture: `/admin/debug-leaderboard` is gated by `__DEV__` and
+renders static rank-jump, hidden and empty-week states for web QA. It is not a
+production route and is not native-device evidence.
+
+Verification on this working tree: `npm run typecheck`, `npm run lint`,
+`npm test -- --runInBand` (70 suites / 409 tests), `npx expo-doctor` (20/20),
+`npx expo export --platform android`, and `bash supabase/tests/run-sql-tests.sh`
+(`TOTAL_FAILURES=0`, `ALL_CHECKS_PASSED`) all passed. Native-device screenshots,
+EAS build/submit, hosted Supabase checks and a visual review of new web captures
+are **NOT RUN**.
 
 ### Make the first admin
 
@@ -795,7 +844,12 @@ Run this walkthrough against your real Supabase project to verify the full flow:
 5. **Exercise** — complete an exercise; verify +60 XP, completed state, no double-award on repeat.
 6. **Challenge** — submit a correct flag; verify +90 XP, first-catch badge, explanation rendered; verify hint costs (−10 XP per reveal); verify flag answer stays server-side (no `flag` column leakage).
 7. **Streak** — verify streak tracking with local calendar days; test same-day repeat (idempotent), gap break (resets current, longest keeps max).
-8. **Leaderboard** — verify weekly tab (last 7 days xp_events sum, clamped at 0) and all-time tab (profile XP); verify current user is pinned when outside top eight.
+8. **Leaderboard** — verify weekly tab (last 7 days xp_events sum, clamped at
+   0) and all-time tab (profile XP); verify the hero, top-three podium, 64px
+   rows and pinned current user when outside the top eight. With M15 applied,
+   also check the `xp_to_next` copy, positive `rank_change` after a climb,
+   nickname display, hidden-user exclusion, the hidden caller's virtual rank
+   and the empty-week copy.
 9. **Profile** — verify stats (XP, level, streak, badges), completed modules, theme preference, notifications toggle.
 10. **Account deletion request** — submit the request; verify `deletion_requested_at` is set in profiles; no automatic data erasure.
 11. **Admin suite** — sign in as the admin user (`is_admin = true`). Open *Settings → Admin*.

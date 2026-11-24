@@ -1376,3 +1376,93 @@ for the full commands and verification queries.
   blocks the same targets and audits `user_deleted`. `admin.test.ts` covers
   deletion, non-admin denial, self and admin-target rejection;
   `admin_suite.sql` covers the same guards, cascade and audit on PostgreSQL.
+
+## M15 (leaderboard) — overview contract, privacy and redesign
+
+The Admin Console notes below are a separate UI-only track that also used the
+M15 label. The SQL delta here is `supabase/migrations/m15_leaderboard.sql`;
+that filename is the authority when the two labels appear together.
+
+### Backend contract
+
+- Added `get_leaderboard_overview(text, integer)` as a stable security-definer
+  RPC returning only `period_start`, `period_end`, `participants`, `me` and
+  `entries`. Its `me` block is always present; admins and weekly zero-XP callers
+  get `rank: null` rather than a fake rank. The SQL contract suite asserts the
+  exact key set, so adding a convenience `entries` key would be a breaking
+  change.
+- `xp_to_next` is the XP difference to the next visible rank, not the next
+  level threshold. `rank_change` is `past_rank - current_rank`, so a climb is
+  positive; the fixture expects +3 for the weekly window.
+- Competition ranks are used (ties share a rank). Stable ordering uses first
+  positive XP time and `md5(user_id)` so the board does not flicker between
+  calls.
+- `participants` counts visible non-admin users with XP > 0 in the weekly
+  scope. Admins are excluded from both scopes. Hidden learners are excluded
+  from everyone else's board; a hidden caller still receives a virtual `me`
+  rank with `visible: false` so they can see their own standing.
+- `get_leaderboard(text)` keeps its original return type and columns. The
+  client falls back to it only when Postgres reports the overview RPC missing
+  (42883/PGRST202 or a name-specific message); other errors surface rather than
+  being hidden.
+- `profiles.nickname` and `profiles.leaderboard_visible` are added and pinned
+  by `protect_profile_fields`, alongside the existing server-owned fields.
+  `set_nickname(text)` validates 3–20 `[A-Za-z0-9_-]` characters and enforces
+  case-insensitive uniqueness; without a nickname the board uses a deterministic
+  `Learner-XXXX` label. `set_leaderboard_visibility(boolean)` updates only
+  `auth.uid()`. New functions are revoked from `public`/`anon` before being
+  granted to `authenticated`; `leaderboard_snapshot` stays internal. Re-assert
+  the revoke/grant block whenever these functions or the trigger are replaced.
+  `handle_new_user` is unchanged.
+
+### Client behavior
+
+- `src/lib/leaderboard-view.ts` is the single projection from either overview
+  or legacy payloads. The screen reads `me`, `participants`, `gapBefore`,
+  `periodStart`/`periodEnd` and entries from it; no second source of truth was
+  added.
+- The redesigned learner screen has a rank hero, top-three podium, 64px rows,
+  tabular XP, a gap placeholder derived client-side from rank discontinuity,
+  and an icon-only header help trigger. The sheet title remains
+  `How rankings work`; the trigger's accessible label is
+  `How the leaderboard works`.
+- Weekly zero XP is unranked: the hero shows `—` and
+  `Earn XP to join the ranking`. Hidden callers additionally see
+  `You are hidden from the leaderboard` while keeping their virtual rank.
+- `xp_to_next` uses catch-up copy (`180 XP to catch #1` in the fixture), and
+  positive movement uses arrow-and-text copy (`↑ Up 3`). Rank-jump celebration
+  uses a per-user AsyncStorage last-seen rank, never global state, and becomes
+  a static banner under reduced motion.
+- Offline state uses `expo-network`; cached rankings stay visible with
+  `Offline — showing your last saved rankings` rather than an error.
+- Settings → **Leaderboard profile** calls the two RPCs, invalidates
+  `gamificationKeys.all` and calls `refreshProfile()`. Demo and Supabase
+  profiles both map optional `nickname`/`leaderboardVisible` fields.
+
+### Figma deviations and dev evidence
+
+- The four requested learner-leaderboard node IDs (`1:3158`, `1:1148`,
+  `1:4474`, `1:4560`) did not resolve in the Figma file. The linked frames
+  beginning `192:1408`, `192:3358`, `192:1436` and `192:3386` were used; exact
+  child IDs inside the last two were not recoverable, so the layout was
+  transcribed from those frames plus the existing token system.
+- The reference help affordance was a labelled text button. It is icon-only in
+  the app header to protect the title row on 390px screens; accessible name and
+  a 44px target are preserved.
+- 64px rows and a top-eight plus around-me slice replace a single tall
+  scrolling list. Skipped ranks are shown as one labelled gap rather than
+  rendering empty rows, and no extra `entries` key was added to the RPC.
+- A dev-only fixture at `/admin/debug-leaderboard` (`__DEV__`) renders static
+  jump, hidden and empty states for web QA. It is not included in release
+  navigation and is not native-device proof.
+
+### Verification
+
+Commands actually run on this working tree: `npm run typecheck` (pass),
+`npm run lint` (pass), `npm test -- --runInBand` (70 suites / 409 tests, pass),
+`npx expo-doctor` (20/20, pass), `npx expo export --platform android` (pass),
+`bash supabase/tests/run-sql-tests.sh` (`TOTAL_FAILURES=0`,
+`ALL_CHECKS_PASSED`). Native-device screenshots/layout, EAS build/submit,
+hosted Supabase verification and a human visual review of web captures are
+**NOT RUN**.
+
