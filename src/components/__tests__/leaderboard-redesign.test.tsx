@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { useNetworkState } from 'expo-network';
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -28,6 +29,10 @@ jest.mock('@/hooks/use-gamification', () => ({
 
 jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
 
+jest.mock('expo-network', () => ({
+  useNetworkState: jest.fn(() => ({ isConnected: true })),
+}));
+
 jest.mock('@/components/motion/use-ambient-motion', () => ({
   useAmbientMotion: jest.fn(() => ({
     active: true,
@@ -46,6 +51,7 @@ jest.mock('lucide-react-native', () => ({
   Lock: () => null,
   Menu: () => null,
   RefreshCw: () => null,
+  ShieldCheck: () => null,
   Trophy: () => null,
   WifiOff: () => null,
   X: () => null,
@@ -55,6 +61,7 @@ const mockLeaderboard = useLeaderboard as jest.MockedFunction<typeof useLeaderbo
 const mockBadges = useBadges as jest.MockedFunction<typeof useBadges>;
 const mockProgress = useProgress as jest.MockedFunction<typeof useProgress>;
 const mockMotion = useAmbientMotion as jest.MockedFunction<typeof useAmbientMotion>;
+const mockNetwork = useNetworkState as jest.MockedFunction<typeof useNetworkState>;
 
 function overview(patch: Partial<LeaderboardOverview> = {}): LeaderboardOverview {
   return {
@@ -167,14 +174,19 @@ describe('Leaderboard redesign', () => {
     mockProgress.mockReset();
     mockMotion.mockReset();
     mockMotion.mockReturnValue({ active: true, reduceMotion: false, staticFallback: false });
+    mockNetwork.mockReset();
+    mockNetwork.mockReturnValue({ isConnected: true } as ReturnType<typeof useNetworkState>);
     setData(overview());
     setBadges();
   });
 
   it('renders an icon-only help button with the required accessibility label', () => {
-    const help = find(render(), 'leaderboard-help');
-    expect(help.props.accessibilityLabel).toBe('How the leaderboard works');
-    expect(flattened(render())).not.toContain('How it works');
+    const renderer = render();
+    const help = renderer.root
+      .findAllByProps({ testID: 'leaderboard-help' })
+      .find((node) => typeof node.props.onPress === 'function');
+    expect(help?.props.accessibilityLabel).toBe('How the leaderboard works');
+    expect(flattened(renderer)).not.toContain('How it works');
   });
 
   it('renders the hero with rank, XP, arrow-and-text change and next-rank copy', () => {
@@ -228,6 +240,7 @@ describe('Leaderboard redesign', () => {
   });
 
   it('shows a static celebration banner when reduced motion is requested', () => {
+    mockMotion.mockReturnValue({ active: false, reduceMotion: true, staticFallback: true });
     const json = flattened(render());
     expect(json).toContain('You passed kianpanuayan!');
   });
@@ -242,5 +255,30 @@ describe('Leaderboard redesign', () => {
     const json = flattened(render());
     expect(json).toContain('You are hidden from the leaderboard');
     expect(json).toContain('#4');
+  });
+
+  it('marks skipped ranks before an around-me window', () => {
+    setData(
+      overview({
+        participants: 26,
+        me: { rank: 26, xp: 120, level: 1, xp_to_next: 10, rank_change: 0, visible: true },
+        entries: [
+          ...overview().entries,
+          { rank: 25, display_name: 'Nearby', initials: 'N', xp: 130, level: 1, rank_change: 0, is_current_user: false },
+          { rank: 26, display_name: 'adrianne', initials: 'A', xp: 120, level: 1, rank_change: 0, is_current_user: true },
+          { rank: 27, display_name: 'Tail', initials: 'T', xp: 110, level: 1, rank_change: 0, is_current_user: false },
+        ],
+      }),
+    );
+    const renderer = render();
+    expect(find(renderer, 'leaderboard-gap-25')).toBeDefined();
+    expect(flattened(renderer)).toContain('Ranks 4–24');
+  });
+
+  it('keeps cached rankings visible with an offline notice', () => {
+    mockNetwork.mockReturnValue({ isConnected: false } as ReturnType<typeof useNetworkState>);
+    const json = flattened(render());
+    expect(json).toContain('Offline — showing your last saved rankings');
+    expect(json).toContain('adrianne');
   });
 });

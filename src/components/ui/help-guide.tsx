@@ -46,7 +46,7 @@ export const LEADERBOARD_GUIDE: readonly GuideStep[] = [
   },
   {
     title: 'Find your place',
-    body: 'The top eight are listed first. If you are outside them, your position is pinned below.',
+    body: 'Leaders appear first, followed by your neighbours. A gap marks the ranks in between.',
   },
 ];
 
@@ -54,6 +54,10 @@ export type HelpGuideProps = {
   steps: readonly GuideStep[];
   title?: string;
   label?: string;
+  /** Accessible name for the trigger; defaults to `label`. */
+  triggerLabel?: string;
+  /** Compact header trigger: icon only, with an accessible name. */
+  iconOnly?: boolean;
   testID?: string;
   onOpen?: () => void;
 };
@@ -62,6 +66,8 @@ export function HelpGuide({
   steps,
   title = 'How it works',
   label = 'How it works',
+  triggerLabel,
+  iconOnly = false,
   testID = 'help-guide-trigger',
   onOpen,
 }: HelpGuideProps) {
@@ -79,19 +85,22 @@ export function HelpGuide({
       <Pressable
         testID={testID}
         accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityLabel={triggerLabel ?? label}
         onPress={open}
         style={({ pressed }) => [
           styles.trigger,
+          iconOnly ? styles.iconTrigger : null,
           {
             borderColor: colors.border,
             backgroundColor: pressed ? colors.surfaceSecondary : colors.surface,
           },
         ]}>
         <CircleHelp size={16} color={colors.brandPrimary} strokeWidth={1.8} />
-        <Text variant="captionMedium" style={{ color: colors.brandPrimary }}>
-          {label}
-        </Text>
+        {iconOnly ? null : (
+          <Text variant="captionMedium" style={{ color: colors.brandPrimary }}>
+            {label}
+          </Text>
+        )}
       </Pressable>
 
       <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
@@ -181,6 +190,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderWidth: 1,
     borderRadius: 12,
+  },
+  iconTrigger: {
+    width: 44,
+    paddingHorizontal: 0,
+    justifyContent: 'center',
   },
   overlay: {
     flex: 1,

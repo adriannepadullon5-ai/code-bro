@@ -10,6 +10,7 @@ import type {
 import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import { HelpGuide, LEADERBOARD_GUIDE } from '@/components/ui/help-guide';
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
+import { useProgress } from '@/hooks/use-progress';
 import { ThemeProvider, palettes, radii } from '@/theme';
 import type { Badge, Leaderboard, LeaderboardEntry } from '@/types';
 
@@ -32,6 +33,12 @@ jest.mock('@/hooks/use-gamification', () => ({
   useBadges: jest.fn(),
 }));
 
+jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
+
+jest.mock('expo-network', () => ({
+  useNetworkState: () => ({ isConnected: true }),
+}));
+
 jest.mock('lucide-react-native', () => ({
   ArrowLeft: () => null,
   Award: () => null,
@@ -52,6 +59,7 @@ jest.mock('lucide-react-native', () => ({
 
 const mockUseLeaderboard = useLeaderboard as jest.MockedFunction<typeof useLeaderboard>;
 const mockUseBadges = useBadges as jest.MockedFunction<typeof useBadges>;
+const mockUseProgress = useProgress as jest.MockedFunction<typeof useProgress>;
 
 function entry(
   rank: number,
@@ -146,6 +154,8 @@ describe('LeaderboardScreen', () => {
   beforeEach(() => {
     mockUseLeaderboard.mockReset();
     mockUseBadges.mockReset();
+    mockUseProgress.mockReset();
+    mockUseProgress.mockReturnValue({ data: undefined } as unknown as ReturnType<typeof useProgress>);
     setBadges([]);
   });
 
@@ -198,7 +208,7 @@ describe('LeaderboardScreen', () => {
     expect(guide.props.title).toBe('How rankings work');
     expect(guide.props.steps).toBe(LEADERBOARD_GUIDE);
     expect(JSON.stringify(LEADERBOARD_GUIDE)).toContain('last seven days');
-    expect(trigger?.props.accessibilityLabel).toBe('How rankings work');
+    expect(trigger?.props.accessibilityLabel).toBe('How the leaderboard works');
     expect(() => {
       act(() => {
         (trigger?.props.onPress as () => void)();
@@ -283,7 +293,7 @@ describe('LeaderboardScreen', () => {
 
     expect(name.props.numberOfLines).toBe(1);
     expect(name.props.ellipsizeMode).toBe('tail');
-    expect(row.minHeight).toBe(60);
+    expect(row.minHeight).toBe(64);
     expect(row.paddingHorizontal).toBe(16);
     expect(styleOf(find(renderer, 'leaderboard-xp-value-1')).fontVariant).toEqual([
       'tabular-nums',

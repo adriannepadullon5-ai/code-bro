@@ -1,9 +1,11 @@
+import { useNetworkState } from 'expo-network';
 import { useIsFocused, useRouter } from 'expo-router';
 import { Check, Lock, Trophy } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
+import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
 import { BadgePop } from '@/components/motion/badge-pop';
 import {
   Avatar,
@@ -21,10 +23,20 @@ import {
 } from '@/components/ui';
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { useProgress } from '@/hooks/use-progress';
+import {
+  readLastSeenRank,
+  writeLastSeenRank,
+} from '@/lib/leaderboard-last-seen';
+import {
+  toLeaderboardView,
+  type LeaderboardView,
+  type LeaderboardViewEntry,
+} from '@/lib/leaderboard-view';
 import { addDaysIso, todayIso } from '@/lib/streak';
-import { levelForXp } from '@/lib/xp';
+import { useAuthStore } from '@/store/auth-store';
 import { radii, spacing, useTheme } from '@/theme';
-import type { Leaderboard, LeaderboardEntry } from '@/types';
+import type { Leaderboard } from '@/types';
 
 const TOP_COUNT = 8;
 
@@ -63,13 +75,32 @@ function weeklyWindowLabel(): string {
   return `${monthDay(start)}–${monthDay(today)}`;
 }
 
+function windowLabel(view: LeaderboardView | null, scope: Leaderboard['scope']): string {
+  if (scope === 'all_time') return 'Lifetime XP';
+  if (view?.periodStart && view.periodEnd) {
+    return `${monthDay(view.periodStart)}–${monthDay(view.periodEnd)}`;
+  }
+  return weeklyWindowLabel();
+}
+
+function changeCopy(change: number | null): string | null {
+  if (change === null || change === 0) return null;
+  return change > 0 ? `Up ${change}` : `Down ${Math.abs(change)}`;
+}
+
 export default function LeaderboardScreen() {
   const router = useRouter();
   const isFocused = useIsFocused();
   const { colors } = useTheme();
+  const network = useNetworkState();
+  const motion = useAmbientMotion();
   const [scope, setScope] = useState<Leaderboard['scope']>('weekly');
   const query = useLeaderboard(scope);
   const badges = useBadges();
+  const progress = useProgress();
+  const userId = useAuthStore((state) => state.session?.profile.id ?? null);
+  const [lastSeenRank, setLastSeenRank] = useState<number | null>(null);
+  const [lastSeenLoaded, setLastSeenLoaded] = useState(false);
 
   const leave = useCallback(() => {
     if (router.canGoBack()) {
@@ -82,17 +113,54 @@ export default function LeaderboardScreen() {
 
   useHardwareBack(leave, isFocused);
 
-  const entries = query.data?.entries ?? [];
-  const top = entries.slice(0, TOP_COUNT);
-  const current = entries.find((entry) => entry.isCurrentUser) ?? null;
-  const pinned = current && !top.some((entry) => entry.isCurrentUser) ? current : null;
+  const view = useMemo(
+    () => (query.data ? toLeaderboardView(query.data) : null),
+    [query.data],
+  );
 
-  // Profile derives its badge total from the full badge list; use the same
-  // source so the leaderboard never claims a smaller total than Profile.
+  useEffect(() => {
+    let cancelled = false;
+    if (!userId) return;
+    readLastSeenRank(userId)
+      .then((rank) => {
+        if (!cancelled) setLastSeenRank(rank);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLastSeenLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const celebration = useMemo(() => {
+    if (!view || view.me.rank === null) return null;
+    const climbedFromWeek = view.me.rankChange !== null && view.me.rankChange > 0;
+    const climbedFromStorage =
+      Boolean(userId) && lastSeenLoaded && lastSeenRank !== null && view.me.rank < lastSeenRank;
+    if (!climbedFromWeek && !climbedFromStorage) return null;
+    const passed = view.entries.find(
+      (entry) => !entry.isCurrentUser && entry.rank === view.me.rank! - 1,
+    );
+    return passed ? `You passed ${passed.displayName}!` : `You climbed to #${view.me.rank}!`;
+  }, [view, userId, lastSeenLoaded, lastSeenRank]);
+
+  useEffect(() => {
+    if (!view || !userId || !lastSeenLoaded || view.me.rank === null) return;
+    void writeLastSeenRank(userId, view.me.rank).catch(() => {});
+  }, [view, userId, lastSeenLoaded]);
+
+  // Profile derives its badge total from the same progress snapshot. Fall back
+  // to the full badge list when the snapshot is not cached yet.
   const allBadges = badges.data ?? [];
   const achievements = allBadges.slice(0, 3);
-  const earnedCount = allBadges.filter((badge) => Boolean(badge.earnedAt)).length;
-  const periodLabel = scope === 'weekly' ? 'Last 7 days' : 'Lifetime XP';
+  const earnedCount = progress.data?.badgesEarned ?? allBadges.filter((badge) => Boolean(badge.earnedAt)).length;
+  const badgeTotal = progress.data?.badgesTotal ?? allBadges.length;
+
+  const top = view?.entries.slice(0, 3) ?? [];
+  const rows = view?.entries ?? [];
+  const offline = network.isConnected === false;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
@@ -102,7 +170,9 @@ export default function LeaderboardScreen() {
           <HelpGuide
             testID="leaderboard-help"
             title="How rankings work"
-            label="How rankings work"
+            label="How the leaderboard works"
+            triggerLabel="How the leaderboard works"
+            iconOnly
             steps={LEADERBOARD_GUIDE}
           />
         }
@@ -112,10 +182,18 @@ export default function LeaderboardScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
+        {offline ? (
+          <View testID="leaderboard-offline" style={styles.offline}>
+            <Text variant="captionMedium" color="warning">
+              Offline — showing your last saved rankings
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.intro}>
           <Text variant="h1">Grow stronger together</Text>
           <Text variant="bodySmall" color="textSecondary">
-            Global rankings · {scope === 'weekly' ? weeklyWindowLabel() : 'all time'}
+            {`Global rankings · ${windowLabel(view, scope)}`}
           </Text>
         </View>
 
@@ -127,12 +205,22 @@ export default function LeaderboardScreen() {
           accessibilityLabel="Leaderboard period"
         />
 
-        <View style={styles.sectionHead}>
-          <Text variant="subtitle">Global student rankings</Text>
-          <Text testID="leaderboard-period" variant="caption" color="textSecondary">
-            {periodLabel}
-          </Text>
-        </View>
+        {view && celebration ? (
+          <Card
+            testID="leaderboard-celebration"
+            tone="brand"
+            style={[
+              styles.celebration,
+              {
+                borderColor: motion.active && !motion.staticFallback ? colors.brandPrimary : colors.border,
+              },
+            ]}>
+            <Trophy size={18} color={colors.brandPrimary} strokeWidth={2} />
+            <Text variant="bodySmallMedium" color="brandPrimary">
+              {celebration}
+            </Text>
+          </Card>
+        ) : null}
 
         {query.isPending ? (
           <LoadingState message="Loading rankings…" />
@@ -144,54 +232,71 @@ export default function LeaderboardScreen() {
               void query.refetch();
             }}
           />
-        ) : entries.length === 0 ? (
+        ) : !view || view.entries.length === 0 ? (
           <EmptyState
-            mascotLine="Finish a lesson or challenge and you'll show up here."
-            title="No rankings yet"
+            mascotLine="No rankings yet"
+            title="Be the first to earn XP this week"
             description="Complete a lesson or challenge to appear on the leaderboard."
             actionLabel="Explore lessons"
             onAction={() => router.replace('/(tabs)/learn')}
           />
         ) : (
-          <Card padded={false} testID="leaderboard-list" style={styles.list}>
-            {entries.every((entry) => entry.xp === 0) ? (
-              <Text
-                testID="leaderboard-zero-xp"
-                variant="captionMedium"
-                color="textSecondary"
-                align="center"
-                style={styles.zeroXp}>
-                No XP earned yet this week
-              </Text>
-            ) : null}
-            {top.map((entry, index) => (
-              <View key={entry.rank}>
-                {index > 0 ? (
-                  <View
-                    testID={`leaderboard-divider-${entry.rank}`}
-                    style={styles.divider}
-                  />
-                ) : null}
-                <RankRow entry={entry} scope={scope} />
-              </View>
-            ))}
-            {pinned ? (
-              <>
-                <View testID="leaderboard-divider-pinned" style={styles.divider} />
-                <Text variant="label" color="textSecondary" style={styles.pinnedLabel}>
-                  {`Your position · #${pinned.rank}`}
+          <>
+            <Hero view={view} />
+
+            {view.participants >= 3 ? (
+              <Podium entries={top} />
+            ) : (
+              <Card testID="leaderboard-waiting" tone="surface" style={styles.waiting}>
+                <Text variant="bodySmallMedium" color="textPrimary">
+                  Waiting for challengers
                 </Text>
-                <RankRow entry={pinned} scope={scope} />
-              </>
-            ) : null}
-          </Card>
+                <Text variant="caption" color="textSecondary">
+                  The podium fills as other learners earn XP.
+                </Text>
+              </Card>
+            )}
+
+            <Card padded={false} testID="leaderboard-list" style={styles.list}>
+              {view.entries.every((entry) => entry.xp === 0) ? (
+                <Text
+                  testID="leaderboard-zero-xp"
+                  variant="captionMedium"
+                  color="textSecondary"
+                  align="center"
+                  style={styles.zeroXp}>
+                  No XP earned yet this week
+                </Text>
+              ) : null}
+              {rows.map((entry, index) => (
+                <Fragment key={`${entry.rank}-${entry.displayName}`}>
+                  {view.gapBefore.includes(entry.rank) ? (
+                    <View testID={`leaderboard-gap-${entry.rank}`} style={styles.gap}>
+                      <Text variant="caption" color="textTertiary" align="center">
+                        {`Ranks ${previousRank(rows, index) + 1}–${entry.rank - 1}`}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {index > 0 ? (
+                    <View testID={`leaderboard-divider-${entry.rank}`} style={styles.divider} />
+                  ) : null}
+                  {index >= TOP_COUNT && entry.isCurrentUser ? (
+                    <Text variant="label" color="textSecondary" style={styles.pinnedLabel}>
+                      {`Your position · #${entry.rank}`}
+                    </Text>
+                  ) : null}
+                  <RankRow entry={entry} scope={scope} />
+                </Fragment>
+              ))}
+            </Card>
+          </>
         )}
 
         <View style={styles.achievements}>
           <View style={styles.sectionHead}>
             <Text variant="subtitle">Your achievements</Text>
             <Text variant="caption" color="textSecondary">
-              {`${earnedCount} of ${allBadges.length} earned`}
+              {`${earnedCount} of ${badgeTotal} earned`}
             </Text>
           </View>
           {achievements.length > 0 ? (
@@ -233,9 +338,7 @@ export default function LeaderboardScreen() {
                         ) : (
                           <Lock size={12} color={colors.textSecondary} strokeWidth={2.2} />
                         )}
-                        <Text
-                          variant="caption"
-                          color={earned ? 'success' : 'textSecondary'}>
+                        <Text variant="caption" color={earned ? 'success' : 'textSecondary'}>
                           {earned ? 'Earned' : 'Locked'}
                         </Text>
                       </View>
@@ -245,7 +348,7 @@ export default function LeaderboardScreen() {
               </View>
               <View style={styles.badgeFooter}>
                 <Text variant="caption" color="textSecondary">
-                  {`Showing ${achievements.length} of ${allBadges.length}`}
+                  {`Showing ${achievements.length} of ${badgeTotal}`}
                 </Text>
                 <Pressable
                   testID="leaderboard-badges-view-all"
@@ -270,12 +373,89 @@ export default function LeaderboardScreen() {
   );
 }
 
-function RankRow({ entry, scope }: { entry: LeaderboardEntry; scope: Leaderboard['scope'] }) {
+function previousRank(entries: readonly LeaderboardViewEntry[], index: number): number {
+  return entries[index - 1]?.rank ?? 0;
+}
+
+function Hero({ view }: { view: LeaderboardView }) {
+  const { colors } = useTheme();
+  const { rank, xp, level, xpToNext, rankChange, visible } = view.me;
+  const change = changeCopy(rankChange);
+  const nextRank = rank === null ? null : rank - 1;
+
+  return (
+    <Card testID="leaderboard-hero" tone="brand" style={styles.hero}>
+      <View style={styles.heroTop}>
+        <Text variant="captionMedium" color="brandPrimary">
+          YOUR POSITION
+        </Text>
+        {change ? (
+          <View style={styles.changePill}>
+            <Text variant="captionMedium" color="brandPrimary">
+              {`${rankChange! > 0 ? '↑' : '↓'} ${change}`}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <Text variant="h1" style={{ color: colors.textPrimary }}>
+        {rank === null ? '—' : `#${rank}`}
+      </Text>
+      <Text variant="bodySmallMedium" color="textPrimary">
+        {`${xp.toLocaleString('en-US')} XP · Level ${level}`}
+      </Text>
+      <Text variant="caption" color="textSecondary">
+        {rank === null
+          ? 'Earn XP to join the ranking'
+          : xpToNext !== null && nextRank
+            ? `${xpToNext} XP to catch #${nextRank}`
+            : 'You hold the top spot — keep going'}
+      </Text>
+      {!visible ? (
+        <Text testID="leaderboard-hidden-notice" variant="caption" color="warning">
+          You are hidden from the leaderboard
+        </Text>
+      ) : null}
+    </Card>
+  );
+}
+
+function Podium({ entries }: { entries: readonly LeaderboardViewEntry[] }) {
+  const { colors } = useTheme();
+
+  return (
+    <View testID="leaderboard-podium" style={styles.podium}>
+      {[...entries].sort((a, b) => a.rank - b.rank).map((entry) => {
+        const tone = rankTone(entry.rank);
+        return (
+          <Card
+            key={entry.rank}
+            testID={`leaderboard-podium-${entry.rank}`}
+            tone="surface"
+            style={[styles.podiumSlot, { backgroundColor: colors[tone.background] }]}>
+            <Text variant="label" color={tone.foreground}>
+              {`#${entry.rank}`}
+            </Text>
+            <Avatar initials={entry.initials} size={36} />
+            <Text variant="captionMedium" numberOfLines={1} ellipsizeMode="tail">
+              {entry.displayName}
+            </Text>
+            <Text variant="caption" color="textSecondary">
+              {`${entry.xp.toLocaleString('en-US')} XP`}
+            </Text>
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
+
+function RankRow({ entry, scope }: { entry: LeaderboardViewEntry; scope: Leaderboard['scope'] }) {
   const { colors, radii: themeRadii } = useTheme();
   const tone = rankTone(entry.rank);
-  const subtitle = `Level ${levelForXp(entry.xp)} · ${entry.xp.toLocaleString('en-US')} XP ${
+  const subtitle = `Level ${entry.level} · ${entry.xp.toLocaleString('en-US')} XP ${
     scope === 'weekly' ? 'this week' : 'all time'
   }`;
+  const movement = changeCopy(entry.rankChange);
 
   return (
     <View
@@ -345,6 +525,11 @@ function RankRow({ entry, scope }: { entry: LeaderboardEntry; scope: Leaderboard
         </Text>
       </View>
       <View testID={`leaderboard-xp-${entry.rank}`} style={styles.xp}>
+        {movement ? (
+          <Text variant="caption" color={entry.rankChange! > 0 ? 'success' : 'textSecondary'}>
+            {`${entry.rankChange! > 0 ? '↑' : '↓'} ${movement}`}
+          </Text>
+        ) : null}
         <Text
           testID={`leaderboard-xp-value-${entry.rank}`}
           variant="monoMd"
@@ -367,7 +552,43 @@ const styles = StyleSheet.create({
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
   },
+  offline: {
+    padding: spacing.sm,
+    borderRadius: radii.md,
+    alignItems: 'center',
+  },
   intro: { gap: spacing.sm },
+  celebration: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  hero: { gap: spacing.xs },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  changePill: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.full,
+  },
+  podium: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
+  podiumSlot: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+  },
+  waiting: { gap: spacing.xs, alignItems: 'center', paddingVertical: spacing.lg },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -376,12 +597,13 @@ const styles = StyleSheet.create({
   },
   list: { overflow: 'hidden' },
   zeroXp: { paddingVertical: spacing.md },
+  gap: { paddingVertical: spacing.sm, alignItems: 'center' },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: 60,
+    minHeight: 64,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
