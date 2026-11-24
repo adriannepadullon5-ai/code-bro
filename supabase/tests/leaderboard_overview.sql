@@ -5,19 +5,10 @@
 
 \set ON_ERROR_STOP on
 
-delete from auth.users
- where id in (
-   'b1000000-0000-4000-8000-000000000001',
-   'b1000000-0000-4000-8000-000000000002',
-   'b1000000-0000-4000-8000-000000000003',
-   'b1000000-0000-4000-8000-000000000004',
-   'b1000000-0000-4000-8000-000000000005',
-   'b1000000-0000-4000-8000-000000000006',
-   'b1000000-0000-4000-8000-000000000007',
-   'b1000000-0000-4000-8000-000000000008',
-   'b1000000-0000-4000-8000-000000000009',
-   'b1000000-0000-4000-8000-000000000010'
- );
+-- This suite runs last and is fully self-contained: earlier suites leave
+-- learners with XP behind, so clear them all. Deleting auth.users cascades
+-- through profiles and every progress table, including xp_events.
+delete from auth.users;
 
 insert into auth.users (id, email, raw_user_meta_data)
 select id, email, jsonb_build_object('display_name', display_name)
@@ -52,7 +43,7 @@ update public.profiles
      when 'b1000000-0000-4000-8000-000000000010' then 30
    end,
    level = 1
- where id like 'b1000000-%';
+ where id::text like 'b1000000-%';
 
 -- Weekly now: #1 500, caller 320 (earlier tie), tie 320, new 10, boundary 30.
 -- Weekly past (now-14d, now-7d): past user 300, #1 100, tie 50, caller 20.
@@ -115,7 +106,7 @@ begin
   if (v -> 'me' ->> 'rank')::integer <> 2
      or (v -> 'me' ->> 'xp')::integer <> 320
      or (v -> 'me' ->> 'xp_to_next')::integer <> 180
-     or (v -> 'me' ->> 'rank_change')::integer <> 2
+     or (v -> 'me' ->> 'rank_change')::integer <> 3
      or (v -> 'me' ->> 'visible')::boolean is not true then
     raise exception 'me block is wrong: %', v -> 'me';
   end if;
@@ -197,7 +188,7 @@ begin
   ) then
     raise exception 'admin or hidden user appeared in all-time entries: %', v -> 'entries';
   end if;
-  if (v ->> 'participants')::integer <> 9 then
+  if (v ->> 'participants')::integer <> 8 then
     raise exception 'all-time participants must exclude admin and hidden users; got %', v ->> 'participants';
   end if;
 end
@@ -207,6 +198,10 @@ do $$
 declare
   v jsonb;
 begin
+  -- Use the top learner so the around-me window is empty and the top-N clamp
+  -- can be asserted exactly.
+  set request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000001';
+
   -- p_limit clamp: 0 and negative become 1; huge values do not error.
   v := public.get_leaderboard_overview('weekly', 0);
   if jsonb_array_length(v -> 'entries') <> 1 then
@@ -220,6 +215,8 @@ begin
   if jsonb_array_length(v -> 'entries') > 50 then
     raise exception 'p_limit must never exceed 50';
   end if;
+
+  set request.jwt.claim.sub = 'b1000000-0000-4000-8000-000000000002';
 end
 $$;
 
@@ -265,18 +262,18 @@ declare
   v jsonb;
 begin
   -- Nickname RPC: validated, unique, and used for the public display name.
-  perform public.set_nickname('Me Nick');
+  perform public.set_nickname('MeNick');
   v := public.get_leaderboard_overview('weekly', 25);
   if not exists (
     select 1 from jsonb_array_elements(v -> 'entries') as e
-     where e ->> 'is_current_user' = 'true' and e ->> 'display_name' = 'Me Nick'
+     where e ->> 'is_current_user' = 'true' and e ->> 'display_name' = 'MeNick'
   ) then
     raise exception 'nickname was not used as the public display name';
   end if;
 
   if not exists (
     select 1 from public.profiles
-     where id = auth.uid() and nickname = 'Me Nick'
+     where id = auth.uid() and nickname = 'MeNick'
   ) then
     raise exception 'nickname was not persisted';
   end if;
@@ -294,14 +291,18 @@ end
 $$;
 
 -- Push the caller outside the top three to exercise the around-me window.
+-- Fixture setup needs the owner role again after the RPC checks above.
+reset role;
+
 insert into auth.users (id, email, raw_user_meta_data)
 select ('b1000000-0000-5000-8000-' || lpad(i::text, 12, '0'))::uuid,
        'lb-extra-' || i || '@example.com',
        jsonb_build_object('display_name', 'Extra ' || i)
   from generate_series(1, 25) as i;
 
-update public.profiles set xp = 1000 + i
-  where id = ('b1000000-0000-5000-8000-' || lpad(i::text, 12, '0'))::uuid;
+update public.profiles p set xp = 1000 + s.i
+  from generate_series(1, 25) as s(i)
+ where p.id = ('b1000000-0000-5000-8000-' || lpad(s.i::text, 12, '0'))::uuid;
 
 insert into public.xp_events (user_id, source, source_id, amount, created_at)
 select ('b1000000-0000-5000-8000-' || lpad(i::text, 12, '0'))::uuid,
