@@ -11,7 +11,7 @@ import LeaderboardScreen from '@/app/(tabs)/leaderboard';
 import { HelpGuide, LEADERBOARD_GUIDE } from '@/components/ui/help-guide';
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
 import { useProgress } from '@/hooks/use-progress';
-import { ThemeProvider, palettes, radii } from '@/theme';
+import { ThemeProvider, palettes } from '@/theme';
 import type { Badge, Leaderboard, LeaderboardEntry } from '@/types';
 
 jest.mock('expo-router', () => ({
@@ -217,22 +217,23 @@ describe('LeaderboardScreen', () => {
     }).not.toThrow();
   });
 
-  it('uses the real level, XP and rank instead of fabricated tier labels', () => {
+  it('uses real XP and ordinal ranks instead of fabricated tier labels', () => {
     setLeaderboard([
       entry(1, 'Top Learner', false, 1250),
-      entry(2, 'Second Learner'),
+      entry(4, 'Fourth Learner', false, 900),
     ]);
     const renderer = render();
     const json = JSON.stringify(renderer.toJSON());
 
-    expect(json).toContain('Level 3 · 1,250 XP this week');
+    expect(json).toContain('1,250 XP');
+    expect(json).toContain('4th');
     expect(json).not.toContain('Champion');
     expect(json).not.toContain('Contender');
-    expect(find(renderer, 'leaderboard-trophy-1')).toBeDefined();
-    expect(hostCount(renderer, 'leaderboard-trophy-2')).toBe(0);
+    expect(find(renderer, 'leaderboard-podium-1')).toBeDefined();
+    expect(hostCount(renderer, 'leaderboard-row-1')).toBe(0);
   });
 
-  it('uses distinct token colours for gold, silver, bronze and plain ranks', () => {
+  it('uses distinct rank accents on the podium and ordinal labels in the list', () => {
     setLeaderboard([
       entry(1, 'First'),
       entry(2, 'Second'),
@@ -241,33 +242,31 @@ describe('LeaderboardScreen', () => {
     ]);
     const renderer = render();
     const expected = [
-      { rank: 1, background: palettes.light.warningSoft, foreground: 'warning' },
-      { rank: 2, background: palettes.light.borderStrong, foreground: 'textSecondary' },
-      { rank: 3, background: palettes.light.dangerSoft, foreground: 'danger' },
-      { rank: 4, background: palettes.light.surfaceMuted, foreground: 'textSecondary' },
+      { rank: 1, color: '#FBBF24' },
+      { rank: 2, color: '#A8B8D8' },
+      { rank: 3, color: '#E07A3F' },
     ];
 
-    expected.forEach(({ rank, background, foreground }) => {
-      const badge = find(renderer, `leaderboard-rank-${rank}`);
-      expect(styleOf(badge).backgroundColor).toBe(background);
-      expect(find(renderer, `leaderboard-rank-label-${rank}`).props.color).toBe(foreground);
+    expected.forEach(({ rank, color }) => {
+      expect(styleOf(find(renderer, `leaderboard-podium-${rank}`)).borderColor).toBe(color);
     });
+    expect(find(renderer, 'leaderboard-rank-label-4').props.children).toBe('4th');
   });
 
-  it('uses one card with dividers and a rounded current-user accent bar', () => {
-    setLeaderboard([entry(1, 'Current Learner', true), entry(2, 'Other Learner')]);
+  it('uses one clipped card with compact rows and a current-user accent bar', () => {
+    setLeaderboard([entry(1, 'Top Learner'), entry(4, 'Current Learner', true)]);
     const renderer = render();
     const card = find(renderer, 'leaderboard-list');
-    const accent = find(renderer, 'leaderboard-row-accent-1');
+    const accent = find(renderer, 'leaderboard-row-accent-4');
     const accentStyle = styleOf(accent);
 
     expect(styleOf(card).overflow).toBe('hidden');
-    expect(hostCount(renderer, 'leaderboard-divider-2')).toBe(1);
+    expect(hostCount(renderer, 'leaderboard-divider-4')).toBe(0);
     expect(accentStyle.borderLeftWidth).toBe(2);
     expect(accentStyle.borderLeftColor).toBe(palettes.light.brandPrimary);
-    expect(accentStyle.borderTopLeftRadius).toBe(radii.xl);
-    expect(accentStyle.borderBottomLeftRadius).toBe(radii.xl);
-    expect(styleOf(find(renderer, 'leaderboard-row-1')).backgroundColor).toBe(
+    expect(accentStyle.borderTopLeftRadius).toBe(12);
+    expect(accentStyle.borderBottomLeftRadius).toBe(12);
+    expect(styleOf(find(renderer, 'leaderboard-row-4')).backgroundColor).toBe(
       palettes.light.brandPrimarySoft,
     );
   });
@@ -287,22 +286,25 @@ describe('LeaderboardScreen', () => {
   });
 
   it('truncates long names and keeps XP in tabular figures at full contrast', () => {
-    setLeaderboard([entry(1, 'A Very Long Learner Name Who Loves Cybersecurity')]);
+    setLeaderboard([
+      entry(1, 'Podium Learner'),
+      entry(4, 'A Very Long Learner Name Who Loves Cybersecurity'),
+    ]);
     const renderer = render();
-    const name = find(renderer, 'leaderboard-row-name-1');
-    const row = styleOf(find(renderer, 'leaderboard-row-1'));
+    const name = find(renderer, 'leaderboard-row-name-4');
+    const row = styleOf(find(renderer, 'leaderboard-row-4'));
 
     expect(name.props.numberOfLines).toBe(1);
     expect(name.props.ellipsizeMode).toBe('tail');
-    expect(row.minHeight).toBe(64);
+    expect(row.height).toBe(56);
     expect(row.paddingHorizontal).toBe(16);
-    expect(styleOf(find(renderer, 'leaderboard-xp-value-1')).fontVariant).toEqual([
+    expect(styleOf(find(renderer, 'leaderboard-xp-value-4')).fontVariant).toEqual([
       'tabular-nums',
     ]);
-    expect(styleOf(find(renderer, 'leaderboard-xp-value-1')).color).toBe(
+    expect(styleOf(find(renderer, 'leaderboard-xp-value-4')).color).toBe(
       palettes.light.textPrimary,
     );
-    expect(find(renderer, 'leaderboard-xp-unit-1').props.color).toBe('textSecondary');
+    expect(find(renderer, 'leaderboard-xp-unit-4').props.color).toBe('textSecondary');
   });
 
   it('keeps duplicate display names distinct through initials without leaking identifiers', () => {

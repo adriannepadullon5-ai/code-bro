@@ -17,6 +17,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { badgeIcon } from '@/components/badge-icon';
 import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
@@ -70,18 +71,6 @@ const SCOPES: SegmentedOption<Leaderboard['scope']>[] = [
 ];
 
 type PodiumRank = 1 | 2 | 3;
-
-type RankTone = {
-  background: 'warningSoft' | 'borderStrong' | 'dangerSoft' | 'surfaceMuted';
-  foreground: 'warning' | 'textSecondary' | 'danger';
-};
-
-function rankTone(rank: number): RankTone {
-  if (rank === 1) return { background: 'warningSoft', foreground: 'warning' };
-  if (rank === 2) return { background: 'borderStrong', foreground: 'textSecondary' };
-  if (rank === 3) return { background: 'dangerSoft', foreground: 'danger' };
-  return { background: 'surfaceMuted', foreground: 'textSecondary' };
-}
 
 function rankColor(rank: number): string {
   return rank === 1 || rank === 2 || rank === 3 ? RANK_COLORS[rank] : RANK_COLORS[3];
@@ -318,26 +307,38 @@ export default function LeaderboardScreen() {
                   No XP earned yet this week
                 </Text>
               ) : null}
-              {rows.map((entry, index) => (
-                <Fragment key={`${entry.rank}-${entry.displayName}`}>
-                  {view.gapBefore.includes(entry.rank) ? (
-                    <View testID={`leaderboard-gap-${entry.rank}`} style={styles.gap}>
-                      <Text variant="caption" color="textTertiary" align="center">
-                        {`Ranks ${previousRank(rows, index) + 1}–${entry.rank - 1}`}
+              {rows.map((entry, index) =>
+                entry.rank < 4 ? null : (
+                  <Fragment key={`${entry.rank}-${entry.displayName}`}>
+                    {view.gapBefore.includes(entry.rank) ? (
+                      <View testID={`leaderboard-gap-${entry.rank}`} style={styles.gap}>
+                        <Text variant="caption" color="textTertiary" align="center">
+                          {`Ranks ${previousRank(rows, index) + 1}–${entry.rank - 1}`}
+                        </Text>
+                      </View>
+                    ) : null}
+                    {index >= TOP_COUNT && entry.isCurrentUser ? (
+                      <Text variant="label" color="textSecondary" style={styles.pinnedLabel}>
+                        {`Your position · #${entry.rank}`}
                       </Text>
-                    </View>
-                  ) : null}
-                  {index > 0 ? (
-                    <View testID={`leaderboard-divider-${entry.rank}`} style={styles.divider} />
-                  ) : null}
-                  {index >= TOP_COUNT && entry.isCurrentUser ? (
-                    <Text variant="label" color="textSecondary" style={styles.pinnedLabel}>
-                      {`Your position · #${entry.rank}`}
-                    </Text>
-                  ) : null}
-                  <RankRow entry={entry} scope={scope} />
-                </Fragment>
-              ))}
+                    ) : null}
+                    <RankRow entry={entry} />
+                  </Fragment>
+                ),
+              )}
+              <Svg
+                testID="leaderboard-list-fade"
+                pointerEvents="none"
+                style={styles.listFade}
+                preserveAspectRatio="none">
+                <Defs>
+                  <LinearGradient id="leaderboard-list-fade-gradient" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={colors.background} stopOpacity={0} />
+                    <Stop offset="1" stopColor={colors.background} stopOpacity={1} />
+                  </LinearGradient>
+                </Defs>
+                <Rect x="0" y="0" width="100%" height="100%" fill="url(#leaderboard-list-fade-gradient)" />
+              </Svg>
             </Card>
           </>
         )}
@@ -529,12 +530,14 @@ function PodiumCard({
           {ordinal(rank)}
         </Text>
       </View>
-      <Avatar
-        initials={entry.initials}
-        size={avatarSize}
-        accessibilityLabel={`${entry.displayName} avatar`}
-        style={[styles.podiumAvatar, { borderColor: accent }]}
-      />
+      <View testID={`leaderboard-avatar-${rank}`}>
+        <Avatar
+          initials={entry.initials}
+          size={avatarSize}
+          accessibilityLabel={`${entry.displayName} avatar`}
+          style={[styles.podiumAvatar, { borderColor: accent }]}
+        />
+      </View>
       <Text
         variant="bodySmallMedium"
         color="textPrimary"
@@ -581,13 +584,8 @@ function EmptyPodiumSlot({ rank }: { rank: PodiumRank }) {
   );
 }
 
-function RankRow({ entry, scope }: { entry: LeaderboardViewEntry; scope: Leaderboard['scope'] }) {
-  const { colors, radii: themeRadii } = useTheme();
-  const tone = rankTone(entry.rank);
-  const subtitle = `Level ${entry.level} · ${entry.xp.toLocaleString('en-US')} XP ${
-    scope === 'weekly' ? 'this week' : 'all time'
-  }`;
-  const movement = changeCopy(entry.rankChange);
+function RankRow({ entry }: { entry: LeaderboardViewEntry }) {
+  const { colors } = useTheme();
 
   return (
     <View
@@ -598,6 +596,10 @@ function RankRow({ entry, scope }: { entry: LeaderboardViewEntry; scope: Leaderb
       }, ${entry.xp} XP`}
       style={[
         styles.row,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+        },
         entry.isCurrentUser ? { backgroundColor: colors.brandPrimarySoft } : null,
       ]}>
       {entry.isCurrentUser ? (
@@ -607,61 +609,31 @@ function RankRow({ entry, scope }: { entry: LeaderboardViewEntry; scope: Leaderb
             styles.accent,
             {
               borderLeftColor: colors.brandPrimary,
-              borderTopLeftRadius: themeRadii.xl,
-              borderBottomLeftRadius: themeRadii.xl,
+              borderTopLeftRadius: 12,
+              borderBottomLeftRadius: 12,
             },
           ]}
         />
       ) : null}
-      <View testID={`leaderboard-avatar-${entry.rank}`} style={styles.avatarWrap}>
-        <Avatar initials={entry.initials} size={40} />
-        <View
-          testID={`leaderboard-rank-${entry.rank}`}
-          style={[
-            styles.rankBadge,
-            {
-              backgroundColor: colors[tone.background],
-              borderColor: colors.surface,
-            },
-          ]}>
-          <Text
-            testID={`leaderboard-rank-label-${entry.rank}`}
-            variant="captionMedium"
-            color={tone.foreground}>
-            {entry.rank}
-          </Text>
-        </View>
-      </View>
-      <View testID={`leaderboard-row-copy-${entry.rank}`} style={styles.rowCopy}>
-        <View style={styles.nameLine}>
-          {entry.rank === 1 ? (
-            <Trophy
-              testID={`leaderboard-trophy-${entry.rank}`}
-              size={14}
-              color={colors.warning}
-              strokeWidth={2}
-            />
-          ) : null}
-          <Text
-            testID={`leaderboard-row-name-${entry.rank}`}
-            variant="bodySmallMedium"
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            style={styles.name}>
-            {entry.displayName}
-            {entry.isCurrentUser ? ' (you)' : ''}
-          </Text>
-        </View>
-        <Text variant="caption" color="textSecondary" numberOfLines={1} ellipsizeMode="tail">
-          {subtitle}
+      <View testID={`leaderboard-rank-${entry.rank}`} style={styles.rankColumn}>
+        <Text
+          testID={`leaderboard-rank-label-${entry.rank}`}
+          variant="bodySmall"
+          color="textSecondary">
+          {ordinal(entry.rank)}
         </Text>
       </View>
+      <Text
+        testID={`leaderboard-row-name-${entry.rank}`}
+        variant="bodySmallMedium"
+        color="textPrimary"
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[styles.name, { fontFamily: fonts.semibold }]}>
+        {entry.displayName}
+        {entry.isCurrentUser ? ' (you)' : ''}
+      </Text>
       <View testID={`leaderboard-xp-${entry.rank}`} style={styles.xp}>
-        {movement ? (
-          <Text variant="caption" color={entry.rankChange! > 0 ? 'success' : 'textSecondary'}>
-            {`${entry.rankChange! > 0 ? '↑' : '↓'} ${movement}`}
-          </Text>
-        ) : null}
         <Text
           testID={`leaderboard-xp-value-${entry.rank}`}
           variant="monoMd"
@@ -742,17 +714,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  list: { overflow: 'hidden' },
+  list: { overflow: 'hidden', position: 'relative' },
+  listFade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 32,
+  },
   zeroXp: { paddingVertical: spacing.md },
   gap: { paddingVertical: spacing.sm, alignItems: 'center' },
-  divider: { height: StyleSheet.hairlineWidth, marginHorizontal: spacing.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 64,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+    height: 56,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   accent: {
     position: 'absolute',
@@ -762,21 +742,8 @@ const styles = StyleSheet.create({
     width: 2,
     borderLeftWidth: 2,
   },
-  avatarWrap: { width: 40, height: 40, position: 'relative' },
-  rankBadge: {
-    position: 'absolute',
-    right: -4,
-    bottom: -4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  nameLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  name: { flexShrink: 1 },
-  rowCopy: { flex: 1, minWidth: 0, gap: 1 },
+  rankColumn: { width: 40, alignItems: 'flex-start', justifyContent: 'center' },
+  name: { flex: 1, minWidth: 0 },
   xp: { flexShrink: 0, alignItems: 'flex-end', gap: 1 },
   pinnedLabel: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   achievements: { gap: spacing.md },

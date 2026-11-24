@@ -172,6 +172,12 @@ function styleOfPodiumGlow(renderer: ReactTestRenderer, rank: number): unknown {
   return StyleSheet.flatten(find(renderer, `leaderboard-podium-${rank}`).props.style)?.shadowOpacity;
 }
 
+function hostCount(renderer: ReactTestRenderer, testID: string): number {
+  return renderer.root
+    .findAllByProps({ testID })
+    .filter((node) => typeof node.type === 'string').length;
+}
+
 describe('Leaderboard redesign', () => {
   beforeEach(() => {
     mockLeaderboard.mockReset();
@@ -258,9 +264,47 @@ describe('Leaderboard redesign', () => {
     expect(json).not.toContain('Waiting for challengers');
   });
 
+  it('renders ranks 4+ as compact surface rows with a bottom fade', () => {
+    setData(
+      overview({
+        entries: [
+          ...overview().entries,
+          { rank: 4, display_name: 'Fourth Learner', initials: 'F', xp: 120, level: 1, rank_change: 0, is_current_user: false },
+        ],
+      }),
+    );
+    const renderer = render();
+    const row = find(renderer, 'leaderboard-row-4');
+    const style = StyleSheet.flatten(row.props.style);
+    const rank = StyleSheet.flatten(find(renderer, 'leaderboard-rank-4').props.style);
+    const json = flattened(renderer);
+
+    expect(hostCount(renderer, 'leaderboard-row-1')).toBe(0);
+    expect(hostCount(renderer, 'leaderboard-row-2')).toBe(0);
+    expect(hostCount(renderer, 'leaderboard-row-3')).toBe(0);
+    expect(style?.backgroundColor).toBe(palettes.light.surface);
+    expect(style?.borderColor).toBe(palettes.light.border);
+    expect(style?.borderWidth).toBe(1);
+    expect(style?.borderRadius).toBe(12);
+    expect(style?.paddingHorizontal).toBe(16);
+    expect(style?.marginBottom).toBe(8);
+    expect(style?.height).toBe(56);
+    expect(rank?.width).toBe(40);
+    expect(json).toContain('4th');
+    expect(find(renderer, 'leaderboard-list-fade')).toBeDefined();
+  });
+
   it('announces rows with rank, name, you and XP', () => {
-    const row = find(render(), 'leaderboard-row-2');
-    expect(row.props.accessibilityLabel).toBe('Rank 2, adrianne, you, 320 XP');
+    setData(
+      overview({
+        entries: [
+          ...overview().entries,
+          { rank: 4, display_name: 'adrianne', initials: 'A', xp: 320, level: 1, rank_change: 0, is_current_user: true },
+        ],
+      }),
+    );
+    const row = find(render(), 'leaderboard-row-4');
+    expect(row.props.accessibilityLabel).toBe('Rank 4, adrianne, you, 320 XP');
   });
 
   it('matches the Profile achievements total', () => {
