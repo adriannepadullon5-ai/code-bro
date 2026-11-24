@@ -348,8 +348,98 @@ describe('Leaderboard redesign', () => {
     expect(row.props.accessibilityLabel).toBe('Rank 4, adrianne, you, 320 XP');
   });
 
+  it('uses the required title scale and 44px pill tabs with an active blue tab', () => {
+    const renderer = render();
+    const title = StyleSheet.flatten(find(renderer, 'leaderboard-title').props.style);
+    const tabs = find(renderer, 'leaderboard-segment');
+    const weekly = StyleSheet.flatten(find(renderer, 'leaderboard-segment-weekly').props.style);
+    const allTime = find(renderer, 'leaderboard-segment-all_time');
+    const allTimeStyle = StyleSheet.flatten(allTime.props.style);
+
+    expect(title?.fontSize).toBe(28);
+    expect(title?.fontWeight).toBe('800');
+    expect(title?.letterSpacing).toBeCloseTo(-0.56);
+    expect(find(renderer, 'leaderboard-title').props.children).toBe('Grow stronger together');
+    expect(tabs.props.accessibilityRole).toBe('radiogroup');
+    expect(weekly?.minHeight).toBe(44);
+    expect(weekly?.borderRadius).toBe(999);
+    expect(weekly?.backgroundColor).toBe(palettes.light.brandPrimary);
+    expect(allTimeStyle?.backgroundColor).toBe(palettes.light.surface);
+
+    const press = allTime.findAll((node) => typeof node.props.onPress === 'function')[0];
+    act(() => {
+      (press?.props.onPress as () => void)();
+    });
+    expect(
+      StyleSheet.flatten(find(renderer, 'leaderboard-segment-all_time').props.style)
+        ?.backgroundColor,
+    ).toBe(palettes.light.brandPrimary);
+  });
+
+  it('uses rounded achievement cards with a subtle earned glow', () => {
+    const renderer = render();
+    const earned = StyleSheet.flatten(find(renderer, 'leaderboard-achievement-1').props.style);
+    const locked = StyleSheet.flatten(find(renderer, 'leaderboard-achievement-3').props.style);
+
+    expect(earned?.borderRadius).toBe(16);
+    expect(earned?.shadowColor).toBe(palettes.light.brandPrimary);
+    expect(earned?.shadowOpacity).toBe(0.12);
+    expect(locked?.shadowColor).not.toBe(palettes.light.brandPrimary);
+  });
+
   it('matches the Profile achievements total', () => {
     expect(flattened(render())).toContain('2 of 5 earned');
+  });
+
+  it('keeps a twelve-user board scrollable and highlights a current user outside the top eight', () => {
+    const entries = Array.from({ length: 12 }, (_, index) => ({
+      rank: index + 1,
+      display_name: `Learner ${index + 1}`,
+      initials: `L${index + 1}`,
+      xp: 1200 - index * 25,
+      level: 1,
+      rank_change: 0,
+      is_current_user: index === 11,
+    }));
+    setData(
+      overview({
+        participants: 12,
+        me: { rank: 12, xp: 925, level: 1, xp_to_next: 20, rank_change: 0, visible: true },
+        entries,
+      }),
+    );
+    const renderer = render();
+    const json = flattened(renderer);
+
+    expect(hostCount(renderer, 'leaderboard-podium-1')).toBe(1);
+    expect(find(renderer, 'leaderboard-row-12')).toBeDefined();
+    expect(json).toContain('Your position · #12');
+    expect(JSON.stringify(find(renderer, 'leaderboard-row-name-12').props.children)).toContain(
+      '(you)',
+    );
+  });
+
+  it('ellipsizes a very long podium username without widening the card', () => {
+    setData(
+      overview({
+        entries: [
+          {
+            ...overview().entries[0]!,
+            display_name: 'An Extremely Long In Game Name That Should Never Break The Podium Layout',
+          },
+          ...overview().entries.slice(1),
+        ],
+      }),
+    );
+    const renderer = render();
+    const name = find(renderer, 'leaderboard-podium-name-1');
+    const card = StyleSheet.flatten(find(renderer, 'leaderboard-podium-1').props.style);
+
+    expect(name.props.numberOfLines).toBe(1);
+    expect(name.props.ellipsizeMode).toBe('tail');
+    expect(StyleSheet.flatten(name.props.style)?.maxWidth).toBe('100%');
+    expect(card?.flex).toBe(1);
+    expect(card?.minWidth).toBe(0);
   });
 
   it('renders an empty week with the required copy', () => {
@@ -363,10 +453,14 @@ describe('Leaderboard redesign', () => {
     expect(flattened(render())).toContain('Be the first to earn XP this week');
   });
 
-  it('shows a static celebration banner when reduced motion is requested', () => {
+  it('shows static podium cards and celebration copy when reduced motion is requested', () => {
     mockMotion.mockReturnValue({ active: false, reduceMotion: true, staticFallback: true });
-    const json = flattened(render());
-    expect(json).toContain('You passed kianpanuayan!');
+    const renderer = render();
+    const podium = StyleSheet.flatten(find(renderer, 'leaderboard-podium-2').props.style);
+
+    expect(flattened(renderer)).toContain('You passed kianpanuayan!');
+    expect(podium?.opacity).toBe(1);
+    expect(podium?.transform).toEqual([{ translateY: 0 }]);
   });
 
   it('explains a hidden caller while still showing their own rank', () => {

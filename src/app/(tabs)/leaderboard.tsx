@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/immutability -- Reanimated shared values are intentionally mutable. */
 import { useNetworkState } from 'expo-network';
 import { useIsFocused, useRouter } from 'expo-router';
 import { Check, Lock, Medal, Trophy } from 'lucide-react-native';
@@ -8,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -32,9 +30,7 @@ import {
   LoadingState,
   Screen,
   ScreenHeader,
-  SegmentedControl,
   Text,
-  type SegmentedOption,
 } from '@/components/ui';
 import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
@@ -65,7 +61,7 @@ const PODIUM_HEIGHTS: Record<1 | 2 | 3, number> = { 1: 200, 2: 176, 3: 160 };
 const PODIUM_DELAY: Record<1 | 2 | 3, number> = { 1: 200, 2: 0, 3: 100 };
 const PODIUM_ORDER: readonly (1 | 2 | 3)[] = [2, 1, 3];
 
-const SCOPES: SegmentedOption<Leaderboard['scope']>[] = [
+const SCOPES: readonly { value: Leaderboard['scope']; label: string }[] = [
   { value: 'weekly', label: 'Weekly' },
   { value: 'all_time', label: 'All-time' },
 ];
@@ -241,19 +237,15 @@ export default function LeaderboardScreen() {
         ) : null}
 
         <View style={styles.intro}>
-          <Text variant="h1">Grow stronger together</Text>
+          <Text testID="leaderboard-title" variant="h1" style={styles.title}>
+            Grow stronger together
+          </Text>
           <Text variant="bodySmall" color="textSecondary">
             {`Global rankings · ${windowLabel(view, scope)}`}
           </Text>
         </View>
 
-        <SegmentedControl
-          testID="leaderboard-segment"
-          options={SCOPES}
-          value={scope}
-          onChange={setScope}
-          accessibilityLabel="Leaderboard period"
-        />
+        <PeriodTabs value={scope} onChange={setScope} />
 
         {view && celebration ? (
           <Card
@@ -362,7 +354,19 @@ export default function LeaderboardScreen() {
                       testID={`leaderboard-achievement-${index + 1}`}
                       tone={earned ? 'brand' : 'surface'}
                       padded
-                      style={styles.badgeCard}>
+                      style={[
+                        styles.badgeCard,
+                        { borderRadius: 16 },
+                        earned
+                          ? {
+                              shadowColor: colors.brandPrimary,
+                              shadowOpacity: 0.12,
+                              shadowOffset: { width: 0, height: 3 },
+                              shadowRadius: 10,
+                              elevation: 2,
+                            }
+                          : null,
+                      ]}>
                       <View style={styles.badgeTile}>
                         <BadgePop earned={earned} testID={`leaderboard-badge-${badge.id}`}>
                           <View
@@ -421,6 +425,52 @@ export default function LeaderboardScreen() {
         </Text>
       </ScrollView>
     </Screen>
+  );
+}
+
+function PeriodTabs({
+  value,
+  onChange,
+}: {
+  value: Leaderboard['scope'];
+  onChange: (scope: Leaderboard['scope']) => void;
+}) {
+  const { colors, radii: themeRadii } = useTheme();
+
+  return (
+    <View
+      testID="leaderboard-segment"
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Leaderboard period"
+      style={styles.tabs}>
+      {SCOPES.map((option) => {
+        const active = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            testID={`leaderboard-segment-${option.value}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={option.label}
+            onPress={() => onChange(option.value)}
+            style={[
+              styles.tab,
+              {
+                backgroundColor: active ? colors.brandPrimary : colors.surface,
+                borderColor: active ? colors.brandPrimary : colors.border,
+                borderRadius: themeRadii.full,
+              },
+            ]}>
+            <Text
+              variant="bodySmallMedium"
+              color={active ? 'onPrimary' : 'textSecondary'}
+              style={styles.tabLabel}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -699,6 +749,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   intro: { gap: spacing.sm },
+  title: {
+    fontFamily: fonts.bold,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.56,
+    lineHeight: 34,
+  },
+  tabs: { flexDirection: 'row', gap: spacing.sm },
+  tab: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    paddingHorizontal: spacing.md,
+  },
+  tabLabel: { textAlign: 'center' },
   celebration: {
     flexDirection: 'row',
     alignItems: 'center',
