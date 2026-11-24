@@ -62,6 +62,9 @@ export interface Profile {
   themePreference: ThemePreference;
   notificationsEnabled: boolean;
   isAdmin: boolean;
+  /** Optional leaderboard profile fields introduced by M15. */
+  nickname?: string | null;
+  leaderboardVisible?: boolean;
   /** Set when the learner asks for account deletion from Settings. */
   deletionRequestedAt: string | null;
   createdAt: string;

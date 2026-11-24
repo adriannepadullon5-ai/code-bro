@@ -71,6 +71,8 @@ type ProfileRow = {
   theme_preference: ThemePreference;
   notifications_enabled: boolean;
   is_admin: boolean;
+  nickname?: string | null;
+  leaderboard_visible?: boolean | null;
   deletion_requested_at: string | null;
   created_at: string;
 };
@@ -249,6 +251,8 @@ function toProfile(row: ProfileRow): Profile {
     themePreference: row.theme_preference,
     notificationsEnabled: row.notifications_enabled,
     isAdmin: row.is_admin,
+    nickname: row.nickname ?? null,
+    leaderboardVisible: row.leaderboard_visible ?? true,
     deletionRequestedAt: row.deletion_requested_at,
     createdAt: row.created_at,
   };

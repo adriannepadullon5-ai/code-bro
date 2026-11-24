@@ -233,6 +233,8 @@ function createSeedState(): DemoState {
     themePreference: 'system',
     notificationsEnabled: true,
     isAdmin: true,
+    nickname: 'MayaChen',
+    leaderboardVisible: true,
     deletionRequestedAt: null,
     createdAt: now,
   };
@@ -1349,6 +1351,7 @@ export function createDemoBackend(): Backend {
         const state = await loadState();
         const { user } = await requireSession(state);
         user.leaderboardVisible = visible;
+        user.profile.leaderboardVisible = visible;
         await persist(state);
       },
 
@@ -1366,6 +1369,7 @@ export function createDemoBackend(): Backend {
         );
         if (taken) throw new Error('Nickname is already taken.');
         user.nickname = value;
+        user.profile.nickname = value;
         await persist(state);
       },
 

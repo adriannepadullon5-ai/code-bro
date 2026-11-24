@@ -1,10 +1,12 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
   Bell,
   ChevronRight,
   Moon,
   Shield,
+  ShieldCheck,
   Smartphone,
   Sun,
   Trash2,
@@ -16,6 +18,7 @@ import {
   Button,
   Card,
   Divider,
+  Input,
   Screen,
   ScreenHeader,
   SegmentedControl,
@@ -23,7 +26,9 @@ import {
   type SegmentedOption,
 } from '@/components/ui';
 import { useRequestAccountDeletion } from '@/hooks/use-gamification';
-import { backendMode } from '@/services/backend';
+import { gamificationKeys } from '@/lib/query-keys';
+import { backendMode, getBackend } from '@/services/backend';
+import { queryClient } from '@/services/query-client';
 import { useAuthStore, useProfile } from '@/store/auth-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { useTheme } from '@/theme';
@@ -41,12 +46,14 @@ function SwitchRow({
   description,
   value,
   onValueChange,
+  testID,
 }: {
   icon: LucideIcon;
   label: string;
   description: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  testID?: string;
 }) {
   const { colors } = useTheme();
 
@@ -62,6 +69,7 @@ function SwitchRow({
         </Text>
       </View>
       <Switch
+        testID={testID}
         accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
@@ -98,7 +106,15 @@ export default function SettingsScreen() {
   const setNotificationsEnabled = useSettingsStore((state) => state.setNotificationsEnabled);
   const setHapticsEnabled = useSettingsStore((state) => state.setHapticsEnabled);
   const updateProfile = useAuthStore((state) => state.updateProfile);
+  const refreshProfile = useAuthStore((state) => state.refreshProfile);
   const deleteRequest = useRequestAccountDeletion();
+  const [nickname, setNickname] = useState(profile?.nickname ?? '');
+  const [savingNickname, setSavingNickname] = useState(false);
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [leaderboardVisible, setLeaderboardVisible] = useState(
+    profile?.leaderboardVisible !== false,
+  );
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
 
   const version = Constants.expoConfig?.version ?? '0.1.0';
   const deletionRequested = Boolean(profile?.deletionRequestedAt);
@@ -113,6 +129,36 @@ export default function SettingsScreen() {
   const changeNotifications = (enabled: boolean) => {
     setNotificationsEnabled(enabled);
     void updateProfile({ notificationsEnabled: enabled }).catch(() => {});
+  };
+
+  const syncLeaderboard = () => {
+    void queryClient.invalidateQueries({ queryKey: gamificationKeys.all });
+    void refreshProfile().catch(() => {});
+  };
+
+  const saveNickname = async () => {
+    setSavingNickname(true);
+    try {
+      await getBackend().gamification.setNickname(nickname.trim());
+      setNicknameError(null);
+      syncLeaderboard();
+    } catch (error) {
+      setNicknameError(error instanceof Error ? error.message : 'Could not save that nickname.');
+    } finally {
+      setSavingNickname(false);
+    }
+  };
+
+  const changeVisibility = async (enabled: boolean) => {
+    setLeaderboardVisible(enabled);
+    try {
+      await getBackend().gamification.setLeaderboardVisibility(enabled);
+      setVisibilityError(null);
+      syncLeaderboard();
+    } catch (error) {
+      setLeaderboardVisible(!enabled);
+      setVisibilityError(error instanceof Error ? error.message : 'Could not update visibility.');
+    }
   };
 
   const requestDeletion = () => {
@@ -218,6 +264,53 @@ export default function SettingsScreen() {
             </Card>
           </View>
         ) : null}
+
+        <View style={styles.section}>
+          <Text variant="title">Leaderboard profile</Text>
+          <Text variant="bodySmall" color="textSecondary">
+            Your nickname replaces your display name on the board. Visibility hides you from
+            other learners while keeping your own rank available.
+          </Text>
+          <Card style={styles.aboutCard}>
+            <Input
+              testID="settings-nickname"
+              label="Nickname"
+              value={nickname}
+              onChangeText={setNickname}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={20}
+              hint="3–20 letters, numbers, _ or -"
+              error={nicknameError ?? undefined}
+            />
+            <Button
+              testID="settings-nickname-save"
+              title="Save nickname"
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                void saveNickname();
+              }}
+              loading={savingNickname}
+            />
+            <Divider />
+            <SwitchRow
+              icon={ShieldCheck}
+              testID="settings-leaderboard-visible"
+              label="Show me on the leaderboard"
+              description="Turn off to stay hidden from other learners"
+              value={leaderboardVisible}
+              onValueChange={(value) => {
+                void changeVisibility(value);
+              }}
+            />
+            {visibilityError ? (
+              <Text variant="caption" color="danger">
+                {visibilityError}
+              </Text>
+            ) : null}
+          </Card>
+        </View>
 
         <View style={styles.section}>
           <Text variant="title">About</Text>
