@@ -1,8 +1,22 @@
+/* eslint-disable react-hooks/immutability -- Reanimated shared values are intentionally mutable. */
 import { useNetworkState } from 'expo-network';
 import { useIsFocused, useRouter } from 'expo-router';
-import { Check, Lock, Trophy } from 'lucide-react-native';
+import { Check, Lock, Medal, Trophy } from 'lucide-react-native';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { badgeIcon } from '@/components/badge-icon';
 import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
@@ -35,15 +49,27 @@ import {
 } from '@/lib/leaderboard-view';
 import { addDaysIso, todayIso } from '@/lib/streak';
 import { useAuthStore } from '@/store/auth-store';
-import { radii, spacing, useTheme } from '@/theme';
+import { fonts, radii, spacing, useTheme, type Palette } from '@/theme';
 import type { Leaderboard } from '@/types';
 
 const TOP_COUNT = 8;
+
+// The only new colours in this screen: rank accents for the podium.
+const RANK_COLORS: Record<1 | 2 | 3, string> = {
+  1: '#FBBF24',
+  2: '#A8B8D8',
+  3: '#E07A3F',
+};
+const PODIUM_HEIGHTS: Record<1 | 2 | 3, number> = { 1: 200, 2: 176, 3: 160 };
+const PODIUM_DELAY: Record<1 | 2 | 3, number> = { 1: 200, 2: 0, 3: 100 };
+const PODIUM_ORDER: readonly (1 | 2 | 3)[] = [2, 1, 3];
 
 const SCOPES: SegmentedOption<Leaderboard['scope']>[] = [
   { value: 'weekly', label: 'Weekly' },
   { value: 'all_time', label: 'All-time' },
 ];
+
+type PodiumRank = 1 | 2 | 3;
 
 type RankTone = {
   background: 'warningSoft' | 'borderStrong' | 'dangerSoft' | 'surfaceMuted';
@@ -55,6 +81,41 @@ function rankTone(rank: number): RankTone {
   if (rank === 2) return { background: 'borderStrong', foreground: 'textSecondary' };
   if (rank === 3) return { background: 'dangerSoft', foreground: 'danger' };
   return { background: 'surfaceMuted', foreground: 'textSecondary' };
+}
+
+function rankColor(rank: number): string {
+  return rank === 1 || rank === 2 || rank === 3 ? RANK_COLORS[rank] : RANK_COLORS[3];
+}
+
+function ordinal(rank: number): string {
+  const mod100 = rank % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${rank}th`;
+  switch (rank % 10) {
+    case 1:
+      return `${rank}st`;
+    case 2:
+      return `${rank}nd`;
+    case 3:
+      return `${rank}rd`;
+    default:
+      return `${rank}th`;
+  }
+}
+
+function podiumCardStyle(colors: Palette, rank: 1 | 2 | 3): ViewStyle {
+  const accent = rankColor(rank);
+  return {
+    backgroundColor: colors.surface,
+    borderColor: accent,
+    borderWidth: 1,
+    borderRadius: 16,
+    height: PODIUM_HEIGHTS[rank],
+    shadowColor: accent,
+    shadowOpacity: rank === 1 ? 0.3 : 0.15,
+    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: 16,
+    elevation: 6,
+  };
 }
 
 function monthDay(iso: string): string {
@@ -244,18 +305,7 @@ export default function LeaderboardScreen() {
           <>
             <Hero view={view} />
 
-            {view.participants >= 3 ? (
-              <Podium entries={top} />
-            ) : (
-              <Card testID="leaderboard-waiting" tone="surface" style={styles.waiting}>
-                <Text variant="bodySmallMedium" color="textPrimary">
-                  Waiting for challengers
-                </Text>
-                <Text variant="caption" color="textSecondary">
-                  The podium fills as other learners earn XP.
-                </Text>
-              </Card>
-            )}
+            <Podium entries={top} />
 
             <Card padded={false} testID="leaderboard-list" style={styles.list}>
               {view.entries.every((entry) => entry.xp === 0) ? (
@@ -420,31 +470,113 @@ function Hero({ view }: { view: LeaderboardView }) {
 }
 
 function Podium({ entries }: { entries: readonly LeaderboardViewEntry[] }) {
-  const { colors } = useTheme();
+  const motion = useAmbientMotion();
 
   return (
     <View testID="leaderboard-podium" style={styles.podium}>
-      {[...entries].sort((a, b) => a.rank - b.rank).map((entry) => {
-        const tone = rankTone(entry.rank);
-        return (
-          <Card
-            key={entry.rank}
-            testID={`leaderboard-podium-${entry.rank}`}
-            tone="surface"
-            style={[styles.podiumSlot, { backgroundColor: colors[tone.background] }]}>
-            <Text variant="label" color={tone.foreground}>
-              {`#${entry.rank}`}
-            </Text>
-            <Avatar initials={entry.initials} size={36} />
-            <Text variant="captionMedium" numberOfLines={1} ellipsizeMode="tail">
-              {entry.displayName}
-            </Text>
-            <Text variant="caption" color="textSecondary">
-              {`${entry.xp.toLocaleString('en-US')} XP`}
-            </Text>
-          </Card>
+      {PODIUM_ORDER.map((rank) => {
+        const entry = entries.find((candidate) => candidate.rank === rank);
+        return entry ? (
+          <PodiumCard key={rank} entry={entry} rank={rank} motion={motion} />
+        ) : (
+          <EmptyPodiumSlot key={rank} rank={rank} />
         );
       })}
+    </View>
+  );
+}
+
+function PodiumCard({
+  entry,
+  rank,
+  motion,
+}: {
+  entry: LeaderboardViewEntry;
+  rank: PodiumRank;
+  motion: ReturnType<typeof useAmbientMotion>;
+}) {
+  const { colors } = useTheme();
+  const shouldAnimate = motion.active && !motion.staticFallback;
+  const progress = useSharedValue(shouldAnimate ? 0 : 1);
+
+  useEffect(() => {
+    if (!shouldAnimate) {
+      progress.value = 1;
+      return;
+    }
+    progress.value = withDelay(PODIUM_DELAY[rank], withTiming(1, { duration: 300 }));
+  }, [progress, rank, shouldAnimate]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateY: (1 - progress.value) * 16 }],
+  }));
+
+  const accent = rankColor(rank);
+  const avatarSize = rank === 1 ? 64 : 52;
+  const Icon = rank === 1 ? Trophy : Medal;
+
+  return (
+    <Animated.View
+      testID={`leaderboard-podium-${rank}`}
+      style={[styles.podiumSlot, podiumCardStyle(colors, rank), animatedStyle]}>
+      <View style={styles.podiumLabel}>
+        <Icon size={14} color={accent} strokeWidth={2.2} />
+        <Text
+          variant="captionMedium"
+          color="textPrimary"
+          style={[styles.podiumRankText, { color: accent }]}>
+          {ordinal(rank)}
+        </Text>
+      </View>
+      <Avatar
+        initials={entry.initials}
+        size={avatarSize}
+        accessibilityLabel={`${entry.displayName} avatar`}
+        style={[styles.podiumAvatar, { borderColor: accent }]}
+      />
+      <Text
+        variant="bodySmallMedium"
+        color="textPrimary"
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[styles.podiumName, { fontSize: rank === 1 ? 18 : 16, fontFamily: fonts.bold }]}>
+        {entry.displayName}
+      </Text>
+      <Text variant="bodySmall" color="textSecondary" style={styles.podiumXp}>
+        {`${entry.xp.toLocaleString('en-US')} XP`}
+      </Text>
+    </Animated.View>
+  );
+}
+
+function EmptyPodiumSlot({ rank }: { rank: PodiumRank }) {
+  const { colors } = useTheme();
+
+  return (
+    <View
+      testID={`leaderboard-podium-${rank}`}
+      accessibilityLabel={`${ordinal(rank)} place is still open`}
+      style={[
+        styles.podiumSlot,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderStyle: 'dashed',
+          borderWidth: 1,
+          borderRadius: 16,
+          height: PODIUM_HEIGHTS[rank],
+        },
+      ]}>
+      <Text
+        variant="captionMedium"
+        color="textPrimary"
+        style={[styles.podiumRankText, { color: rankColor(rank) }]}>
+        {ordinal(rank)}
+      </Text>
+      <Text variant="h3" color="textTertiary" style={styles.emptySlotDash}>
+        —
+      </Text>
     </View>
   );
 }
@@ -579,16 +711,31 @@ const styles = StyleSheet.create({
   podium: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: spacing.sm,
+    gap: 8,
   },
   podiumSlot: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
-    gap: spacing.xs,
+    justifyContent: 'space-between',
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.xs,
   },
-  waiting: { gap: spacing.xs, alignItems: 'center', paddingVertical: spacing.lg },
+  podiumLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    alignSelf: 'center',
+  },
+  podiumRankText: {
+    fontSize: 13,
+    letterSpacing: 1.04,
+    textTransform: 'uppercase',
+  },
+  podiumAvatar: { borderWidth: 2 },
+  podiumName: { maxWidth: '100%', textAlign: 'center' },
+  podiumXp: { textAlign: 'center' },
+  emptySlotDash: { textAlign: 'center' },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',

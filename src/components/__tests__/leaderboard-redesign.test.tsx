@@ -49,6 +49,7 @@ jest.mock('lucide-react-native', () => ({
   CircleHelp: () => null,
   Crown: () => null,
   Lock: () => null,
+  Medal: () => null,
   Menu: () => null,
   RefreshCw: () => null,
   ShieldCheck: () => null,
@@ -167,6 +168,10 @@ function flattened(renderer: ReactTestRenderer): string {
   return JSON.stringify(renderer.toJSON() ?? null);
 }
 
+function styleOfPodiumGlow(renderer: ReactTestRenderer, rank: number): unknown {
+  return StyleSheet.flatten(find(renderer, `leaderboard-podium-${rank}`).props.style)?.shadowOpacity;
+}
+
 describe('Leaderboard redesign', () => {
   beforeEach(() => {
     mockLeaderboard.mockReset();
@@ -197,14 +202,60 @@ describe('Leaderboard redesign', () => {
     expect(json).toContain('Up 1');
   });
 
-  it('shows podium tokens with gold, silver and bronze accents', () => {
+  it('orders the podium 2nd, 1st, 3rd with rank-colour borders and heights', () => {
+    setData(
+      overview({
+        me: { rank: 4, xp: 120, level: 1, xp_to_next: 60, rank_change: 0, visible: true },
+        entries: overview().entries.map((entry) => ({ ...entry, is_current_user: false })),
+      }),
+    );
     const renderer = render();
-    const gold = find(renderer, 'leaderboard-podium-1');
-    const silver = find(renderer, 'leaderboard-podium-2');
-    const bronze = find(renderer, 'leaderboard-podium-3');
-    expect(StyleSheet.flatten(gold.props.style)?.backgroundColor).toBe(palettes.light.warningSoft);
-    expect(StyleSheet.flatten(silver.props.style)?.backgroundColor).toBe(palettes.light.borderStrong);
-    expect(StyleSheet.flatten(bronze.props.style)?.backgroundColor).toBe(palettes.light.dangerSoft);
+    const json = flattened(renderer);
+    expect(json.indexOf('leaderboard-podium-2')).toBeLessThan(
+      json.indexOf('leaderboard-podium-1'),
+    );
+    expect(json.indexOf('leaderboard-podium-1')).toBeLessThan(
+      json.indexOf('leaderboard-podium-3'),
+    );
+
+    const expected = [
+      { rank: 1, color: '#FBBF24', height: 200, label: '1st' },
+      { rank: 2, color: '#A8B8D8', height: 176, label: '2nd' },
+      { rank: 3, color: '#E07A3F', height: 160, label: '3rd' },
+    ];
+    expected.forEach(({ rank, color, height, label }) => {
+      const style = StyleSheet.flatten(find(renderer, `leaderboard-podium-${rank}`).props.style);
+      expect(style?.backgroundColor).toBe(palettes.light.surface);
+      expect(style?.borderColor).toBe(color);
+      expect(style?.borderWidth).toBe(1);
+      expect(style?.borderRadius).toBe(16);
+      expect(style?.height).toBe(height);
+      expect(json).toContain(label);
+    });
+    expect(styleOfPodiumGlow(renderer, 1)).toBe(0.3);
+    expect(styleOfPodiumGlow(renderer, 2)).toBe(0.15);
+    expect(styleOfPodiumGlow(renderer, 3)).toBe(0.15);
+  });
+
+  it('renders dashed empty slots when fewer than three users rank', () => {
+    setData(
+      overview({
+        participants: 1,
+        me: { rank: 1, xp: 500, level: 1, xp_to_next: null, rank_change: null, visible: true },
+        entries: [overview().entries[0]!],
+      }),
+    );
+    const renderer = render();
+    const json = flattened(renderer);
+    expect(find(renderer, 'leaderboard-podium-1')).toBeDefined();
+    expect(find(renderer, 'leaderboard-podium-2')).toBeDefined();
+    expect(find(renderer, 'leaderboard-podium-3')).toBeDefined();
+    expect(styleOfPodiumGlow(renderer, 2)).toBeUndefined();
+    expect(StyleSheet.flatten(find(renderer, 'leaderboard-podium-2').props.style)?.borderStyle).toBe(
+      'dashed',
+    );
+    expect(json).toContain('—');
+    expect(json).not.toContain('Waiting for challengers');
   });
 
   it('announces rows with rank, name, you and XP', () => {
@@ -214,18 +265,6 @@ describe('Leaderboard redesign', () => {
 
   it('matches the Profile achievements total', () => {
     expect(flattened(render())).toContain('2 of 5 earned');
-  });
-
-  it('shows a waiting placeholder instead of empty podium slots with one participant', () => {
-    const one = overview({
-      participants: 1,
-      me: { rank: 1, xp: 500, level: 1, xp_to_next: null, rank_change: null, visible: true },
-      entries: [overview().entries[0]!],
-    });
-    setData(one);
-    const json = flattened(render());
-    expect(json).toContain('Waiting for challengers');
-    expect(json).not.toContain('leaderboard-podium-3');
   });
 
   it('renders an empty week with the required copy', () => {
