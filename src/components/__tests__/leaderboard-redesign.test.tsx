@@ -1,0 +1,242 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { StyleSheet } from 'react-native';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+
+import LeaderboardScreen from '@/app/(tabs)/leaderboard';
+import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
+import { useBadges, useLeaderboard } from '@/hooks/use-gamification';
+import { useProgress } from '@/hooks/use-progress';
+import { ThemeProvider, palettes } from '@/theme';
+import type { Badge, Leaderboard, LeaderboardOverview } from '@/types';
+
+jest.mock('expo-router', () => ({
+  useRouter: () => ({
+    canGoBack: () => true,
+    back: jest.fn(),
+    replace: jest.fn(),
+    push: jest.fn(),
+  }),
+  useIsFocused: () => true,
+}));
+
+jest.mock('@/hooks/use-hardware-back', () => ({ useHardwareBack: jest.fn() }));
+
+jest.mock('@/hooks/use-gamification', () => ({
+  useLeaderboard: jest.fn(),
+  useBadges: jest.fn(),
+}));
+
+jest.mock('@/hooks/use-progress', () => ({ useProgress: jest.fn() }));
+
+jest.mock('@/components/motion/use-ambient-motion', () => ({
+  useAmbientMotion: jest.fn(() => true),
+}));
+
+jest.mock('lucide-react-native', () => ({
+  ArrowDown: () => null,
+  ArrowRight: () => null,
+  ArrowUp: () => null,
+  Check: () => null,
+  CircleHelp: () => null,
+  Crown: () => null,
+  Lock: () => null,
+  Menu: () => null,
+  RefreshCw: () => null,
+  Trophy: () => null,
+  WifiOff: () => null,
+  X: () => null,
+}));
+
+const mockLeaderboard = useLeaderboard as jest.MockedFunction<typeof useLeaderboard>;
+const mockBadges = useBadges as jest.MockedFunction<typeof useBadges>;
+const mockProgress = useProgress as jest.MockedFunction<typeof useProgress>;
+const mockMotion = useAmbientMotion as jest.MockedFunction<typeof useAmbientMotion>;
+
+function overview(patch: Partial<LeaderboardOverview> = {}): LeaderboardOverview {
+  return {
+    period_start: '2026-11-18T00:00:00.000Z',
+    period_end: '2026-11-24T00:00:00.000Z',
+    participants: 3,
+    me: {
+      rank: 2,
+      xp: 320,
+      level: 1,
+      xp_to_next: 180,
+      rank_change: 1,
+      visible: true,
+    },
+    entries: [
+      {
+        rank: 1,
+        display_name: 'kianpanuayan',
+        initials: 'KP',
+        xp: 500,
+        level: 2,
+        rank_change: 0,
+        is_current_user: false,
+      },
+      {
+        rank: 2,
+        display_name: 'adrianne',
+        initials: 'A',
+        xp: 320,
+        level: 1,
+        rank_change: 1,
+        is_current_user: true,
+      },
+      {
+        rank: 3,
+        display_name: 'padullonadrianne',
+        initials: 'PA',
+        xp: 180,
+        level: 1,
+        rank_change: -1,
+        is_current_user: false,
+      },
+    ],
+    ...patch,
+  };
+}
+
+function setData(data: LeaderboardOverview | null): void {
+  const payload: Leaderboard = {
+    scope: 'weekly',
+    entries: (data?.entries ?? []).map((entry) => ({
+      rank: entry.rank,
+      displayName: entry.display_name,
+      initials: entry.initials,
+      xp: entry.xp,
+      isCurrentUser: entry.is_current_user,
+    })),
+    currentUserRank: data?.me.rank ?? null,
+    ...(data ? { overview: data } : {}),
+  };
+  mockLeaderboard.mockReturnValue({
+    data: payload,
+    isPending: false,
+    isError: false,
+    refetch: jest.fn(),
+  } as unknown as ReturnType<typeof useLeaderboard>);
+}
+
+function setBadges(): void {
+  const badges: Badge[] = Array.from({ length: 5 }, (_, index) => ({
+    id: `badge-${index + 1}`,
+    slug: `badge-${index + 1}`,
+    title: `Badge ${index + 1}`,
+    description: 'Description',
+    icon: 'award',
+    earnedAt: index < 2 ? '2026-11-20T00:00:00.000Z' : null,
+  }));
+  mockBadges.mockReturnValue({ data: badges } as unknown as ReturnType<typeof useBadges>);
+  mockProgress.mockReturnValue({
+    data: { badgesEarned: 2, badgesTotal: 5 },
+  } as unknown as ReturnType<typeof useProgress>);
+}
+
+function render(): ReactTestRenderer {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      <ThemeProvider>
+        <LeaderboardScreen />
+      </ThemeProvider>,
+    );
+  });
+  return renderer;
+}
+
+function find(renderer: ReactTestRenderer, testID: string): ReactTestInstance {
+  const node = renderer.root.findAllByProps({ testID })[0];
+  if (!node) throw new Error(`No node with testID ${testID}`);
+  return node;
+}
+
+function flattened(renderer: ReactTestRenderer): string {
+  return JSON.stringify(renderer.toJSON() ?? null);
+}
+
+describe('Leaderboard redesign', () => {
+  beforeEach(() => {
+    mockLeaderboard.mockReset();
+    mockBadges.mockReset();
+    mockProgress.mockReset();
+    mockMotion.mockReset();
+    mockMotion.mockReturnValue(true);
+    setData(overview());
+    setBadges();
+  });
+
+  it('renders an icon-only help button with the required accessibility label', () => {
+    const help = find(render(), 'leaderboard-help');
+    expect(help.props.accessibilityLabel).toBe('How the leaderboard works');
+    expect(flattened(render())).not.toContain('How it works');
+  });
+
+  it('renders the hero with rank, XP, arrow-and-text change and next-rank copy', () => {
+    const json = flattened(render());
+    expect(json).toContain('#2');
+    expect(json).toContain('320');
+    expect(json).toContain('180 XP to catch #1');
+    expect(json).toContain('Up 1');
+  });
+
+  it('shows podium tokens with gold, silver and bronze accents', () => {
+    const renderer = render();
+    const gold = find(renderer, 'leaderboard-podium-1');
+    const silver = find(renderer, 'leaderboard-podium-2');
+    const bronze = find(renderer, 'leaderboard-podium-3');
+    expect(StyleSheet.flatten(gold.props.style)?.backgroundColor).toBe(palettes.light.warningSoft);
+    expect(StyleSheet.flatten(silver.props.style)?.backgroundColor).toBe(palettes.light.borderStrong);
+    expect(StyleSheet.flatten(bronze.props.style)?.backgroundColor).toBe(palettes.light.dangerSoft);
+  });
+
+  it('announces rows with rank, name, you and XP', () => {
+    const row = find(render(), 'leaderboard-row-2');
+    expect(row.props.accessibilityLabel).toBe('Rank 2, adrianne, you, 320 XP');
+  });
+
+  it('matches the Profile achievements total', () => {
+    expect(flattened(render())).toContain('2 of 5 earned');
+  });
+
+  it('shows a waiting placeholder instead of empty podium slots with one participant', () => {
+    const one = overview({
+      participants: 1,
+      me: { rank: 1, xp: 500, level: 1, xp_to_next: null, rank_change: null, visible: true },
+      entries: [overview().entries[0]!],
+    });
+    setData(one);
+    const json = flattened(render());
+    expect(json).toContain('Waiting for challengers');
+    expect(json).not.toContain('leaderboard-podium-3');
+  });
+
+  it('renders an empty week with the required copy', () => {
+    setData(
+      overview({
+        participants: 0,
+        me: { rank: null, xp: 0, level: 1, xp_to_next: null, rank_change: null, visible: true },
+        entries: [],
+      }),
+    );
+    expect(flattened(render())).toContain('Be the first to earn XP this week');
+  });
+
+  it('shows a static celebration banner when reduced motion is requested', () => {
+    const json = flattened(render());
+    expect(json).toContain('You passed kianpanuayan!');
+  });
+
+  it('explains a hidden caller while still showing their own rank', () => {
+    setData(
+      overview({
+        me: { rank: 4, xp: 120, level: 1, xp_to_next: 60, rank_change: 0, visible: false },
+        entries: [overview().entries[0]!],
+      }),
+    );
+    const json = flattened(render());
+    expect(json).toContain('You are hidden from the leaderboard');
+    expect(json).toContain('#4');
+  });
+});
