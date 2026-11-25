@@ -14,11 +14,13 @@ import { useFonts } from 'expo-font';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfigErrorScreen } from '@/components/config-error-screen';
-import { adminRouteRedirect } from '@/lib/admin-access';
+import { StartupErrorBoundary, StartupErrorScreen } from '@/components/startup-error-boundary';
+import { adminRouteRedirect, learnerRouteRedirect } from '@/lib/admin-access';
+import { logStartupStage } from '@/lib/startup-logger';
 import { isErrorMode, missingConfigKeys } from '@/services/env';
 import { queryClient } from '@/services/query-client';
 import { needsOnboarding, useAuthStore, useProfile } from '@/store/auth-store';
@@ -32,7 +34,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {
   // The native splash may already be hidden during fast refresh.
 });
 
+/** A stuck font/settings/auth gate must never keep the native splash up. */
+const BOOT_GATE_TIMEOUT_MS = 8000;
+
 export default function RootLayout() {
+  const router = useRouter();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -44,48 +50,117 @@ export default function RootLayout() {
   });
   const settingsHydrated = useSettingsHydrated();
   const authStatus = useAuthStore((state) => state.status);
+  const [bootGateTimedOut, setBootGateTimedOut] = useState(false);
+  const [startupFailed, setStartupFailed] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const splashDismissed = useRef(false);
+
   const ready = (fontsLoaded || Boolean(fontError)) && settingsHydrated && authStatus !== 'loading';
+  const canDismissBoot = ready || isErrorMode || startupFailed || bootGateTimedOut;
 
   useEffect(() => {
-    useAuthStore.getState().hydrate();
+    logStartupStage('env checked');
+    if (isErrorMode) logStartupStage('config error');
+    const timer = setTimeout(() => {
+      logStartupStage('boot gate timed out');
+      setBootGateTimedOut(true);
+      if (useAuthStore.getState().status === 'loading') {
+        useAuthStore.setState({ status: 'unauthenticated', session: null });
+      }
+    }, BOOT_GATE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
   }, []);
 
-  // Replay progress writes that were queued while offline, and revalidate the
-  // shared progress snapshot whenever the app returns to the foreground.
-  useOfflineSync();
+  useEffect(() => {
+    let cancelled = false;
+
+    const start = async () => {
+      try {
+        await useAuthStore.getState().hydrate();
+      } catch {
+        if (cancelled) return;
+        logStartupStage('startup failed');
+        setStartupFailed(true);
+      }
+    };
+
+    void start();
+    return () => {
+      cancelled = true;
+    };
+  }, [retryCount]);
+
+  // Queued writes only replay after hydration has produced an authenticated user.
+  useOfflineSync(authStatus === 'authenticated');
   useAppForegroundRevalidation();
 
   useEffect(() => {
-    if (ready) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [ready]);
+    if (!canDismissBoot || splashDismissed.current) return;
+    splashDismissed.current = true;
 
-  if (!ready) {
-    return null;
-  }
+    let cancelled = false;
+    const dismiss = async () => {
+      try {
+        // Every startup path above is bounded; this block stays intentionally empty.
+      } finally {
+        if (!cancelled) {
+          await SplashScreen.hideAsync().catch(() => {});
+          logStartupStage('boot dismissed');
+        }
+      }
+    };
+
+    void dismiss();
+    return () => {
+      cancelled = true;
+    };
+  }, [canDismissBoot]);
+
+  const retryStartup = useCallback(() => {
+    setStartupFailed(false);
+    setBootGateTimedOut(false);
+    setRetryCount((count) => count + 1);
+    useAuthStore.setState({ status: 'loading', session: null, error: null });
+    router.replace('/');
+  }, [router]);
+
+  let content;
 
   // Configuration errors are shown before the router mounts so a missing
   // Supabase URL or anon key never falls through to a half-working app.
   if (isErrorMode) {
-    return (
+    content = (
       <SafeAreaProvider>
         <ThemeProvider>
           <ConfigErrorScreen missingKeys={missingConfigKeys} />
         </ThemeProvider>
       </SafeAreaProvider>
     );
+  } else if (startupFailed) {
+    content = (
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <StartupErrorScreen onRetry={retryStartup} />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  } else {
+    content = (
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <QueryClientProvider client={queryClient}>
+            <ThemedStatusBar />
+            <RootNavigator />
+          </QueryClientProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
   }
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <ThemedStatusBar />
-          <RootNavigator />
-        </QueryClientProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <StartupErrorBoundary key={retryCount} onRetry={retryStartup}>
+      {content}
+    </StartupErrorBoundary>
   );
 }
 
@@ -114,6 +189,21 @@ function RootNavigator() {
 
     const inAuthGroup = segment === '(auth)';
     const onOnboarding = segment === 'onboarding';
+    const isAdmin = Boolean(profile?.isAdmin);
+
+    const wrongAdminRoute = adminRouteRedirect({ segment, status, isAdmin });
+    if (wrongAdminRoute) {
+      router.replace(wrongAdminRoute);
+      return;
+    }
+
+    // Admins skip onboarding and never render learner chrome. This is route
+    // convenience only; every admin RPC still checks is_admin on the server.
+    const learnerRedirect = learnerRouteRedirect({ segments, status, isAdmin });
+    if (learnerRedirect) {
+      router.replace(learnerRedirect);
+      return;
+    }
 
     if (status === 'unauthenticated') {
       if (!inAuthGroup) router.replace('/(auth)/welcome');
@@ -122,16 +212,6 @@ function RootNavigator() {
 
     if (onboard) {
       if (!onOnboarding) router.replace('/onboarding');
-      return;
-    }
-
-    const adminRedirect = adminRouteRedirect({
-      segment,
-      status,
-      isAdmin: Boolean(profile?.isAdmin),
-    });
-    if (adminRedirect) {
-      router.replace(adminRedirect);
       return;
     }
 

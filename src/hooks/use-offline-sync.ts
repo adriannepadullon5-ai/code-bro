@@ -6,13 +6,15 @@ import { getBackend } from '@/services/backend';
 import { queryClient } from '@/services/query-client';
 
 /**
- * Replays progress writes that were queued while offline. Runs once on mount;
- * TanStack Query mutations that fail while offline enqueue writes, and writes
- * that succeed dismiss their queue entry. A replay changes server progress, so
- * the stored snapshot and every affected query are refreshed afterwards.
+ * Replays progress writes that were queued while offline. Only runs once auth
+ * reports an authenticated user, so a queued write can never race hydration.
+ * A replay changes server progress, so the stored snapshot and every affected
+ * query are refreshed afterwards.
  */
-export function useOfflineSync() {
+export function useOfflineSync(enabled: boolean) {
   useEffect(() => {
+    if (!enabled) return;
+
     let cancelled = false;
 
     const run = async () => {
@@ -31,5 +33,5 @@ export function useOfflineSync() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [enabled]);
 }

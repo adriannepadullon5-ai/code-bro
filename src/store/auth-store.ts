@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { clearLastSeenRank } from '@/lib/leaderboard-last-seen';
 import { readOffline, removeOffline, writeOffline } from '@/lib/offline-cache';
+import { logStartupStage } from '@/lib/startup-logger';
 import { withTimeout } from '@/lib/with-timeout';
 import { getBackend } from '@/services/backend';
 import { queryClient } from '@/services/query-client';
@@ -9,8 +10,11 @@ import type { AuthCredentials, AuthSession, Profile, ProfileUpdate, SignUpInput 
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
-/** Boot must not wait forever on a slow Supabase profile request. */
-export const HYDRATE_TIMEOUT_MS = 3500;
+/**
+ * Hard outer bound for the entire hydrate path, including the offline cache
+ * read that used to be able to block boot forever.
+ */
+export const HYDRATE_TIMEOUT_MS = 8000;
 
 const PROFILE_CACHE_KEY = 'profile';
 
@@ -48,37 +52,60 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async hydrate() {
     if (get().status !== 'loading') return;
-    const cachedProfile = await readOffline<Profile>(PROFILE_CACHE_KEY).catch(() => null);
+    logStartupStage('session hydrate started');
 
-    if (cachedProfile) {
-      // Returning learners can open the app immediately. Resolve the live
-      // session in the background so a slow profile request never blocks boot.
-      await applySession(set, { profile: cachedProfile });
-      void (async () => {
-        try {
-          const session = await withTimeout(getBackend().auth.getSession(), HYDRATE_TIMEOUT_MS);
-          if (get().status !== 'authenticated') return;
-          if (session) {
-            await applySession(set, session);
-          } else {
-            set({ status: 'unauthenticated', session: null });
+    let cancelled = false;
+
+    const runHydration = async () => {
+      const cachedProfile = await withTimeout(
+        readOffline<Profile>(PROFILE_CACHE_KEY).catch(() => null),
+        HYDRATE_TIMEOUT_MS,
+      );
+      if (cancelled) return;
+
+      if (cachedProfile) {
+        logStartupStage('profile loaded');
+        // Returning learners can open the app immediately. Resolve the live
+        // session in the background so a slow profile request never blocks boot.
+        await applySession(set, { profile: cachedProfile });
+        void (async () => {
+          try {
+            const session = await withTimeout(getBackend().auth.getSession(), HYDRATE_TIMEOUT_MS);
+            if (cancelled || get().status !== 'authenticated') return;
+            if (session) {
+              await applySession(set, session);
+              logStartupStage('profile loaded');
+            } else {
+              set({ status: 'unauthenticated', session: null });
+            }
+          } catch {
+            // Keep the cached profile when the refresh times out or fails.
           }
-        } catch {
-          // Keep the cached profile when the refresh times out or fails.
+        })();
+        return;
+      }
+
+      try {
+        const session = await withTimeout(getBackend().auth.getSession(), HYDRATE_TIMEOUT_MS);
+        if (cancelled) return;
+        if (session) {
+          await applySession(set, session);
+          logStartupStage('profile loaded');
+        } else {
+          set({ status: 'unauthenticated', session: null });
         }
-      })();
-      return;
-    }
+      } catch {
+        if (!cancelled) set({ status: 'unauthenticated', session: null });
+      }
+    };
 
     try {
-      const session = await withTimeout(getBackend().auth.getSession(), HYDRATE_TIMEOUT_MS);
-      if (session) {
-        await applySession(set, session);
-      } else {
-        set({ status: 'unauthenticated', session: null });
-      }
+      await withTimeout(runHydration(), HYDRATE_TIMEOUT_MS);
     } catch {
+      cancelled = true;
       set({ status: 'unauthenticated', session: null });
+    } finally {
+      logStartupStage('session hydrate finished');
     }
   },
 
