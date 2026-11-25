@@ -3,6 +3,8 @@
 -- It is idempotent, and it only upserts programming content — existing safety
 -- lessons, exercises, badges and admin edits are left untouched.
 
+begin;
+
 -- ===========================================================================
 -- 1. Exercise schema: safe kind + static answer key
 -- ===========================================================================
@@ -389,3 +391,5 @@ on conflict (id) do update set slug = excluded.slug, title = excluded.title, des
 --   (select count(*) from public.exercises e join public.modules m on m.id = e.module_id where m.path_id = 'path-programming') as problems,
 --   (select count(*) from public.badges where id in ('badge-code-starter', 'badge-bug-squasher')) as badges;
 -- Expected: 1 path, 4 modules, 4 tutorials, 16 problems, 2 badges.
+
+commit;

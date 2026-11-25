@@ -29,6 +29,14 @@ import {
 import { flagHash } from '@/lib/hash';
 import { sumWeeklyXp } from '@/lib/leaderboard';
 import { createProgression } from '@/lib/progression';
+import {
+  PROGRAMMING_LESSON_REQUIRED_CODE,
+  PROGRAMMING_PATH_ID,
+  PROGRAMMING_SOLUTION_NOT_READY_CODE,
+  isProgrammingExerciseId,
+  languageFromExercise,
+  PROGRAMMING_LANGUAGE_LABELS,
+} from '@/lib/programming';
 import { scoreQuiz, isQuizExpired, isAnswerCorrect, type AnswerMap } from '@/lib/quiz';
 import {
   addDaysIso,
@@ -82,7 +90,7 @@ import type {
   XpSource,
 } from '@/types';
 
-import type { Backend } from './types';
+import { BackendError, type Backend } from './types';
 
 const STORAGE_KEY = 'codebro.demo.state.v1';
 const STATE_VERSION = 1;
@@ -111,6 +119,11 @@ type DemoProgress = {
   activityDays: string[];
   /** Wrong flag timestamps per challenge, used for the 30-second cooldown. */
   challengeAttempts: Record<string, number[]>;
+  /** Server-side exercise reveal/failure state, mirroring exercise_submissions. */
+  exerciseChecks: Record<
+    string,
+    { hintsRevealed: number; failedAttempts: number; solutionRevealed: boolean }
+  >;
 };
 
 type DemoModule = SeedModule & { isPublished: boolean };
@@ -195,6 +208,7 @@ function emptyProgress(): DemoProgress {
     earnedBadges: [],
     activityDays: [],
     challengeAttempts: {},
+    exerciseChecks: {},
   };
 }
 
@@ -202,6 +216,7 @@ function emptyProgress(): DemoProgress {
 function normalizeProgress(progress: DemoProgress): DemoProgress {
   progress.activityDays ??= [];
   progress.challengeAttempts ??= {};
+  progress.exerciseChecks ??= {};
   return progress;
 }
 
@@ -374,6 +389,7 @@ function progressionFor(content: DemoContent) {
     paths: content.paths,
     modules: content.modules,
     lessons: content.lessons,
+    freePathIds: [PROGRAMMING_PATH_ID],
   });
 }
 
@@ -391,6 +407,29 @@ function moduleUnlocked(state: DemoState, moduleId: string, progress: DemoProgre
 
 function lessonUnlocked(state: DemoState, lessonId: string, progress: DemoProgress): boolean {
   return progressionFor(state.content).lessonUnlocked(lessonId, progress.completedLessons);
+}
+
+function exerciseCheck(progress: DemoProgress, exerciseId: string) {
+  return (progress.exerciseChecks[exerciseId] ??= {
+    hintsRevealed: 0,
+    failedAttempts: 0,
+    solutionRevealed: false,
+  });
+}
+
+function assertProgrammingLessonCompleted(
+  state: DemoState,
+  progress: DemoProgress,
+  exerciseId: string,
+): void {
+  if (!isProgrammingExerciseId(exerciseId)) return;
+  const exercise = state.content.exercises.find((entry) => entry.id === exerciseId);
+  const language = exercise ? languageFromExercise(exercise) : null;
+  if (!language || progress.completedLessons.includes(`les-prog-${language}`)) return;
+  throw new BackendError(
+    PROGRAMMING_LESSON_REQUIRED_CODE,
+    `Finish the ${PROGRAMMING_LANGUAGE_LABELS[language]} lesson to unlock these problems.`,
+  );
 }
 
 function toLearningPath(
@@ -459,6 +498,8 @@ function toQuiz(state: DemoState, quiz: SeedQuiz): Quiz {
 }
 
 function toExercise(state: DemoState, exercise: SeedExercise, progress: DemoProgress): Exercise {
+  const programming = isProgrammingExerciseId(exercise.id);
+  const check = progress.exerciseChecks[exercise.id];
   return {
     id: exercise.id,
     moduleId: exercise.moduleId,
@@ -468,8 +509,12 @@ function toExercise(state: DemoState, exercise: SeedExercise, progress: DemoProg
     kind: exercise.kind,
     prompt: exercise.prompt,
     starterCode: exercise.starterCode,
-    solution: exercise.solution,
-    hints: [...exercise.hints],
+    solution: programming ? '' : exercise.solution,
+    hints: programming ? [] : [...exercise.hints],
+    hintCount: exercise.hints.length,
+    revealedHintCount: programming ? check?.hintsRevealed ?? 0 : undefined,
+    solutionRevealed: programming ? check?.solutionRevealed ?? false : undefined,
+    failedAttempts: programming ? check?.failedAttempts ?? 0 : undefined,
     xpReward: exercise.xpReward,
     isCompleted: progress.passedExercises.includes(exercise.id),
   };
@@ -1116,8 +1161,12 @@ export function createDemoBackend(): Backend {
           (entry) => entry.id === exerciseId && entry.isPublished,
         );
         if (!exercise) throw new Error('That exercise does not exist.');
+        assertProgrammingLessonCompleted(state, progress, exerciseId);
 
-        const bonus = hintsUsed === 0 ? HINT_FREE_BONUS_XP : 0;
+        const programming = isProgrammingExerciseId(exerciseId);
+        const check = programming ? exerciseCheck(progress, exerciseId) : null;
+        const effectiveHints = check?.hintsRevealed ?? hintsUsed;
+        const bonus = effectiveHints === 0 ? HINT_FREE_BONUS_XP : 0;
         const totalXp = exercise.xpReward + bonus;
         const result: ExerciseCheck = runExercise({
           validator: exercise.validator,
@@ -1127,6 +1176,10 @@ export function createDemoBackend(): Backend {
           solution: exercise.solution,
         });
         if (!result.passed) {
+          if (check) {
+            check.failedAttempts += 1;
+            await persist(state);
+          }
           return { ...result, ...currentAward(user.profile) };
         }
 
@@ -1151,6 +1204,46 @@ export function createDemoBackend(): Backend {
         );
         await persist(state);
         return { ...result, ...award };
+      },
+
+      async revealExerciseHint(exerciseId: string) {
+        const state = await loadState();
+        const { progress } = await requireSession(state);
+        const exercise = state.content.exercises.find(
+          (entry) => entry.id === exerciseId && entry.isPublished,
+        );
+        if (!exercise) throw new Error('That exercise does not exist.');
+        assertProgrammingLessonCompleted(state, progress, exerciseId);
+        if (!isProgrammingExerciseId(exerciseId)) return exercise.hints[0] ?? '';
+
+        const check = exerciseCheck(progress, exerciseId);
+        const hint = exercise.hints[check.hintsRevealed];
+        if (hint === undefined) throw new Error('No more hints for this problem.');
+        check.hintsRevealed += 1;
+        await persist(state);
+        return hint;
+      },
+
+      async revealExerciseSolution(exerciseId: string) {
+        const state = await loadState();
+        const { progress } = await requireSession(state);
+        const exercise = state.content.exercises.find(
+          (entry) => entry.id === exerciseId && entry.isPublished,
+        );
+        if (!exercise) throw new Error('That exercise does not exist.');
+        assertProgrammingLessonCompleted(state, progress, exerciseId);
+        if (!isProgrammingExerciseId(exerciseId)) return exercise.solution;
+
+        const check = exerciseCheck(progress, exerciseId);
+        if (check.failedAttempts < 3) {
+          throw new BackendError(
+            PROGRAMMING_SOLUTION_NOT_READY_CODE,
+            'Check your answer three times before revealing the solution.',
+          );
+        }
+        check.solutionRevealed = true;
+        await persist(state);
+        return exercise.solution;
       },
     },
 

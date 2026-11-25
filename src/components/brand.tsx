@@ -34,14 +34,30 @@ export function BrandMark({
   return <ShieldCheck size={size} color={colors.brandPrimary} strokeWidth={2} />;
 }
 
-export function Wordmark({ size = 28 }: { size?: number }) {
+export function Wordmark({ size = 28, testID }: { size?: number; testID?: string }) {
   const { colors } = useTheme();
   return (
     <Text
+      testID={testID}
       variant="h1"
-      style={{ fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: -0.4 }}>
+      numberOfLines={0}
+      allowFontScaling
+      maxFontSizeMultiplier={1.3}
+      style={{
+        fontSize: size,
+        lineHeight: Math.round(size * 1.25),
+        letterSpacing: -0.4,
+        width: '100%',
+        maxWidth: '100%',
+        textAlign: 'center',
+      }}>
       Code
-      <Text variant="h1" style={{ fontSize: size, color: colors.brandPrimary }}>
+      <Text
+        variant="h1"
+        numberOfLines={0}
+        allowFontScaling
+        maxFontSizeMultiplier={1.3}
+        style={{ fontSize: size, color: colors.brandPrimary, maxWidth: '100%' }}>
         Bro
       </Text>
     </Text>

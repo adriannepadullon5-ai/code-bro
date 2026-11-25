@@ -48,12 +48,20 @@ import type {
   ThemePreference,
 } from '@/types';
 import { createProgression } from '@/lib/progression';
+import {
+  PROGRAMMING_LESSON_REQUIRED_CODE,
+  PROGRAMMING_LESSON_REQUIRED_SQLSTATE,
+  PROGRAMMING_PATH_ID,
+  PROGRAMMING_SOLUTION_NOT_READY_CODE,
+  PROGRAMMING_SOLUTION_NOT_READY_SQLSTATE,
+  isProgrammingExerciseId,
+} from '@/lib/programming';
 import { todayIso } from '@/lib/streak';
 import { levelForXp } from '@/lib/xp';
 
 import { getSupabaseClient } from '@/services/supabase/client';
 
-import type { Backend } from './types';
+import { BackendError, type Backend } from './types';
 
 type Row = Record<string, unknown>;
 
@@ -234,7 +242,20 @@ type AdminUserDataRow = {
   is_admin: boolean;
 };
 
-function fail(scope: string, error: { message: string } | null): never {
+function fail(scope: string, error: { code?: string; message: string } | null): never {
+  const sqlstate = error?.code;
+  if (sqlstate === PROGRAMMING_LESSON_REQUIRED_SQLSTATE) {
+    throw new BackendError(
+      PROGRAMMING_LESSON_REQUIRED_CODE,
+      error?.message ?? 'Finish this language lesson to unlock these problems.',
+    );
+  }
+  if (sqlstate === PROGRAMMING_SOLUTION_NOT_READY_SQLSTATE) {
+    throw new BackendError(
+      PROGRAMMING_SOLUTION_NOT_READY_CODE,
+      error?.message ?? 'Check your answer three times before revealing the solution.',
+    );
+  }
   throw new Error(`[supabase:${scope}] ${error?.message ?? 'Request failed.'}`);
 }
 
@@ -418,7 +439,15 @@ function toBadge(row: BadgeRow, earnedAt: string | null): Badge {
   };
 }
 
-function toExercise(row: ExerciseRow, isCompleted: boolean): Exercise {
+type ExerciseCheckState = {
+  hints_revealed?: number;
+  failed_attempts?: number;
+  solution_revealed?: boolean;
+};
+
+function toExercise(row: ExerciseRow, isCompleted: boolean, check?: ExerciseCheckState): Exercise {
+  const programming = isProgrammingExerciseId(row.id);
+  const hints = row.hints ?? [];
   return {
     id: row.id,
     moduleId: row.module_id,
@@ -428,11 +457,36 @@ function toExercise(row: ExerciseRow, isCompleted: boolean): Exercise {
     kind: row.kind ?? 'code',
     prompt: row.prompt,
     starterCode: row.starter_code,
-    solution: row.solution ?? '',
-    hints: row.hints ?? [],
+    solution: programming ? '' : row.solution ?? '',
+    hints: programming ? [] : hints,
+    hintCount: hints.length,
+    revealedHintCount: programming ? check?.hints_revealed ?? 0 : undefined,
+    solutionRevealed: programming ? check?.solution_revealed ?? false : undefined,
+    failedAttempts: programming ? check?.failed_attempts ?? 0 : undefined,
     xpReward: row.xp_reward,
     isCompleted,
   };
+}
+
+async function exerciseChecks(
+  userId: string,
+  exerciseIds: string[],
+): Promise<Map<string, ExerciseCheckState>> {
+  if (exerciseIds.length === 0) return new Map();
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('exercise_submissions')
+    .select('exercise_id,hints_revealed,failed_attempts,solution_revealed')
+    .eq('user_id', userId)
+    .in('exercise_id', exerciseIds);
+  // A project that has not applied m17 yet simply has no reveal state to read.
+  if (error) return new Map();
+  return new Map(
+    ((data ?? []) as (ExerciseCheckState & { exercise_id: string })[]).map((row) => [
+      row.exercise_id,
+      row,
+    ]),
+  );
 }
 
 async function passedExerciseIds(userId: string, exerciseIds: string[]): Promise<Set<string>> {
@@ -500,6 +554,7 @@ async function loadContent() {
       moduleId: row.module_id,
       orderIndex: row.order_index,
     })),
+    freePathIds: [PROGRAMMING_PATH_ID],
   });
 
   return { pathRows, moduleRows, lessonRows, completedLessons, progression };
@@ -997,31 +1052,42 @@ export function createSupabaseBackend(): Backend {
         const client = getSupabaseClient();
         const userId = await requireUserId();
         const { data, error } = await client
-          .from('exercises')
+          .from('exercise_catalog')
           .select('id,module_id,slug,title,language,kind,prompt,starter_code,solution,hints,xp_reward')
           .eq('module_id', moduleId)
           .order('id');
         if (error) fail('exercises.select', error);
         const rows = (data ?? []) as ExerciseRow[];
-        const completed = await passedExerciseIds(
-          userId,
-          rows.map((row) => row.id),
+        const [completed, checks] = await Promise.all([
+          passedExerciseIds(
+            userId,
+            rows.map((row) => row.id),
+          ),
+          exerciseChecks(
+            userId,
+            rows.map((row) => row.id),
+          ),
+        ]);
+        return rows.map((row) =>
+          toExercise(row, completed.has(row.id), checks.get(row.id)),
         );
-        return rows.map((row) => toExercise(row, completed.has(row.id)));
       },
 
       async getExercise(exerciseId: string) {
         const client = getSupabaseClient();
         const userId = await requireUserId();
         const { data, error } = await client
-          .from('exercises')
+          .from('exercise_catalog')
           .select('id,module_id,slug,title,language,kind,prompt,starter_code,solution,hints,xp_reward')
           .eq('id', exerciseId)
           .maybeSingle<ExerciseRow>();
         if (error) fail('exercises.select', error);
         if (!data) return null;
-        const completed = await passedExerciseIds(userId, [data.id]);
-        return toExercise(data, completed.has(data.id));
+        const [completed, checks] = await Promise.all([
+          passedExerciseIds(userId, [data.id]),
+          exerciseChecks(userId, [data.id]),
+        ]);
+        return toExercise(data, completed.has(data.id), checks.get(data.id));
       },
 
       async submitExercise(exerciseId: string, code: string, hintsUsed = 0) {
@@ -1049,6 +1115,24 @@ export function createSupabaseBackend(): Backend {
           message: payload.message ?? '',
           output: payload.output,
         };
+      },
+
+      async revealExerciseHint(exerciseId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('reveal_exercise_hint', {
+          p_exercise_id: exerciseId,
+        });
+        if (error) fail('rpc.reveal_exercise_hint', error);
+        return typeof data === 'string' ? data : '';
+      },
+
+      async revealExerciseSolution(exerciseId: string) {
+        const client = getSupabaseClient();
+        const { data, error } = await client.rpc('reveal_exercise_solution', {
+          p_exercise_id: exerciseId,
+        });
+        if (error) fail('rpc.reveal_exercise_solution', error);
+        return typeof data === 'string' ? data : '';
       },
     },
 
@@ -1202,6 +1286,7 @@ export function createSupabaseBackend(): Backend {
             moduleId: row.module_id,
             orderIndex: row.order_index,
           })),
+          freePathIds: [PROGRAMMING_PATH_ID],
         });
         return {
           profile: toProfile(payload.profile),

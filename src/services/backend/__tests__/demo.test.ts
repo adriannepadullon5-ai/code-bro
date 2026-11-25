@@ -444,6 +444,9 @@ describe('demo backend', () => {
     it('awards programming badges from solved programming problems', async () => {
       const backend = makeBackend();
       await signUpFresh(backend, 'programming-badges');
+      for (const language of ['java', 'python', 'css', 'html']) {
+        await backend.content.completeLesson(`les-prog-${language}`);
+      }
 
       const first = await backend.exercises.submitExercise('ex-prog-java-fill', 'int', 0);
       expect(first.passed).toBe(true);

@@ -86,6 +86,10 @@ export interface ExerciseService {
     code: string,
     hintsUsed: number,
   ): Promise<ExerciseResult>;
+  /** Reveals the next programming hint from the server, one at a time. */
+  revealExerciseHint(exerciseId: string): Promise<string>;
+  /** Reveals the static answer key only after the server's failure threshold. */
+  revealExerciseSolution(exerciseId: string): Promise<string>;
 }
 
 export interface ChallengeService {
@@ -150,4 +154,19 @@ export class BackendNotImplementedError extends Error {
     super(`[backend] ${method} is not wired yet.`);
     this.name = 'BackendNotImplementedError';
   }
+}
+
+/** A backend rejection with a stable machine-readable code for the client. */
+export class BackendError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'BackendError';
+  }
+}
+
+export function hasBackendErrorCode(error: unknown, code: string): boolean {
+  return error instanceof BackendError && error.code === code;
 }

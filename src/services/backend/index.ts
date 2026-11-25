@@ -4,7 +4,7 @@ import { createDemoBackend } from './demo';
 import { createSupabaseBackend } from './supabase';
 import type { Backend } from './types';
 
-export { BackendNotImplementedError } from './types';
+export { BackendError, BackendNotImplementedError, hasBackendErrorCode } from './types';
 export type {
   AdminService,
   AuthService,

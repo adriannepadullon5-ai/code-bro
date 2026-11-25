@@ -39,8 +39,16 @@ export default function BootScreen() {
     <Screen edges={[]} style={styles.container}>
       <View style={styles.identity}>
         <BrandMark variant="badge" size={88} />
-        <Wordmark size={36} />
-        <Text variant="bodySmall" color="textSecondary" align="center">
+        <Wordmark size={36} testID="boot-wordmark" />
+        <Text
+          testID="boot-tagline"
+          variant="bodySmall"
+          color="textSecondary"
+          align="center"
+          numberOfLines={0}
+          allowFontScaling
+          maxFontSizeMultiplier={1.3}
+          style={styles.tagline}>
           Learn cybersecurity. Build safer habits.
         </Text>
       </View>
@@ -62,8 +70,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   identity: {
+    width: '100%',
     alignItems: 'center',
     gap: 14,
+  },
+  tagline: {
+    width: '100%',
+    maxWidth: '100%',
   },
   spinner: {
     marginTop: 20,

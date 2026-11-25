@@ -167,6 +167,11 @@ export interface Exercise {
   /** Canonical answer used by static checks and the delayed solution reveal. */
   solution: string;
   hints: string[];
+  /** Programming answers/hints arrive only through guarded reveal RPCs. */
+  hintCount?: number;
+  revealedHintCount?: number;
+  solutionRevealed?: boolean;
+  failedAttempts?: number;
   xpReward: number;
   isCompleted: boolean;
 }

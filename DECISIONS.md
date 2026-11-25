@@ -1556,3 +1556,72 @@ in learner Settings and reused the learner shell. No backend decision changed.
   `git diff --stat`, and `git diff --stat -- supabase/ src/services/backend/`
   (empty). Native-device screenshot capture, EAS build/submit and hosted
   Supabase checks remain **NOT RUN**.
+
+## M16/M17 — Programming panel and guided language unlocks
+
+This supersedes the earlier idea of free practice across all languages. The
+Programming home is now a pick-a-language guide; cybersecurity Learn sequencing
+is deliberately unchanged.
+
+### Product rules
+
+- The Programming tab shows exactly four cards — Java, Python, CSS, HTML — with
+  lesson state and `solved/4` counts. There is no segmented filter and no
+  separate Tutorials/Problems lists on the home screen. Cards are 96dp tall with
+  flexible widths and untruncated text so 360px phones and wide layouts share
+  one component.
+- A language screen always opens with that language's lesson and its
+  `Mark complete (+40 XP)` action. Completing it shows the success state and
+  unlocks only that language's four problems immediately, without leaving the
+  screen. While locked, the Problems section explains the requirement and has a
+  button that scrolls to and focuses the lesson for screen readers.
+- Programming problems always navigate back to the Programming home; the
+  language lesson stays the single entry point. Learn sequencing for every
+  other path is untouched.
+- Counts mean passed/solved only. Visiting a lesson or opening a hint never
+  increases a solved count.
+- Exercise behaviour is unchanged: one hint at a time, a `+20` no-hint bonus,
+  a solution after three failed checks, static pattern checks only, and no
+  execution of learner code.
+
+### Ownership and gates
+
+- A programming lesson is always unlocked on both client and server
+  (`freePathIds: ['path-programming']` in progression, and the `path/module/
+  lesson_unlocked` functions exempt `path-programming` in SQL).
+- Exercise-to-lesson mapping is by module (`ex-prog-<language>-*` belongs to
+  `mod-prog-<language>` and `les-prog-<language>`). SQL derives the language from
+  the exercise id prefix; the client helper also accepts the exercise language
+  or module id for fixtures.
+- `PROGRAMMING_LESSON_REQUIRED` (SQLSTATE `PGR01`) is returned by submit, hint
+  and solution RPCs until that language's lesson is complete. The client maps it
+  to a visible "finish the lesson" message. `PROGRAMMING_SOLUTION_NOT_READY`
+  (SQLSTATE `PGR02`) keeps early solution requests closed.
+- Hint counts and failed attempts are server-owned for programming. A client
+  cannot send `hintsUsed: 0` to claim the no-hint bonus it did not earn.
+- Programming hints and answers are absent from `public.exercise_catalog`;
+  authenticated users no longer select from `public.exercises` directly and
+  reach answers only through `reveal_exercise_hint(text)` /
+  `reveal_exercise_solution(text)`. Anon execute grants on recreated functions
+  are revoked again after the migration.
+- Offline queue drops permanent `PROGRAMMING_LESSON_REQUIRED` writes instead of
+  retrying them forever; transient failures stay queued.
+
+### Migrations
+
+- `m16_programming.sql` was wrapped in a single `begin; … commit;` so the SQL
+  harness accepts it. `m17_programming_unlock.sql` adds the gates, guarded
+  reveals and catalog view in one idempotent transaction; it never updates or
+  deletes user rows, so solved submissions and XP are preserved. The final state
+  is mirrored in `supabase/schema.sql`, and SQL tests run the migrations twice
+  to prove idempotency.
+- Setup order is m16 then m17; see `docs/PROGRAMMING_SETUP.md`.
+
+### Verification
+
+Code-level checks actually run on this working tree: `npm run typecheck` (exit
+0), `npx expo lint` (exit 0), `npm test -- --runInBand` (exit 0; 79 suites /
+492 tests), `git diff --check` (exit 0) and
+`bash supabase/tests/run-sql-tests.sh` (exit 0; `TOTAL_FAILURES=0`,
+`ALL_CHECKS_PASSED`). Emulator/device runs, screenshots, live hosted Supabase
+checks, commit and push are **NOT RUN**.

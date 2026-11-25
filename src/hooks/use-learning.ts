@@ -3,9 +3,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { refreshProgressAfterMutation } from '@/hooks/use-progress';
 import { getBackend } from '@/services/backend';
-import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
+import { dismissWrite, enqueueWrite, isPermanentWriteFailure } from '@/lib/offline-queue';
 import { PROGRAMMING_PATH_ID } from '@/lib/programming';
-import { learningKeys } from '@/lib/query-keys';
+import { exerciseKeys, learningKeys } from '@/lib/query-keys';
 import type { Exercise, LearningModule, LearningPath, Lesson, Quiz } from '@/types';
 
 export { learningKeys };
@@ -120,14 +120,21 @@ export function useCompleteLesson() {
       try {
         return await getBackend().content.completeLesson(lessonId);
       } catch (error) {
-        // Offline: queue the progress write and let the sync replay it. The
-        // backend treats completions idempotently, so a retry cannot double-award.
-        await enqueueWrite({ id: `lesson:${lessonId}`, kind: 'lesson', lessonId });
+        if (!isPermanentWriteFailure(error)) {
+          // Offline: queue the progress write and let the sync replay it. The
+          // backend treats completions idempotently, so a retry cannot double-award.
+          await enqueueWrite({ id: `lesson:${lessonId}`, kind: 'lesson', lessonId });
+        }
         throw error;
       }
     },
     onSuccess: async (_result, variables) => {
       await dismissWrite(`lesson:${variables}`);
+      // Completing a programming lesson unlocks that language's problems on
+      // every screen without a reload. Learn sequencing stays unchanged.
+      await queryClient.invalidateQueries({ queryKey: learningKeys.programming() });
+      await queryClient.invalidateQueries({ queryKey: learningKeys.lesson(variables) });
+      await queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
       await refreshProgressAfterMutation(queryClient);
     },
   });

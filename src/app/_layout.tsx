@@ -233,6 +233,7 @@ function RootNavigator() {
       <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
       <Stack.Screen name="admin" />
       <Stack.Screen name="module/[moduleId]" />
+      <Stack.Screen name="programming/[language]" />
       <Stack.Screen name="lesson/[lessonId]" />
       <Stack.Screen name="exercise/[exerciseId]" />
       <Stack.Screen name="challenge/[challengeId]" />

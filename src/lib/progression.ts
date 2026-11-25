@@ -6,6 +6,8 @@ export type ProgressionContent = {
   paths: ProgressionPath[];
   modules: ProgressionModule[];
   lessons: ProgressionLesson[];
+  /** Free-practice paths bypass the sequential Learn gates. */
+  freePathIds?: readonly string[];
 };
 
 /**
@@ -13,10 +15,15 @@ export type ProgressionContent = {
  * - lessons unlock in order inside a module
  * - modules unlock in order inside a path
  * - a path unlocks when the previous path is fully complete
+ * - explicitly free paths (Programming) bypass those gates without changing Learn
  */
 export function createProgression(content: ProgressionContent) {
   const byOrder = <T extends { orderIndex: number }>(items: T[]) =>
     [...items].sort((a, b) => a.orderIndex - b.orderIndex);
+
+  function isFreePath(pathId: string): boolean {
+    return content.freePathIds?.includes(pathId) ?? false;
+  }
 
   function moduleCompleted(moduleId: string, completedLessons: readonly string[]): boolean {
     const lessons = content.lessons.filter((lesson) => lesson.moduleId === moduleId);
@@ -32,6 +39,7 @@ export function createProgression(content: ProgressionContent) {
   }
 
   function pathUnlocked(pathId: string, completedLessons: readonly string[]): boolean {
+    if (isFreePath(pathId)) return true;
     const ordered = byOrder(content.paths);
     const index = ordered.findIndex((path) => path.id === pathId);
     if (index <= 0) return true;
@@ -41,6 +49,7 @@ export function createProgression(content: ProgressionContent) {
   function moduleUnlocked(moduleId: string, completedLessons: readonly string[]): boolean {
     const module = content.modules.find((entry) => entry.id === moduleId);
     if (!module) return false;
+    if (isFreePath(module.pathId)) return true;
     if (!pathUnlocked(module.pathId, completedLessons)) return false;
 
     const siblings = byOrder(
@@ -54,6 +63,8 @@ export function createProgression(content: ProgressionContent) {
   function lessonUnlocked(lessonId: string, completedLessons: readonly string[]): boolean {
     const lesson = content.lessons.find((entry) => entry.id === lessonId);
     if (!lesson) return false;
+    const module = content.modules.find((entry) => entry.id === lesson.moduleId);
+    if (module && isFreePath(module.pathId)) return true;
     if (!moduleUnlocked(lesson.moduleId, completedLessons)) return false;
 
     const siblings = byOrder(

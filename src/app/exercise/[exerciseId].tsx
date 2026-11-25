@@ -38,10 +38,23 @@ import {
   Tag,
   Text,
 } from '@/components/ui';
-import { useExercise, useSubmitExercise } from '@/hooks/use-exercise';
+import {
+  useExercise,
+  useRevealExerciseHint,
+  useRevealExerciseSolution,
+  useSubmitExercise,
+} from '@/hooks/use-exercise';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
 import { HINT_FREE_BONUS_XP } from '@/lib/exercise-runner';
-import { EXERCISE_KIND_LABELS, isProgrammingExerciseId } from '@/lib/programming';
+import {
+  EXERCISE_KIND_LABELS,
+  isProgrammingExerciseId,
+  languageFromExercise,
+  PROGRAMMING_LESSON_REQUIRED_CODE,
+  PROGRAMMING_SOLUTION_NOT_READY_CODE,
+  programmingLockedMessage,
+} from '@/lib/programming';
+import { hasBackendErrorCode } from '@/services/backend';
 import { useTheme } from '@/theme';
 import type { Exercise, ExerciseResult } from '@/types';
 
@@ -53,13 +66,17 @@ export default function ExerciseScreen() {
   const exercise = exerciseQuery.data ?? null;
 
   const leave = useCallback(() => {
+    // Programming problems always return to the Programming home so the
+    // language lesson stays the single entry point.
+    if (isProgrammingExerciseId(exerciseId)) {
+      router.replace('/(tabs)/programming');
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
-    router.replace(
-      isProgrammingExerciseId(exerciseId) ? '/(tabs)/programming' : '/(tabs)/learn',
-    );
+    router.replace('/(tabs)/learn');
   }, [exerciseId, router]);
 
   if (exerciseQuery.isPending) {
@@ -94,17 +111,29 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
   const isFocused = useIsFocused();
   const { colors, typography } = useTheme();
   const submit = useSubmitExercise();
+  const revealHint = useRevealExerciseHint();
+  const revealSolution = useRevealExerciseSolution();
 
+  const isProgramming = isProgrammingExerciseId(exercise.id);
+  const language = languageFromExercise(exercise);
   const isFillBlank = exercise.kind === 'fill-in-the-blank';
   const isArrange = exercise.kind === 'arrange-code';
   const initialCode = isFillBlank || isArrange ? '' : exercise.starterCode;
 
   const [code, setCode] = useState(initialCode);
   const [orderedIndices, setOrderedIndices] = useState<number[]>([]);
-  const [revealedHints, setRevealedHints] = useState(0);
+  // Programming reveal state is owned by the server: its answers/hints are not
+  // in the catalog, and the client cannot grant itself the no-hint bonus.
+  const [revealedHints, setRevealedHints] = useState(exercise.revealedHintCount ?? 0);
+  const [revealedHintTexts, setRevealedHintTexts] = useState<string[]>([]);
+  const [solutionText, setSolutionText] = useState(exercise.solution ?? '');
   const [result, setResult] = useState<ExerciseResult | null>(null);
-  const [failedAttempts, setFailedAttempts] = useState(0);
-  const [solutionShown, setSolutionShown] = useState(false);
+  const [failedAttempts, setFailedAttempts] = useState(exercise.failedAttempts ?? 0);
+  // A saved reveal is shown as a button: programming answer text is not in the
+  // catalog, so the server RPC has to supply it again on this device.
+  const [solutionShown, setSolutionShown] = useState(exercise.solutionRevealed === true);
+  const [locked, setLocked] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
   const [practicing, setPracticing] = useState(!exercise.isCompleted);
 
   const availableLines = useMemo(
@@ -116,19 +145,22 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
   const passed = result?.passed === true || completed;
   const dirty = code !== initialCode;
   const lineCount = useMemo(() => Math.max(1, code.split('\n').length), [code]);
-  const canShowSolution = failedAttempts >= 3 && !passed && Boolean(exercise.solution);
-  const backLabel = isProgrammingExerciseId(exercise.id) ? 'Programming' : 'Module';
+  const canShowSolution =
+    failedAttempts >= 3 && !passed && !solutionShown && (isProgramming || Boolean(exercise.solution));
+  const backLabel = isProgramming ? 'Programming' : 'Module';
 
   const leave = useCallback(() => {
     Keyboard.dismiss();
+    if (isProgramming) {
+      router.replace('/(tabs)/programming');
+      return;
+    }
     if (router.canGoBack()) {
       router.back();
       return;
     }
-    router.replace(
-      isProgrammingExerciseId(exercise.id) ? '/(tabs)/programming' : '/(tabs)/learn',
-    );
-  }, [exercise.id, router]);
+    router.replace('/(tabs)/learn');
+  }, [isProgramming, router]);
 
   const handleBack = useCallback(() => {
     if (!dirty || passed || Platform.OS === 'web') {
@@ -148,11 +180,54 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
     setCode(initialCode);
     setOrderedIndices([]);
     setResult(null);
-    setFailedAttempts(0);
-    setSolutionShown(false);
+    setLocked(false);
+    setRevealError(null);
+    if (!isProgramming) {
+      setFailedAttempts(0);
+      setSolutionShown(false);
+      setRevealedHints(0);
+    }
     setPracticing(true);
     Keyboard.dismiss();
-  }, [initialCode]);
+  }, [initialCode, isProgramming]);
+
+  /** The server decides when a reveal is allowed; the client only shows it. */
+  const reportRevealError = useCallback((error: unknown) => {
+    if (hasBackendErrorCode(error, PROGRAMMING_LESSON_REQUIRED_CODE)) {
+      setLocked(true);
+      setRevealError(null);
+      return;
+    }
+    if (hasBackendErrorCode(error, PROGRAMMING_SOLUTION_NOT_READY_CODE)) {
+      setRevealError('Check your answer three times before revealing the solution.');
+      return;
+    }
+    setRevealError("Couldn't reveal that right now. Check your connection and try again.");
+  }, []);
+
+  const handleRevealHint = useCallback(async () => {
+    if (revealHint.isPending) return;
+    setRevealError(null);
+    try {
+      const hint = await revealHint.mutateAsync(exercise.id);
+      setRevealedHintTexts((current) => [...current, hint]);
+      setRevealedHints((count) => count + 1);
+    } catch (error) {
+      reportRevealError(error);
+    }
+  }, [exercise.id, revealHint, reportRevealError]);
+
+  const handleRevealSolution = useCallback(async () => {
+    if (revealSolution.isPending) return;
+    setRevealError(null);
+    try {
+      const answer = await revealSolution.mutateAsync(exercise.id);
+      setSolutionText(answer);
+      setSolutionShown(true);
+    } catch (error) {
+      reportRevealError(error);
+    }
+  }, [exercise.id, reportRevealError, revealSolution]);
 
   const handleRun = useCallback(async () => {
     if (submit.isPending) return;
@@ -170,7 +245,9 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
       } else {
         setFailedAttempts((count) => count + 1);
       }
-    } catch {
+    } catch (error) {
+      // A locked problem is never queued or retried; show the lesson path instead.
+      if (hasBackendErrorCode(error, PROGRAMMING_LESSON_REQUIRED_CODE)) setLocked(true);
       // The mutation error state keeps the learner on the editor with their answer.
     }
   }, [code, exercise.id, revealedHints, submit]);
@@ -202,8 +279,9 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
     clearFeedback();
   }, [availableLines, clearFeedback, orderedIndices]);
 
-  const hints = exercise.hints ?? [];
-  const hasMoreHints = revealedHints < hints.length;
+  const hintTotal = exercise.hintCount ?? (exercise.hints ?? []).length;
+  const hints = isProgramming ? revealedHintTexts : (exercise.hints ?? []).slice(0, revealedHints);
+  const hasMoreHints = revealedHints < hintTotal;
   const isSuccess = result?.passed === true;
   const isFailure = result !== null && !result.passed;
   const bonus = result && result.xpAwarded > exercise.xpReward
@@ -264,7 +342,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
             </Card>
           ) : null}
 
-          {hints.length > 0 ? (
+          {hintTotal > 0 || revealedHints > 0 ? (
             <Card tone="surface" padded style={styles.hintsCard}>
               <View style={styles.cardHead}>
                 <View style={[styles.iconCircle, { backgroundColor: colors.warningSoft }]}>
@@ -273,12 +351,12 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 <View style={styles.cardHeadCopy}>
                   <Text variant="title">Need a hint?</Text>
                   <Text variant="caption" color="textSecondary">
-                    {revealedHints} of {hints.length} shown · solve with none for +{HINT_FREE_BONUS_XP} XP
+                    {`${revealedHints} of ${hintTotal} shown · solve with none for +${HINT_FREE_BONUS_XP} XP`}
                   </Text>
                 </View>
               </View>
 
-              {hints.slice(0, revealedHints).map((hint, index) => (
+              {hints.map((hint, index) => (
                 <View key={`${exercise.id}-hint-${index}`} style={styles.hintRow}>
                   <Text variant="label" color="textSecondary">
                     {index + 1}
@@ -296,7 +374,15 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                   size="sm"
                   fullWidth={false}
                   icon={<Lightbulb size={16} color={colors.textPrimary} strokeWidth={1.8} />}
-                  onPress={() => setRevealedHints((count) => count + 1)}
+                  loading={isProgramming && revealHint.isPending}
+                  testID="exercise-reveal-hint"
+                  onPress={() => {
+                    if (isProgramming) {
+                      void handleRevealHint();
+                      return;
+                    }
+                    setRevealedHints((count) => count + 1);
+                  }}
                 />
               ) : null}
             </Card>
@@ -477,16 +563,35 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
             </Card>
           ) : null}
 
-          {canShowSolution && !solutionShown ? (
+          {canShowSolution ? (
             <Button
               title="Show solution"
               variant="outline"
-              onPress={() => setSolutionShown(true)}
+              loading={isProgramming && revealSolution.isPending}
+              onPress={() => {
+                if (isProgramming) {
+                  void handleRevealSolution();
+                  return;
+                }
+                setSolutionShown(true);
+              }}
               testID="exercise-show-solution"
             />
           ) : null}
 
-          {solutionShown ? (
+          {solutionShown && !solutionText && isProgramming ? (
+            <Button
+              title="Show revealed solution"
+              variant="outline"
+              loading={revealSolution.isPending}
+              onPress={() => {
+                void handleRevealSolution();
+              }}
+              testID="exercise-show-saved-solution"
+            />
+          ) : null}
+
+          {solutionShown && solutionText ? (
             <Card
               tone="secondary"
               padded
@@ -496,7 +601,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 STATIC ANSWER KEY
               </Text>
               <Text variant="monoSm" style={{ color: colors.code.text }}>
-                {exercise.solution}
+                {solutionText}
               </Text>
               <Text variant="caption" color="textSecondary">
                 Use it to understand the pattern, then try again from scratch.
@@ -545,7 +650,52 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
 
           {isSuccess && result ? <LevelUpBanner award={result} testID="exercise-level-up" /> : null}
 
-          {submit.isError ? (
+          {locked ? (
+            <Card
+              tone="surface"
+              padded
+              style={[
+                styles.resultCard,
+                { backgroundColor: colors.warningSoft, borderColor: colors.warning },
+              ]}
+              testID="exercise-locked">
+              <Text variant="title" style={{ color: colors.warning }}>
+                Finish the lesson first
+              </Text>
+              <Text variant="bodySmall" color="textSecondary">
+                {programmingLockedMessage(language)}
+              </Text>
+              <Button
+                title="Back to lesson"
+                variant="outline"
+                size="md"
+                fullWidth={false}
+                onPress={() => {
+                  router.replace(
+                    language ? `/programming/${language}` : '/(tabs)/programming',
+                  );
+                }}
+                testID="exercise-back-to-lesson"
+              />
+            </Card>
+          ) : null}
+
+          {revealError ? (
+            <Card
+              tone="surface"
+              padded
+              style={[
+                styles.resultCard,
+                { backgroundColor: colors.dangerSoft, borderColor: colors.danger },
+              ]}
+              testID="exercise-reveal-error">
+              <Text variant="bodySmall" color="danger">
+                {revealError}
+              </Text>
+            </Card>
+          ) : null}
+
+          {submit.isError && !locked ? (
             <Card
               tone="surface"
               padded
@@ -563,7 +713,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
             {passed ? (
               <>
                 <Button
-                  title={isProgrammingExerciseId(exercise.id) ? 'Back to programming' : 'Back to module'}
+                  title={isProgramming ? 'Back to programming' : 'Back to module'}
                   onPress={leave}
                   icon={<Check size={18} color={colors.onPrimary} strokeWidth={2.2} />}
                 />

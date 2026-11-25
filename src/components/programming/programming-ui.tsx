@@ -18,7 +18,10 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AnimatedPressable } from '@/components/motion/animated-pressable';
 import { useAmbientMotion } from '@/components/motion/use-ambient-motion';
 import { Button, Card, ProgressBar, Tag, Text } from '@/components/ui';
-import { EXERCISE_KIND_LABELS } from '@/lib/programming';
+import {
+  EXERCISE_KIND_LABELS,
+  type ProgrammingLanguageOverview,
+} from '@/lib/programming';
 import { useTheme, type Palette } from '@/theme';
 import type { Exercise, ExerciseKind, Lesson } from '@/types';
 
@@ -97,11 +100,6 @@ export function languageFromModuleId(moduleId: string): ProgrammingLanguage | nu
 
 export function languageLabel(language: ProgrammingLanguage): string {
   return LANGUAGE_LABELS[language];
-}
-
-/** Tutorials become a 2x2 grid below this width and a single row above it. */
-export function isWideProgrammingLayout(width: number): boolean {
-  return width >= 768;
 }
 
 export function buildFilterCounts(exercises: readonly Exercise[]): Record<LanguageFilter, string> {
@@ -214,6 +212,7 @@ function Stagger({ index, children }: { index: number; children: ReactNode }) {
   const { reduceMotion } = useAmbientMotion();
   return (
     <Animated.View
+      style={styles.stagger}
       entering={reduceMotion ? undefined : FadeInDown.delay(Math.min(index, 12) * 45).duration(220)}>
       {children}
     </Animated.View>
@@ -313,6 +312,66 @@ export function ProgrammingLanguageTile({
   );
 }
 
+/** One card per language. Counts are solved/total; visits never count as solved. */
+export function ProgrammingLanguageCard({
+  entry,
+  index,
+  onPress,
+}: {
+  entry: ProgrammingLanguageOverview;
+  index: number;
+  onPress: () => void;
+}) {
+  const { colors, radii } = useTheme();
+  const progress = entry.total > 0 ? entry.solved / entry.total : 0;
+  const lessonLabel =
+    entry.lessonState === 'completed'
+      ? 'Lesson complete'
+      : entry.lessonState === 'inProgress'
+        ? 'Lesson in progress'
+        : 'Lesson ready';
+
+  return (
+    <Stagger index={index}>
+      <AnimatedPressable
+        testID={`programming-language-card-${entry.language}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${entry.label}, ${lessonLabel}, ${entry.solved} of ${entry.total} problems solved`}
+        accessibilityHint="Open the guided lesson and problems"
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.languageCard,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            borderRadius: radii.xl,
+            opacity: pressed ? 0.9 : 1,
+          },
+        ]}>
+        <View style={styles.languageTop}>
+          <ProgrammingLanguageTile language={entry.language} />
+          <View style={styles.languageCopy}>
+            <Text testID={`programming-language-title-${entry.language}`} variant="title">
+              {entry.label}
+            </Text>
+            <Text variant="caption" color="textSecondary">
+              {lessonLabel}
+            </Text>
+          </View>
+          <ChevronRight size={20} color={colors.textSecondary} strokeWidth={2} />
+        </View>
+        <Text testID={`programming-language-count-${entry.language}`} variant="bodySmallMedium">
+          {`${entry.solved}/${entry.total} solved`}
+        </Text>
+        <ProgressBar
+          value={progress}
+          accessibilityLabel={`${entry.label} problems solved: ${entry.solved} of ${entry.total}`}
+        />
+      </AnimatedPressable>
+    </Stagger>
+  );
+}
+
 export function ProgrammingHeroCard({
   problemsDone,
   problemsTotal,
@@ -401,13 +460,11 @@ export function ProgrammingHeroCard({
 export function ProgrammingTutorialCard({
   lesson,
   status,
-  wide,
   index,
   onPress,
 }: {
   lesson: Lesson;
   status: ProgrammingTutorialStatus;
-  wide: boolean;
   index: number;
   onPress: () => void;
 }) {
@@ -429,14 +486,13 @@ export function ProgrammingTutorialCard({
             borderColor: colors.border,
             borderRadius: radii.xl,
             opacity: pressed ? 0.9 : 1,
-            width: wide ? undefined : '48%',
           },
         ]}>
         <View style={styles.tutorialTop}>
           {language ? <ProgrammingLanguageTile language={language} /> : null}
           <ProgrammingStateBadge status={status} testID={`tutorial-status-${lesson.id}`} />
         </View>
-        <Text variant="title" numberOfLines={2}>
+        <Text testID={`tutorial-title-${lesson.id}`} variant="title" numberOfLines={2}>
           {lesson.title}
         </Text>
         <Text variant="caption" color="textSecondary" numberOfLines={2}>
@@ -515,6 +571,17 @@ export function ProgrammingProblemCard({
 }
 
 const styles = StyleSheet.create({
+  stagger: { width: '100%' },
+  languageCard: {
+    width: '100%',
+    borderWidth: 1,
+    padding: 16,
+    gap: 12,
+    minHeight: 96,
+    minWidth: 0,
+  },
+  languageTop: { flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0 },
+  languageCopy: { flex: 1, minWidth: 0, gap: 2 },
   heroCard: { gap: 12 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   heroIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -551,10 +618,10 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   tutorialCard: {
+    width: '100%',
     borderWidth: 1,
     padding: 14,
     gap: 8,
-    flexGrow: 1,
     minWidth: 0,
   },
   tutorialTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },

@@ -196,7 +196,7 @@ check baseline 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/s
 supabase_grants baseline
 check baseline 'schema.sql (baseline)' load_git_file "$BASE_REF" supabase/schema.sql
 check baseline 'seed.sql (baseline)' load_git_file "$BASE_REF" supabase/seed.sql
-for migration in m9_admin.sql m11_progress.sql m12_challenge_types.sql m13_anon_lockdown.sql m14_user_deletion.sql m15_leaderboard.sql; do
+for migration in m9_admin.sql m11_progress.sql m12_challenge_types.sql m13_anon_lockdown.sql m14_user_deletion.sql m15_leaderboard.sql m16_programming.sql m17_programming_unlock.sql; do
   for pass in 1 2; do
     check baseline "$migration pass $pass" load_local_file "supabase/migrations/$migration"
   done
@@ -207,7 +207,7 @@ check fresh 'stubs.sql' load_local_file supabase/tests/stubs.sql
 supabase_grants fresh
 check fresh 'schema.sql' load_local_file supabase/schema.sql
 check fresh 'seed.sql' load_local_file supabase/seed.sql
-for migration in m12_challenge_types.sql m13_anon_lockdown.sql m14_user_deletion.sql m15_leaderboard.sql; do
+for migration in m12_challenge_types.sql m13_anon_lockdown.sql m14_user_deletion.sql m15_leaderboard.sql m16_programming.sql m17_programming_unlock.sql; do
   for pass in 1 2; do
     check fresh "$migration pass $pass" load_local_file "supabase/migrations/$migration"
   done
@@ -271,6 +271,7 @@ check userdata 'm12_challenge_types.sql pass 1' load_local_file supabase/migrati
 check userdata 'm13_anon_lockdown.sql pass 1' load_local_file supabase/migrations/m13_anon_lockdown.sql
 check userdata 'm14_user_deletion.sql pass 1' load_local_file supabase/migrations/m14_user_deletion.sql
 check userdata 'm15_leaderboard.sql pass 1' load_local_file supabase/migrations/m15_leaderboard.sql
+check userdata 'm17_programming_unlock.sql pass 1' load_local_file supabase/migrations/m17_programming_unlock.sql
 STATE_AFTER_FIRST=$(sql_scalar userdata "$STATE_SQL")
 printf 'STATE_AFTER_FIRST  %s\n' "$STATE_AFTER_FIRST"
 check userdata 'm11_progress.sql pass 2' load_local_file supabase/migrations/m11_progress.sql
@@ -278,6 +279,7 @@ check userdata 'm12_challenge_types.sql pass 2' load_local_file supabase/migrati
 check userdata 'm13_anon_lockdown.sql pass 2' load_local_file supabase/migrations/m13_anon_lockdown.sql
 check userdata 'm14_user_deletion.sql pass 2' load_local_file supabase/migrations/m14_user_deletion.sql
 check userdata 'm15_leaderboard.sql pass 2' load_local_file supabase/migrations/m15_leaderboard.sql
+check userdata 'm17_programming_unlock.sql pass 2' load_local_file supabase/migrations/m17_programming_unlock.sql
 USER_AFTER=$(sql_scalar userdata "$USERDATA_SQL")
 STATE_AFTER_SECOND=$(sql_scalar userdata "$STATE_SQL")
 printf 'STATE_AFTER_SECOND %s\n' "$STATE_AFTER_SECOND"
@@ -309,6 +311,10 @@ session_check m14_user_deletion.sql session || true
 session_check m14_user_deletion.sql session || true
 session_check m15_leaderboard.sql session || true
 session_check m15_leaderboard.sql session || true
+session_check m16_programming.sql session || true
+session_check m16_programming.sql session || true
+session_check m17_programming_unlock.sql session || true
+session_check m17_programming_unlock.sql session || true
 
 echo '--- ROLLBACK: a failure mid-migration leaves no partial changes ---'
 check rollback 'stubs.sql (baseline)' load_git_file "$BASE_REF" supabase/tests/stubs.sql
@@ -329,6 +335,7 @@ SUITES=(
   quiz_expiry.sql
   progress.sql
   exercise_submission.sql
+  programming_unlock.sql
   quiz_xp_idempotency.sql
   check_quiz_answer.sql
   admin_suite.sql

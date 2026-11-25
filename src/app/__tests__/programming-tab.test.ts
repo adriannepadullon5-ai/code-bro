@@ -23,13 +23,19 @@ describe('programming tab wiring', () => {
     });
   });
 
-  it('renders every programming tutorial and problem from the shared catalog', () => {
+  it('shows exactly four guided language cards from the shared catalog', () => {
     const panel = source('src/app/(tabs)/programming.tsx');
     expect(panel).toContain('useProgrammingCatalog()');
-    expect(panel).toContain('router.push(`/lesson/${lesson.id}`)');
-    expect(panel).toContain('router.push(`/exercise/${exercise.id}`)');
-    expect(panel).toContain('programming-filter');
-    expect(panel).toContain('EXERCISE_KIND_LABELS[exercise.kind]');
+    expect(panel).toContain('buildProgrammingOverview(');
+    expect(panel).toContain('overview.languages.map((entry, index)');
+    expect(panel).toContain('<ProgrammingLanguageCard');
+    expect(panel).toContain('router.push(`/programming/${entry.language}`)');
+    // No filter and no separate tutorial/problem lists on the home screen.
+    expect(panel).not.toContain('SegmentedControl');
+    expect(panel).not.toContain('programming-filter');
+    expect(panel).not.toContain('ProgrammingTutorialCard');
+    expect(panel).not.toContain('ProgrammingProblemCard');
+    expect(panel).not.toContain('EXERCISE_KIND_LABELS');
   });
 
   it('uses a code header icon and a centred, capped content column', () => {
@@ -38,18 +44,23 @@ describe('programming tab wiring', () => {
     expect(panel).toContain('CodeXml');
     expect(panel).not.toContain('ShieldCheck');
     expect(panel).toContain('maxWidth: CONTENT_MAX_WIDTH');
-    expect(panel).toContain('alignSelf: \'center\'');
+    expect(panel).toContain("alignSelf: 'center'");
     expect(panel).toContain('paddingHorizontal: spacing.xl');
   });
 
-  it('wires filter counts, grouped problems and offline-aware states', () => {
+  it('keeps offline-aware loading, error and refresh states', () => {
     const panel = source('src/app/(tabs)/programming.tsx');
 
-    expect(panel).toContain('buildFilterOptions(exercises)');
-    expect(panel).toContain('buildLanguageGroups(exercises)');
     expect(panel).toContain('useNetworkState()');
     expect(panel).toContain('LoadingState');
     expect(panel).toContain('ErrorState');
+    expect(panel).toContain('RefreshControl');
+  });
+
+  it('registers the guided language route in the root stack', () => {
+    expect(source('src/app/_layout.tsx')).toContain(
+      '<Stack.Screen name="programming/[language]" />',
+    );
   });
 
   it('keeps the programming path out of Learn so the content is not duplicated', () => {

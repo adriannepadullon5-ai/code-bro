@@ -2,57 +2,38 @@ import { useNetworkState } from 'expo-network';
 import { useRouter } from 'expo-router';
 import { CodeXml } from 'lucide-react-native';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useNavChrome } from '@/components/navigation/nav-chrome-context';
 import {
-  buildFilterOptions,
-  buildLanguageGroups,
-  getExerciseStatus,
-  getTutorialStatus,
-  isWideProgrammingLayout,
   mergeVisitedIds,
-  ProgrammingHeroCard,
-  ProgrammingProblemCard,
-  ProgrammingTutorialCard,
-  type LanguageFilter,
+  ProgrammingLanguageCard,
 } from '@/components/programming/programming-ui';
 import {
-  EmptyState,
   ErrorState,
   LoadingState,
   Screen,
   ScreenHeader,
-  SectionHeading,
-  SegmentedControl,
   Text,
 } from '@/components/ui';
 import { useProgrammingCatalog } from '@/hooks/use-learning';
 import { readOffline, writeOffline } from '@/lib/offline-cache';
-import { EXERCISE_KIND_LABELS } from '@/lib/programming';
+import { buildProgrammingOverview } from '@/lib/programming';
 import { radii, sizes, spacing, useTheme } from '@/theme';
 
 const CONTENT_MAX_WIDTH = 1120;
 
 /**
- * The Programming panel is the single learner surface for every programming
- * tutorial and problem. It reads the same backend data as Learn, but Learn
- * hides the programming path so the two tabs never duplicate the content.
+ * The Programming tab is a guided language picker. Each language owns one
+ * lesson and four problems; the problem list lives on that language's screen
+ * after its lesson is complete.
  */
 export default function ProgrammingScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { width } = useWindowDimensions();
   const navChrome = useNavChrome();
   const network = useNetworkState();
   const catalog = useProgrammingCatalog();
-  const [filter, setFilter] = useState<LanguageFilter>('all');
   const [visitedIds, setVisitedIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -74,50 +55,15 @@ export default function ProgrammingScreen() {
   };
 
   const offline = network.isConnected === false;
-  const isWide = isWideProgrammingLayout(width);
-
-  const modules = useMemo(() => catalog.data?.modules ?? [], [catalog.data?.modules]);
-  const lessons = catalog.data?.lessons ?? [];
-  const exercises = useMemo(() => catalog.data?.exercises ?? [], [catalog.data?.exercises]);
-
-  const moduleById = useMemo(
-    () => new Map(modules.map((module) => [module.id, module])),
-    [modules],
-  );
-  const filterOptions = useMemo(() => buildFilterOptions(exercises), [exercises]);
-  const visibleProblems = useMemo(
+  const overview = useMemo(
     () =>
-      filter === 'all' ? exercises : exercises.filter((exercise) => exercise.language === filter),
-    [exercises, filter],
+      buildProgrammingOverview(
+        catalog.data?.exercises ?? [],
+        catalog.data?.lessons ?? [],
+        visitedIds,
+      ),
+    [catalog.data, visitedIds],
   );
-  const languageGroups = useMemo(
-    () => (filter === 'all' ? buildLanguageGroups(exercises) : []),
-    [exercises, filter],
-  );
-
-  const tutorialsDone = lessons.filter((lesson) => lesson.isCompleted).length;
-  const problemsDone = exercises.filter((exercise) => exercise.isCompleted).length;
-
-  const nextLesson = lessons.find((lesson) => !lesson.isCompleted && !lesson.isLocked);
-  const nextExercise = exercises.find((exercise) => !exercise.isCompleted);
-  const continueHint = nextLesson
-    ? `Continue with ${nextLesson.title}`
-    : nextExercise
-      ? `Continue with ${nextExercise.title}`
-      : 'Review a tutorial or problem you already finished';
-
-  const continueLab = () => {
-    if (nextLesson) {
-      router.push(`/lesson/${nextLesson.id}`);
-      return;
-    }
-    if (nextExercise) {
-      router.push(`/exercise/${nextExercise.id}`);
-      return;
-    }
-    if (lessons[0]) router.push(`/lesson/${lessons[0].id}`);
-    else if (exercises[0]) router.push(`/exercise/${exercises[0].id}`);
-  };
 
   const header = (
     <View style={styles.headerWrap}>
@@ -176,23 +122,6 @@ export default function ProgrammingScreen() {
     );
   }
 
-  const renderProblem = (exercise: (typeof exercises)[number], index: number) => (
-    <ProgrammingProblemCard
-      key={exercise.id}
-      exercise={exercise}
-      status={getExerciseStatus(exercise, {
-        locked: moduleById.get(exercise.moduleId)?.isLocked,
-        attempted: visitedIds.includes(exercise.id),
-      })}
-      kindLabel={EXERCISE_KIND_LABELS[exercise.kind]}
-      index={index}
-      onPress={() => {
-        markVisited(exercise.id);
-        router.push(`/exercise/${exercise.id}`);
-      }}
-    />
-  );
-
   return (
     <Screen edges={['top', 'left', 'right']} wide>
       {header}
@@ -212,67 +141,30 @@ export default function ProgrammingScreen() {
         }>
         {offline ? <OfflineNotice saved /> : null}
 
-        <ProgrammingHeroCard
-          problemsDone={problemsDone}
-          problemsTotal={exercises.length}
-          tutorialsDone={tutorialsDone}
-          tutorialsTotal={lessons.length}
-          continueHint={continueHint}
-          onContinue={continueLab}
-        />
+        <View style={styles.intro}>
+          <Text variant="h1">Learn to code</Text>
+          <Text variant="body" color="textSecondary">
+            Pick a language. Finish its short lesson to unlock four hands-on problems. Answers are
+            checked by safe patterns — no code you write is ever executed.
+          </Text>
+          <Text testID="programming-total" variant="captionMedium" color="brandPrimary">
+            {`${overview.solved}/${overview.total} problems solved · ${overview.lessonsCompleted}/4 lessons complete`}
+          </Text>
+        </View>
 
-        <SectionHeading title="Tutorials" />
-        {lessons.length === 0 ? (
-          <EmptyState
-            mascotLine="No tutorials are published yet."
-            title="Nothing to read yet"
-            description="Pull to refresh when new lessons are ready."
-          />
-        ) : (
-          <View style={styles.tutorialGrid}>
-            {lessons.map((lesson, index) => (
-              <ProgrammingTutorialCard
-                key={lesson.id}
-                lesson={lesson}
-                status={getTutorialStatus(lesson, { attempted: visitedIds.includes(lesson.id) })}
-                wide={isWide}
-                index={index}
-                onPress={() => {
-                  markVisited(lesson.id);
-                  router.push(`/lesson/${lesson.id}`);
-                }}
-              />
-            ))}
-          </View>
-        )}
-
-        <SectionHeading title="Problems" />
-        <SegmentedControl<LanguageFilter>
-          options={filterOptions}
-          value={filter}
-          onChange={setFilter}
-          accessibilityLabel="Filter programming problems by language"
-          testID="programming-filter"
-          scrollable
-          minHeight={48}
-        />
-
-        {visibleProblems.length === 0 ? (
-          <EmptyState
-            mascotLine="No problems match that language yet."
-            title="No problems for this filter"
-            description="Choose another language tab to keep practising."
-          />
-        ) : filter === 'all' ? (
-          languageGroups.map((group) => (
-            <View key={group.language} style={styles.problemGroup}>
-              <SectionHeading title={`${group.label} problems`} />
-              {group.items.map((exercise, index) => renderProblem(exercise, index))}
-            </View>
-          ))
-        ) : (
-          visibleProblems.map((exercise, index) => renderProblem(exercise, index))
-        )}
+        <View style={styles.languageList}>
+          {overview.languages.map((entry, index) => (
+            <ProgrammingLanguageCard
+              key={entry.language}
+              entry={entry}
+              index={index}
+              onPress={() => {
+                if (entry.lesson) markVisited(entry.lesson.id);
+                router.push(`/programming/${entry.language}`);
+              }}
+            />
+          ))}
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -311,7 +203,7 @@ const styles = StyleSheet.create({
     maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing['3xl'],
     gap: spacing.lg,
   },
@@ -319,14 +211,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
   },
-  tutorialGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-  },
-  problemGroup: {
-    gap: spacing.md,
-  },
+  intro: { gap: spacing.sm },
+  languageList: { gap: spacing.md },
   offline: {
     padding: spacing.sm,
     borderRadius: radii.md,

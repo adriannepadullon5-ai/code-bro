@@ -82,6 +82,9 @@ begin
     raise exception 'A hinted pass must award 60 XP, got %.', v_result ->> 'xp_awarded';
   end if;
 
+  -- Programming problems open only after their language lesson is complete.
+  perform public.complete_lesson('les-prog-java');
+
   -- Fill-in-the-blank is checked as normalized static text, not executed.
   v_result := public.submit_exercise('ex-prog-java-fill', 'long');
   if (v_result ->> 'passed')::boolean then
@@ -103,13 +106,13 @@ begin
   end if;
 
   select xp into v_xp from public.profiles where id = auth.uid();
-  if v_xp <> 220 then
-    raise exception 'Exercise XP total is %, expected 220.', v_xp;
+  if v_xp <> 260 then
+    raise exception 'Exercise XP total is %, expected 260.', v_xp;
   end if;
 
   select count(*) into v_events from public.xp_events where user_id = auth.uid();
-  if v_events <> 3 then
-    raise exception 'Expected 3 XP events after three first passes, got %.', v_events;
+  if v_events <> 4 then
+    raise exception 'Expected 4 XP events after the lesson and three first passes, got %.', v_events;
   end if;
 
   select count(*), bool_and(passed) into v_submissions, v_passed

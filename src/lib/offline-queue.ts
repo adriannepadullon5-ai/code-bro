@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import type { Backend } from '@/services/backend';
+import { PROGRAMMING_LESSON_REQUIRED_CODE } from '@/lib/programming';
+import { hasBackendErrorCode, type Backend } from '@/services/backend';
 import type { QuizAnswer } from '@/types';
 
 /**
@@ -52,9 +53,19 @@ export async function clearOfflineQueue(): Promise<void> {
   await AsyncStorage.removeItem(KEY);
 }
 
+/**
+ * A locked programming write is permanently invalid — retrying it on every sync
+ * would spam the server forever. Everything else may be a transient failure.
+ */
+export function isPermanentWriteFailure(error: unknown): boolean {
+  return hasBackendErrorCode(error, PROGRAMMING_LESSON_REQUIRED_CODE);
+}
+
 /** Replays queued progress writes through the backend. Idempotent by design. */
 export async function flushOfflineQueue(backend: Backend): Promise<number> {
   const pending = await pendingWrites();
+  const keep: QueuedWrite[] = [];
+  let replayed = 0;
   for (const write of pending) {
     try {
       switch (write.kind) {
@@ -74,10 +85,13 @@ export async function flushOfflineQueue(backend: Backend): Promise<number> {
           );
           break;
       }
-    } catch {
-      // Keep the remaining entries queued; retry on the next sync.
+      replayed += 1;
+    } catch (error) {
+      // A locked write will never succeed; drop it instead of retrying forever.
+      if (isPermanentWriteFailure(error)) continue;
+      keep.push(write);
     }
   }
-  await clearOfflineQueue();
-  return pending.length;
+  await AsyncStorage.setItem(KEY, JSON.stringify(keep));
+  return replayed;
 }
