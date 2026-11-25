@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { env } from '@/services/env';
 
-import { seedQuizQuestions } from '@/data/seed';
+import { seedExercises, seedQuizQuestions } from '@/data/seed';
 
 import { createDemoBackend, resetDemoBackend } from '../demo';
 import type { Backend } from '../types';
@@ -390,7 +390,7 @@ describe('demo backend', () => {
       const valid = 'function isSafeUrl(url) { return url.startsWith("https://"); }';
       const first = await backend.exercises.submitExercise('ex-url-safety', valid, 0);
       expect(first.passed).toBe(true);
-      expect(first.xpAwarded).toBeGreaterThan(0);
+      expect(first.xpAwarded).toBe(80);
 
       const again = await backend.exercises.submitExercise('ex-url-safety', valid, 0);
       expect(again.passed).toBe(true);
@@ -419,6 +419,60 @@ describe('demo backend', () => {
       expect(after?.isCompleted).toBe(true);
       expect((await backend.exercises.listExercises('mod-browsing'))[0]?.isCompleted).toBe(true);
     });
+
+    it('awards the no-hint bonus only when no hint was opened', async () => {
+      const backend = makeBackend();
+      await signUpFresh(backend, 'exercise-bonus');
+
+      const hinted = await backend.exercises.submitExercise(
+        'ex-pass-length',
+        'function isStrongPassword(value) { return value.length >= 12; }',
+        1,
+      );
+      expect(hinted.passed).toBe(true);
+      expect(hinted.xpAwarded).toBe(60);
+
+      const noHint = await backend.exercises.submitExercise(
+        'ex-sender-domain',
+        'function senderDomain(address) { return address.split("@")[1]; }',
+        0,
+      );
+      expect(noHint.passed).toBe(true);
+      expect(noHint.xpAwarded).toBe(80);
+    });
+
+    it('awards programming badges from solved programming problems', async () => {
+      const backend = makeBackend();
+      await signUpFresh(backend, 'programming-badges');
+
+      const first = await backend.exercises.submitExercise('ex-prog-java-fill', 'int', 0);
+      expect(first.passed).toBe(true);
+      expect(first.xpAwarded).toBe(80);
+      expect(
+        (await backend.gamification.listBadges()).find(
+          (badge) => badge.id === 'badge-code-starter',
+        )?.earnedAt,
+      ).not.toBeNull();
+
+      const fixBugs = seedExercises
+        .filter((exercise) => exercise.kind === 'fix-the-bug')
+        .slice(0, 5);
+      expect(fixBugs).toHaveLength(5);
+      for (const exercise of fixBugs) {
+        const result = await backend.exercises.submitExercise(
+          exercise.id,
+          exercise.solution,
+          0,
+        );
+        expect(result.passed).toBe(true);
+      }
+
+      expect(
+        (await backend.gamification.listBadges()).find(
+          (badge) => badge.id === 'badge-bug-squasher',
+        )?.earnedAt,
+      ).not.toBeNull();
+    });
   });
 
   describe('gamification', () => {
@@ -431,6 +485,15 @@ describe('demo backend', () => {
       expect(me).toBeDefined();
       expect(me?.rank).toBe(board.currentUserRank);
       expect(board.entries[0]!.xp).toBeGreaterThanOrEqual(board.entries.at(-1)!.xp);
+    });
+
+    it('rejects duplicate usernames regardless of case', async () => {
+      const backend = makeBackend();
+      await signUpFresh(backend, 'duplicate-user');
+
+      await expect(backend.gamification.setNickname('mayachen')).rejects.toThrow(
+        'Username is already taken.',
+      );
     });
 
     it('reports seeded badges as earned and the rest as locked', async () => {

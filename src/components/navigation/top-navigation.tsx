@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { CodeBroMark, Wordmark } from '@/components/brand';
 import { Text } from '@/components/ui/text';
 import { confirmAction } from '@/lib/confirm';
+import { playerName } from '@/lib/username';
 import {
   navigationDestinations,
   topLinkCapacity,
@@ -13,7 +14,7 @@ import {
 } from '@/lib/navigation-config';
 import { useTheme } from '@/theme';
 
-import { NAV_ICONS, NavItem } from './nav-item';
+import { NAV_ICONS, NAV_TEXT_LINE_HEIGHT, NavItem, navAndroidTextStyle } from './nav-item';
 import type { NavProfile } from './types';
 
 export type TopNavigationProps = {
@@ -25,28 +26,17 @@ export type TopNavigationProps = {
 };
 
 /** Web chrome: brand left, links centre, profile menu right, overflow on narrow windows. */
-export function TopNavigation({
-  isAdmin,
-  profile,
-  pathname,
-  width,
-  onSignOut,
-}: TopNavigationProps) {
+export function TopNavigation({ profile, pathname, width, onSignOut }: TopNavigationProps) {
   const { colors, radii, sizes } = useTheme();
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
+  const displayName = playerName(profile, 'Learner');
 
-  const destinations = navigationDestinations(isAdmin).filter((item) => item.href);
+  const destinations = navigationDestinations(false).filter((item) => item.href);
   const capacity = topLinkCapacity(width);
-  const studentLinks = destinations.filter((item) => !item.adminOnly);
-  const adminLinks = destinations.filter((item) => item.adminOnly);
-  const inline = [
-    ...studentLinks.slice(0, capacity),
-    ...(isAdmin ? adminLinks.slice(0, 1) : []),
-  ];
-  const inlineIds = new Set(inline.map((item) => item.id));
-  const overflow = destinations.filter((item) => !inlineIds.has(item.id));
+  const inline = destinations.slice(0, capacity);
+  const overflow = destinations.slice(capacity);
 
   const handleSignOut = () => {
     setProfileOpen(false);
@@ -89,7 +79,12 @@ export function TopNavigation({
         ]}>
         <Text
           variant="bodySmallMedium"
-          style={{ color: active ? colors.navActive : colors.textSecondary }}>
+          maxFontSizeMultiplier={2}
+          style={[
+            styles.linkLabel,
+            navAndroidTextStyle(),
+            { color: active ? colors.navActive : colors.textSecondary },
+          ]}>
           {item.label}
         </Text>
       </Link>
@@ -120,23 +115,7 @@ export function TopNavigation({
         </Link>
 
         <View style={styles.links} accessibilityLabel="Main links">
-          {inline.map((item) =>
-            item.adminOnly ? (
-              <NavItem
-                key={item.id}
-                icon={NAV_ICONS[item.icon]}
-                label={item.label}
-                testID={`top-nav-link-${item.id}`}
-                href={item.href}
-                selected={isActive(item)}
-                onFocus={() => setFocused(item.id)}
-                onBlur={() => setFocused(null)}
-                style={focusStyle(item.id)}
-              />
-            ) : (
-              link(item, `top-nav-link-${item.id}`)
-            ),
-          )}
+          {inline.map((item) => link(item, `top-nav-link-${item.id}`))}
           {overflow.length > 0 ? (
             <View>
               <Pressable
@@ -188,7 +167,7 @@ export function TopNavigation({
           <Pressable
             testID="top-nav-profile"
             accessibilityRole="button"
-            accessibilityLabel={`Profile menu for ${profile?.displayName ?? 'Learner'}`}
+            accessibilityLabel={`Profile menu for ${displayName}`}
             accessibilityState={{ expanded: profileOpen }}
             onPress={() => {
               setProfileOpen((value) => !value);
@@ -197,7 +176,7 @@ export function TopNavigation({
             style={[styles.profileButton, focusStyle('profile')]}>
             <UserRound size={18} color={colors.textPrimary} />
             <Text variant="bodySmallMedium" numberOfLines={1} style={styles.profileName}>
-              {profile?.displayName ?? 'Learner'}
+              {displayName}
             </Text>
             <ChevronDown size={14} color={colors.textSecondary} />
           </Pressable>
@@ -274,6 +253,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 10,
   },
+  linkLabel: {
+    lineHeight: NAV_TEXT_LINE_HEIGHT,
+  },
   profile: {
     position: 'relative',
   },
@@ -296,7 +278,6 @@ const styles = StyleSheet.create({
     padding: 8,
     zIndex: 10,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#94A3B833',
   },
   profileMenu: {
     gap: 2,

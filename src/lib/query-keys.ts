@@ -9,6 +9,7 @@ export const progressKeys = {
 export const learningKeys = {
   all: ['learning'] as const,
   overview: () => [...learningKeys.all, 'overview'] as const,
+  programming: () => [...learningKeys.all, 'programming'] as const,
   module: (moduleId: string) => [...learningKeys.all, 'module', moduleId] as const,
   lesson: (lessonId: string) => [...learningKeys.all, 'lesson', lessonId] as const,
 };

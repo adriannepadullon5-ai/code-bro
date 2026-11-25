@@ -217,6 +217,50 @@ describe('progress screens share one source of truth', () => {
     expect(home).not.toContain('33%');
   });
 
+  it('welcomes first-time learners before they have XP or completed lessons', () => {
+    const base = snapshot();
+    mockUseProgress.mockReturnValue({
+      data: {
+        ...base,
+        xp: 0,
+        lessonsDone: 0,
+        profile: { ...base.profile, xp: 0 },
+      },
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useProgress>);
+
+    const home = renderScreen(HomeScreen);
+    expect(home).toContain('Welcome, Maya');
+    expect(home).not.toContain('Welcome back');
+  });
+
+  it('welcomes learners back once they have XP or completed lessons', () => {
+    const home = renderScreen(HomeScreen);
+    expect(home).toContain('Welcome back, Maya');
+    expect(home).not.toContain('Welcome, Maya');
+  });
+
+  it('greets returning learners by username when one is set', () => {
+    const base = snapshot();
+    mockUseProgress.mockReturnValue({
+      data: {
+        ...base,
+        profile: { ...base.profile, nickname: 'NightOwl' },
+      },
+      isPending: false,
+      isError: false,
+      isRefetching: false,
+      refetch: jest.fn(),
+    } as unknown as ReturnType<typeof useProgress>);
+
+    const home = renderScreen(HomeScreen);
+    expect(home).toContain('Welcome back, NightOwl');
+    expect(home).not.toContain('Welcome back, Maya');
+  });
+
   it('shows the solved count from the shared challenge records on the Challenges tab', () => {
     const challenges = renderScreen(ChallengesScreen);
     expect(challenges).toContain('1 / 10');

@@ -22,6 +22,7 @@ import {
 } from '@/components/ui';
 import { useQuiz, useQuizResult, useStartQuizAttempt } from '@/hooks/use-quiz';
 import { scorePercentage } from '@/lib/quiz';
+import { playerName } from '@/lib/username';
 import { useProfile } from '@/store/auth-store';
 import { useTheme } from '@/theme';
 import type { QuizAnswer, QuizQuestion } from '@/types';
@@ -159,7 +160,7 @@ export default function QuizResultsScreen() {
   const xpAwarded = result?.xpAwarded ?? 0;
   const correctCount = result?.correctCount ?? 0;
   const percentage = attempt ? scorePercentage(attempt.score, attempt.maxScore) : 0;
-  const displayName = profile?.displayName ?? 'there';
+  const displayName = playerName(profile, 'there');
 
   const handleRetry = useCallback(async () => {
     const newAttempt = await startAttempt.mutateAsync();

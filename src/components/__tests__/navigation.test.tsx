@@ -68,6 +68,7 @@ jest.mock('lucide-react-native', () => {
     ArrowRight: icon,
     BookOpen: icon,
     ChevronDown: icon,
+    CodeXml: icon,
     FileText: icon,
     Flame: icon,
     House: icon,
@@ -95,6 +96,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 const profile = { displayName: 'Maya Chen', level: 4, xp: 620 };
+const usernameProfile = { ...profile, nickname: 'NightOwl' };
 
 function render(node: ReactElement): ReactTestRenderer {
   let renderer!: ReactTestRenderer;
@@ -141,7 +143,7 @@ describe('phone drawer', () => {
     expect(json).toContain('Maya Chen');
     expect(json).toContain('Level 4');
     expect(json).toContain('620 XP');
-    ['home', 'learn', 'challenges', 'leaderboard', 'streak', 'profile', 'settings'].forEach((id) =>
+    ['home', 'learn', 'programming', 'challenges', 'leaderboard', 'streak', 'profile', 'settings'].forEach((id) =>
       expect(find(renderer, `nav-item-${id}`)).toBeTruthy(),
     );
     expect(find(renderer, 'nav-sign-out')).toBeTruthy();
@@ -150,7 +152,35 @@ describe('phone drawer', () => {
     expect(find(renderer, 'nav-item-challenges').props.accessibilityLabel).toContain('selected');
   });
 
-  it('shows admin destinations only for admins', () => {
+  it('shows the username in both navigation modes', () => {
+    const drawer = render(
+      <DrawerNavigation
+        open
+        isAdmin={false}
+        profile={usernameProfile}
+        pathname="/home"
+        onOpen={jest.fn()}
+        onClose={jest.fn()}
+        onSignOut={jest.fn()}
+      />,
+    );
+    const topBar = render(
+      <TopNavigation
+        isAdmin={false}
+        profile={usernameProfile}
+        pathname="/home"
+        width={1280}
+        onSignOut={jest.fn()}
+      />,
+    );
+
+    expect(JSON.stringify(drawer.toJSON())).toContain('NightOwl');
+    expect(JSON.stringify(topBar.toJSON())).toContain('NightOwl');
+    expect(JSON.stringify(drawer.toJSON())).not.toContain('Maya Chen');
+    expect(JSON.stringify(topBar.toJSON())).not.toContain('Maya Chen');
+  });
+
+  it('never shows admin destinations in the learner drawer', () => {
     const learner = render(
       <DrawerNavigation
         open
@@ -162,8 +192,6 @@ describe('phone drawer', () => {
         onSignOut={jest.fn()}
       />,
     );
-    expect(() => find(learner, 'nav-item-admin')).toThrow();
-
     const admin = render(
       <DrawerNavigation
         open
@@ -175,9 +203,16 @@ describe('phone drawer', () => {
         onSignOut={jest.fn()}
       />,
     );
-    expect(find(admin, 'nav-item-admin')).toBeTruthy();
-    expect(find(admin, 'nav-item-admin-users')).toBeTruthy();
-    expect(find(admin, 'nav-item-admin-content')).toBeTruthy();
+
+    for (const renderer of [learner, admin]) {
+      const json = JSON.stringify(renderer.toJSON());
+      expect(json).not.toContain('nav-item-admin');
+      expect(json).not.toContain('Admin dashboard');
+      expect(json).not.toContain('Admin console');
+      expect(() => find(renderer, 'nav-item-admin')).toThrow();
+      expect(() => find(renderer, 'nav-item-admin-users')).toThrow();
+      expect(() => find(renderer, 'nav-item-admin-content')).toThrow();
+    }
   });
 
   it('closes on scrim tap, item tap and sign-out confirmation', () => {
@@ -261,6 +296,7 @@ describe('web top bar', () => {
     expect(find(renderer, 'top-nav')).toBeTruthy();
     expect(find(renderer, 'top-nav-brand').props.href).toBe('/home');
     expect(find(renderer, 'top-nav-link-home').props.href).toBe('/home');
+    expect(find(renderer, 'top-nav-link-programming').props.href).toBe('/programming');
     expect(find(renderer, 'top-nav-link-learn').props.accessibilityState.selected).toBe(true);
     expect(find(renderer, 'top-nav-link-learn').props.accessibilityLabel).toContain('selected');
     expect(json).toContain('Maya Chen');
@@ -290,17 +326,21 @@ describe('web top bar', () => {
     expect(find(renderer, 'top-nav-menu-streak').props.href).toBe('/streak');
   });
 
-  it('shows admin links only for admins', () => {
+  it('never shows admin links in the learner top bar', () => {
     const renderer = render(
       <TopNavigation
         isAdmin
         profile={profile}
-        pathname="/admin"
+        pathname="/home"
         width={1280}
         onSignOut={jest.fn()}
       />,
     );
-    expect(find(renderer, 'top-nav-link-admin').props.href).toBe('/admin');
+    const json = JSON.stringify(renderer.toJSON());
+
+    expect(json).not.toContain('top-nav-link-admin');
+    expect(json).not.toContain('Admin dashboard');
+    expect(() => find(renderer, 'top-nav-link-admin')).toThrow();
   });
 });
 
@@ -381,8 +421,10 @@ describe('shared nav item geometry', () => {
       expect(text.includeFontPadding).toBe(false);
       expect(text.textAlignVertical).toBe('center');
       expect(Number(text.lineHeight)).toBe(20);
-      expect(Number(text.height)).toBe(NAV_ITEM_ICON_BOX);
-      expect(Number(labelBox.height)).toBe(NAV_ITEM_ICON_BOX);
+      expect(Number(text.minHeight)).toBe(NAV_ITEM_ICON_BOX);
+      expect(text.height).toBeUndefined();
+      expect(Number(labelBox.minHeight)).toBe(NAV_ITEM_ICON_BOX);
+      expect(labelBox.height).toBeUndefined();
       expect(labelBox.justifyContent).toBe('center');
       expect(labelBox.alignItems).toBe('flex-start');
       expect(Number(iconBox.height)).toBe(NAV_ITEM_ICON_BOX);
@@ -423,7 +465,7 @@ describe('shared nav item geometry', () => {
         expect(text.includeFontPadding).toBe(false);
         expect(text.textAlignVertical).toBe('center');
         expect(Number(text.lineHeight)).toBe(20);
-        expect(Number(text.height)).toBe(NAV_ITEM_ICON_BOX);
+        expect(Number(text.minHeight)).toBe(NAV_ITEM_ICON_BOX);
         expect(Number(box.height)).toBe(NAV_ITEM_ICON_BOX);
         expect(box.justifyContent).toBe('center');
         expect(verticalOffset(box)).toBe(verticalOffset(text));
@@ -469,7 +511,7 @@ describe('shared nav item geometry', () => {
     expect(find(renderer, 'nav-profile-level').props.children).toBe('Level 4 · 620 XP');
   });
 
-  it('uses the shared item in the web overflow menu and admin entries', () => {
+  it('uses the shared item in the learner web overflow menu', () => {
     const web = render(
       <TopNavigation
         isAdmin
@@ -481,9 +523,8 @@ describe('shared nav item geometry', () => {
     );
     press(web, 'top-nav-overflow');
 
-    for (const id of ['top-nav-menu-leaderboard', 'top-nav-link-admin']) {
-      expect(find(web, `${id}-icon`)).toBeTruthy();
-      expect(find(web, `${id}-label`).props.numberOfLines).toBe(1);
-    }
+    expect(find(web, 'top-nav-menu-streak-icon')).toBeTruthy();
+    expect(find(web, 'top-nav-menu-streak-label').props.numberOfLines).toBe(1);
+    expect(JSON.stringify(web.toJSON())).not.toContain('top-nav-link-admin');
   });
 });

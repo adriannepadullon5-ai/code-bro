@@ -53,6 +53,9 @@ describe('shared Input web focus behaviour', () => {
 
     expect(field).toBeDefined();
     expect(flattenStyle(field).borderWidth).toBe(1);
+    expect(flattenStyle(field).backgroundColor).toBe('#1A2640');
+    expect(flattenStyle(field).borderColor).toBe('#2A3A5C');
+    expect(input.props.placeholderTextColor).toBe('#7585A3');
     expect(flattenStyle(input).borderWidth).toBeUndefined();
   });
 
@@ -68,6 +71,11 @@ describe('shared Input web focus behaviour', () => {
     });
     expect(findHost(renderer, 'email-field-focus-ring')).toHaveLength(1);
     expect(flattenStyle(field).borderWidth).toBe(1);
+    expect(flattenStyle(field).borderColor).toBe('#3B82F6');
+
+    const ring = flattenStyle(findHost(renderer, 'email-field-focus-ring')[0]);
+    expect(ring.borderWidth).toBe(2);
+    expect(ring.borderColor).toBe('rgba(59, 130, 246, 0.35)');
 
     act(() => {
       (input.props.onBlur as (event: unknown) => void)({});
@@ -81,7 +89,8 @@ describe('shared Input web focus behaviour', () => {
     const filled = flattenStyle(findHost(renderInput({ value: 'Maya' }), 'email-field')[0]);
     const errored = flattenStyle(findHost(renderInput({ error: 'Enter an email' }), 'email-field')[0]);
 
-    expect(filled.borderColor).not.toBe(empty.borderColor);
+    expect(empty.borderColor).toBe('#2A3A5C');
+    expect(filled.borderColor).toBe(empty.borderColor);
     expect(errored.borderColor).not.toBe(empty.borderColor);
     expect(empty.borderWidth).toBe(1);
     expect(filled.borderWidth).toBe(1);

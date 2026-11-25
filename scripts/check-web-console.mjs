@@ -69,7 +69,14 @@ async function exportAndServe() {
     {
       cwd: projectRoot,
       stdio: 'inherit',
-      env: { ...process.env, EXPO_PUBLIC_BACKEND_MODE: 'demo' },
+      env: {
+        ...process.env,
+        EXPO_PUBLIC_BACKEND_MODE: 'demo',
+        // Deterministic local fixtures for the screenshot build. No real
+        // credentials are read, printed or written to the repository.
+        EXPO_PUBLIC_DEMO_EMAIL: 'demo@codebro.test',
+        EXPO_PUBLIC_DEMO_PASSWORD: 'DemoPass123!',
+      },
     },
   );
   if (result.status !== 0) throw new Error(`web export failed with status ${result.status}`);
@@ -500,20 +507,36 @@ async function main() {
     'forgot password link is fully visible in a wrapping row at 390px',
   );
 
-  // Let the demo backend persist its seeded state, then sign in as the demo
-  // user so the authenticated routes render their real content.
-  const email = await evaluate(`(() => {
+  // Let the demo backend persist its seeded state, then add a non-admin learner
+  // for the student screens. Admins are redirected to /admin by design.
+  const sessionEmails = await evaluate(`(() => {
     const key = 'codebro.demo.state.v1';
     const raw = localStorage.getItem(key);
-    if (!raw) return 'MISSING';
+    if (!raw) return { admin: 'MISSING', learner: 'MISSING' };
     const state = JSON.parse(raw);
-    const first = Object.keys(state.users)[0];
-    state.sessionEmail = first;
+    const admin = Object.keys(state.users)[0];
+    const learner = 'learner@example.test';
+    if (!admin) return { admin: 'MISSING', learner: 'MISSING' };
+    if (!state.users[learner]) {
+      const seeded = state.users[admin];
+      state.users[learner] = {
+        ...seeded,
+        profile: {
+          ...seeded.profile,
+          id: 'demo-learner',
+          email: learner,
+          displayName: 'Maya Learner',
+          isAdmin: false,
+        },
+      };
+      state.progress[learner] = state.progress[admin];
+    }
+    state.sessionEmail = learner;
     localStorage.setItem(key, JSON.stringify(state));
-    return first;
+    return { admin, learner };
   })()`);
-  console.log(`DEMO_SESSION_EMAIL ${email}`);
-  if (email === 'MISSING') throw new Error('Demo backend state was not persisted');
+  console.log(`DEMO_SESSION_EMAIL ${sessionEmails.learner}`);
+  if (sessionEmails.admin === 'MISSING') throw new Error('Demo backend state was not persisted');
 
   await check('Home', '/home', { width: 1280 });
   await check('Learn', '/learn', { width: 1280 });
@@ -646,6 +669,215 @@ async function main() {
     'dark drawer uses the dark surface instead of the light surface',
   );
   await captureDrawer('drawer-open-dark-390.png');
+
+  const assertAdminChrome = (label, width, title) =>
+    assertDom(
+      label,
+      `(() => {
+        const number = (value) => parseFloat(value) || 0;
+        const titleEl = document.querySelector('[data-testid="admin-page-title"]');
+        const frame = document.querySelector('[data-testid="admin-content-frame"]');
+        const sidebar = document.querySelector('[data-testid="admin-sidebar"]');
+        const menu = document.querySelector('[data-testid="admin-menu-button"]');
+        const rows = [...document.querySelectorAll('[data-testid]')].filter((el) =>
+          /^admin-(nav|drawer-nav)-(overview|content|learners|leaderboard|activity|settings)$/.test(
+            el.getAttribute('data-testid') || '',
+          ),
+        );
+        const scales = [1.3, 2].map((scale) => {
+          const clipped = [];
+          rows.forEach((row) => {
+            const label = row.querySelector('[data-testid$="-label"]');
+            if (!label) return;
+            const baseStyle = getComputedStyle(label);
+            const baseFont = parseFloat(baseStyle.fontSize);
+            const baseLine = parseFloat(baseStyle.lineHeight);
+            label.style.fontSize = (baseFont * scale) + 'px';
+            // Dynamic type scales line height with the glyph box on device.
+            label.style.lineHeight =
+              ((Number.isFinite(baseLine) ? baseLine : baseFont * 1.4) * scale) + 'px';
+            const style = getComputedStyle(label);
+            if (
+              label.scrollHeight > label.clientHeight + 1 ||
+              (label.scrollWidth > label.clientWidth + 1 &&
+                style.textOverflow !== 'ellipsis' &&
+                style.webkitLineClamp !== '1')
+            ) {
+              clipped.push(row.getAttribute('data-testid'));
+            }
+            label.style.removeProperty('font-size');
+            label.style.removeProperty('line-height');
+          });
+          return clipped;
+        });
+        return {
+          title: titleEl ? titleEl.textContent.trim() : null,
+          chrome: ${width} >= 768 ? Boolean(sidebar) && !menu : Boolean(menu) && !sidebar,
+          frameMax: frame ? number(getComputedStyle(frame).maxWidth) : 0,
+          menuLargeEnough: ${width} >= 768 || (menu
+            ? menu.getBoundingClientRect().width >= 44 && menu.getBoundingClientRect().height >= 44
+            : false),
+          navCount: rows.length,
+          selected: rows.filter((row) =>
+            row.getAttribute('aria-selected') === 'true' ||
+            row.getAttribute('aria-current') === 'page' ||
+            row.getAttribute('data-selected') === 'true',
+          ).length,
+          scales,
+          noOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      })()`,
+      {
+        title,
+        chrome: true,
+        frameMax: 1100,
+        menuLargeEnough: true,
+        navCount: width >= 768 ? 6 : 0,
+        selected: width >= 768 ? 1 : 0,
+        scales: [[], []],
+        noOverflow: true,
+      },
+      'console chrome, 1100px content, labelled rows and 130%/200% font scaling',
+    );
+
+  const assertAdminDrawer = (label) =>
+    assertDom(
+      label,
+      `(() => {
+        const panel = document.querySelector('[data-testid="admin-drawer"]');
+        const menu = document.querySelector('[data-testid="admin-menu-button"]');
+        const rows = [...document.querySelectorAll('[data-testid^="admin-drawer-nav-"]')].filter(
+          (el) => !/-icon$|-label$|-label-box$/.test(el.getAttribute('data-testid') || ''),
+        );
+        const labels = rows.map((row) => {
+          const label = row.querySelector('[data-testid$="-label"]');
+          return label ? label.textContent.trim() : '';
+        });
+        const geometry = rows.every((row) => {
+          const rect = row.getBoundingClientRect();
+          const icon = row.querySelector('[data-testid$="-icon"]');
+          const labelBox = row.querySelector('[data-testid$="-label-box"]');
+          if (!icon || !labelBox) return false;
+          const iconRect = icon.getBoundingClientRect();
+          const labelRect = labelBox.getBoundingClientRect();
+          const rowStyle = getComputedStyle(row);
+          return rowStyle.display === 'flex' && rowStyle.alignItems === 'center' &&
+            Math.round(rect.height) === 48 &&
+            Math.round(iconRect.width) === 24 && Math.round(iconRect.height) === 24 &&
+            Math.round(labelRect.height) === 24 &&
+            Math.abs((iconRect.top + iconRect.height / 2) - (labelRect.top + labelRect.height / 2)) <= 1 &&
+            labelRect.left >= iconRect.right;
+        });
+        const learnerLabels = ['Home', 'Learn', 'Challenges', 'Streak', 'Profile', 'Sign out'];
+        return {
+          panel: Boolean(panel),
+          labels,
+          menuWidth: menu ? menu.getBoundingClientRect().width >= 44 : false,
+          geometry,
+          leaked: learnerLabels.filter((value) => labels.includes(value)),
+          noOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      })()`,
+      {
+        panel: true,
+        labels: ['Overview', 'Content', 'Learners', 'Leaderboard', 'Activity', 'Settings'],
+        menuWidth: true,
+        geometry: true,
+        leaked: [],
+        noOverflow: true,
+      },
+      'admin drawer has six labelled rows, a 44px trigger and no learner destinations',
+    );
+
+  const assertAdminLeaderboard = (label) =>
+    assertDom(
+      label,
+      `(() => {
+        const podium = [...document.querySelectorAll('[data-testid^="admin-leaderboard-podium-"]')]
+          .filter((el) => !/-xp-/.test(el.getAttribute('data-testid') || ''));
+        const ranks = podium
+          .map((el) => (el.getAttribute('data-testid') || '').split('-').pop())
+          .sort();
+        const xpLabels = podium.map((el) => {
+          const value = el.querySelector('[data-testid^="admin-leaderboard-podium-xp-"]');
+          return value ? value.textContent.trim() : '';
+        });
+        const ladder = document.querySelectorAll('[data-testid^="admin-leaderboard-row-"]').length;
+        const bars = podium.every((card) =>
+          [...card.querySelectorAll('div')].some((node) => {
+            const style = getComputedStyle(node);
+            return parseFloat(style.height) === 6 && parseFloat(style.width) > 0;
+          }),
+        );
+        return {
+          ranks,
+          labeledXp: xpLabels.length === 3 && xpLabels.every((value) => /\\d/.test(value)),
+          ladder,
+          bars,
+          gradients: podium.every((card) =>
+            getComputedStyle(card).backgroundImage.includes('linear-gradient'),
+          ),
+          noOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
+        };
+      })()`,
+      {
+        ranks: ['1', '2', '3'],
+        labeledXp: true,
+        ladder: 6,
+        bars: true,
+        gradients: true,
+        noOverflow: true,
+      },
+      'admin leaderboard has a muted gradient podium, six ladder rows and labelled bars',
+    );
+
+  const adminRoutes = [
+    { id: 'overview', title: 'Overview', path: '/admin' },
+    { id: 'content', title: 'Content', path: '/admin/content' },
+    { id: 'learners', title: 'Learners', path: '/admin/learners' },
+    { id: 'leaderboard', title: 'Leaderboard', path: '/admin/leaderboard' },
+    { id: 'activity', title: 'Activity', path: '/admin/activity' },
+    { id: 'settings', title: 'Settings', path: '/admin/settings' },
+  ];
+
+  // Switch to the seeded admin session. A reload is required because the demo
+  // backend caches state in memory until the page is recreated.
+  await evaluate(`(() => {
+    const key = 'codebro.demo.state.v1';
+    const state = JSON.parse(localStorage.getItem(key));
+    state.sessionEmail = ${JSON.stringify(sessionEmails.admin)};
+    localStorage.setItem(key, JSON.stringify(state));
+    return state.sessionEmail;
+  })()`);
+
+  for (const theme of ['light', 'dark']) {
+    await setThemePreference(theme);
+    for (const width of [390, 1280]) {
+      for (const route of adminRoutes) {
+        const label = `Admin ${route.title} ${theme} ${width}`;
+        await check(label, route.path, {
+          width,
+          height: width === 390 ? 844 : 900,
+          wait: 1800,
+        });
+        await assertAdminChrome(label, width, route.title);
+        if (route.id === 'leaderboard') await assertAdminLeaderboard(label);
+        await capturePng(`admin-${route.id}-${theme}-${width}.png`);
+      }
+
+      if (width === 390) {
+        const drawerLabel = `Admin drawer ${theme} ${width}`;
+        await check(drawerLabel, '/admin', {
+          width,
+          height: 844,
+          wait: 1800,
+          action: click('admin-menu-button'),
+        });
+        await assertAdminDrawer(drawerLabel);
+        await capturePng(`admin-drawer-open-${theme}-390.png`);
+      }
+    }
+  }
 
   if (failures.length) {
     console.error(

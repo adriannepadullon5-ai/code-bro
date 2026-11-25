@@ -100,7 +100,7 @@ export default function LessonViewerScreen() {
   const content = (
     <>
       <View style={styles.headerRow}>
-        <Text variant="label" style={styles.lessonCounter}>
+        <Text variant="label" style={[styles.lessonCounter, { color: colors.brandPrimary }]}>
           LESSON {lesson.orderIndex} OF {lessons.length}
         </Text>
         <Text variant="caption" color="textSecondary">
@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
   lockedCard: { alignItems: 'center', justifyContent: 'center', gap: 10, paddingTop: 40, paddingBottom: 40 },
   lockedDescription: { textAlign: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  lessonCounter: { color: '#2563EB' },
+  lessonCounter: {},
   summary: { marginTop: -6 },
   doneCard: { gap: 12, marginTop: 8 },
 });

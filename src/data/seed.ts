@@ -5,6 +5,7 @@ import type {
   ChallengePayload,
   CodeLanguage,
   Difficulty,
+  ExerciseKind,
   LessonBlock,
   QuestionType,
 } from '@/types';
@@ -107,8 +108,11 @@ export type SeedExercise = {
   slug: string;
   title: string;
   language: CodeLanguage;
+  kind: ExerciseKind;
   prompt: string;
   starterCode: string;
+  /** Static answer key for exact-answer kinds and delayed solution reveal. */
+  solution: string;
   hints: string[];
   xpReward: number;
   validator: SeedExerciseValidator;
@@ -149,6 +153,15 @@ export const seedPaths: SeedPath[] = [
     difficulty: 'beginner',
     icon: 'terminal',
     orderIndex: 2,
+  },
+  {
+    id: 'path-programming',
+    slug: 'programming-basics',
+    title: 'Programming basics',
+    description: 'Start with Java, Python, CSS and HTML using safe, pattern-checked practice.',
+    difficulty: 'beginner',
+    icon: 'code-xml',
+    orderIndex: 3,
   },
 ];
 
@@ -195,6 +208,50 @@ export const seedModules: SeedModule[] = [
     icon: 'eye-off',
     orderIndex: 2,
     xpReward: 150,
+    difficulty: 'beginner',
+  },
+  {
+    id: 'mod-prog-java',
+    pathId: 'path-programming',
+    slug: 'java-basics',
+    title: 'Java basics',
+    description: 'Variables, conditions and your first small Java program.',
+    icon: 'code',
+    orderIndex: 1,
+    xpReward: 40,
+    difficulty: 'beginner',
+  },
+  {
+    id: 'mod-prog-python',
+    pathId: 'path-programming',
+    slug: 'python-basics',
+    title: 'Python basics',
+    description: 'Readable syntax, loops and functions you can reason about.',
+    icon: 'terminal',
+    orderIndex: 2,
+    xpReward: 40,
+    difficulty: 'beginner',
+  },
+  {
+    id: 'mod-prog-css',
+    pathId: 'path-programming',
+    slug: 'css-basics',
+    title: 'CSS basics',
+    description: 'Selectors, declarations and the order that makes styles work.',
+    icon: 'palette',
+    orderIndex: 3,
+    xpReward: 40,
+    difficulty: 'beginner',
+  },
+  {
+    id: 'mod-prog-html',
+    pathId: 'path-programming',
+    slug: 'html-basics',
+    title: 'HTML basics',
+    description: 'Tags, attributes and the shape of a simple web page.',
+    icon: 'file-code',
+    orderIndex: 4,
+    xpReward: 40,
     difficulty: 'beginner',
   },
 ];
@@ -451,6 +508,115 @@ const privacyWifi: LessonBlock[] = [
   },
 ];
 
+const javaBasics: LessonBlock[] = [
+  {
+    type: 'paragraph',
+    text: 'Java keeps code inside classes. A variable needs a type, a name and a value; the main method is where a small program starts.',
+  },
+  {
+    type: 'code',
+    language: 'java',
+    code: 'public class Main {\n  public static void main(String[] args) {\n    int age = 12;\n    if (age >= 18) {\n      System.out.println("Adult");\n    }\n  }\n}',
+    caption: 'int stores whole numbers; System.out.println displays a line.',
+  },
+  {
+    type: 'list',
+    items: [
+      'Use int for whole numbers and String for text',
+      'A condition inside if (...) must be true to run its block',
+      'Compare text with .equals(...), not ==',
+    ],
+  },
+  {
+    type: 'callout',
+    tone: 'info',
+    title: 'Safe by design',
+    text: 'In this app Java answers are compared as text. Nothing you type is compiled or run.',
+  },
+];
+
+const pythonBasics: LessonBlock[] = [
+  {
+    type: 'paragraph',
+    text: 'Python reads close to plain English. It uses indentation, not braces, to show which lines belong together.',
+  },
+  {
+    type: 'code',
+    language: 'python',
+    code: 'names = ["Ada", "Lin"]\nfor name in names:\n    print("Hello", name)\n\ndef greet(name):\n    return "Hello " + name',
+    caption: 'The indented lines are the body of the loop or function.',
+  },
+  {
+    type: 'list',
+    ordered: true,
+    items: [
+      'Assign a value with a single equals sign: age = 12',
+      'Repeat with for item in collection:',
+      'Return a value from a function with return',
+    ],
+  },
+  {
+    type: 'callout',
+    tone: 'warning',
+    title: 'Watch the colon',
+    text: 'A colon ends a for, if or def line. The next indented line is the block that repeats or runs.',
+  },
+];
+
+const cssBasics: LessonBlock[] = [
+  {
+    type: 'paragraph',
+    text: 'CSS styles HTML. A selector chooses an element, and declarations inside braces set properties such as colour and spacing.',
+  },
+  {
+    type: 'code',
+    language: 'css',
+    code: '.card {\n  background-color: navy;\n  color: white;\n  padding: 12px;\n}',
+    caption: 'Selector, opening brace, declarations, closing brace — in that order.',
+  },
+  {
+    type: 'list',
+    items: [
+      'A class selector starts with a dot: .card',
+      'Each declaration ends with a semicolon',
+      'Values such as 16px need a unit for font-size',
+    ],
+  },
+  {
+    type: 'callout',
+    tone: 'success',
+    title: 'Small fixes matter',
+    text: 'A misspelled property or a missing semicolon is ignored by the browser. Read declarations one line at a time.',
+  },
+];
+
+const htmlBasics: LessonBlock[] = [
+  {
+    type: 'paragraph',
+    text: 'HTML gives a page its structure. Tags wrap content, and attributes add details such as where a link points.',
+  },
+  {
+    type: 'code',
+    language: 'html',
+    code: '<html>\n  <head><title>My page</title></head>\n  <body>\n    <h1>Hello</h1>\n    <a href="https://example.com">Example</a>\n  </body>\n</html>',
+    caption: 'Open a tag, add content or attributes, then close it.',
+  },
+  {
+    type: 'list',
+    items: [
+      'Headings run from <h1> down to <h6>',
+      'Links use href; images use src and alt',
+      'The <body> tag holds what visitors see',
+    ],
+  },
+  {
+    type: 'callout',
+    tone: 'info',
+    title: 'Structure first',
+    text: 'Good HTML describes the content. CSS and JavaScript can change how it looks and behaves later.',
+  },
+];
+
 export const seedLessons: SeedLesson[] = [
   {
     id: 'les-phish-1',
@@ -583,6 +749,50 @@ export const seedLessons: SeedLesson[] = [
     orderIndex: 3,
     estimatedMinutes: 5,
     xpReward: 50,
+  },
+  {
+    id: 'les-prog-java',
+    moduleId: 'mod-prog-java',
+    slug: 'java-basics-tutorial',
+    title: 'Java in one lesson',
+    summary: 'Classes, variables and conditions in plain Java.',
+    content: javaBasics,
+    orderIndex: 1,
+    estimatedMinutes: 6,
+    xpReward: 40,
+  },
+  {
+    id: 'les-prog-python',
+    moduleId: 'mod-prog-python',
+    slug: 'python-basics-tutorial',
+    title: 'Python in one lesson',
+    summary: 'Indentation, loops and functions without the noise.',
+    content: pythonBasics,
+    orderIndex: 1,
+    estimatedMinutes: 6,
+    xpReward: 40,
+  },
+  {
+    id: 'les-prog-css',
+    moduleId: 'mod-prog-css',
+    slug: 'css-basics-tutorial',
+    title: 'CSS in one lesson',
+    summary: 'Selectors, declarations and why order matters.',
+    content: cssBasics,
+    orderIndex: 1,
+    estimatedMinutes: 6,
+    xpReward: 40,
+  },
+  {
+    id: 'les-prog-html',
+    moduleId: 'mod-prog-html',
+    slug: 'html-basics-tutorial',
+    title: 'HTML in one lesson',
+    summary: 'Tags, attributes and the skeleton of a page.',
+    content: htmlBasics,
+    orderIndex: 1,
+    estimatedMinutes: 6,
+    xpReward: 40,
   },
 ];
 
@@ -1257,10 +1467,12 @@ export const seedExercises: SeedExercise[] = [
     slug: 'https-only',
     title: 'Only trust encrypted URLs',
     language: 'javascript',
+    kind: 'code',
     prompt:
       'Complete isSafeUrl(url) so it returns true only when the URL starts with https://. This exercise is checked by pattern, not executed.',
     starterCode:
       "function isSafeUrl(url) {\n  // Return true only for https URLs\n}\n\nconsole.log(isSafeUrl('https://example.com'));",
+    solution: "function isSafeUrl(url) {\n  return url.startsWith('https://');\n}",
     hints: [
       'Use the startsWith method on the string.',
       'Return the comparison directly: return url.startsWith("https://");',
@@ -1279,10 +1491,12 @@ export const seedExercises: SeedExercise[] = [
     slug: 'twelve-characters',
     title: 'Enforce a length floor',
     language: 'javascript',
+    kind: 'code',
     prompt:
       'Complete isStrongPassword(value) so it returns true only when the password is at least 12 characters. This exercise is checked by pattern, not executed.',
     starterCode:
       'function isStrongPassword(value) {\n  // Return true when value has at least 12 characters\n}\n\nconsole.log(isStrongPassword("correct-horse"));',
+    solution: 'function isStrongPassword(value) {\n  return value.length >= 12;\n}',
     hints: [
       'Read the length property of the string.',
       'Return value.length >= 12;',
@@ -1301,10 +1515,12 @@ export const seedExercises: SeedExercise[] = [
     slug: 'sender-domain',
     title: 'Extract the sender domain',
     language: 'javascript',
+    kind: 'code',
     prompt:
       'Complete senderDomain(address) so it returns the part of the address after the @. This exercise is checked by pattern, not executed.',
     starterCode:
       'function senderDomain(address) {\n  // Return the text after the @\n}\n\nconsole.log(senderDomain("security@yourbank.com"));',
+    solution: 'function senderDomain(address) {\n  return address.split("@")[1];\n}',
     hints: [
       'Split the address on the @ symbol.',
       'Return the second part after the split: index 1.',
@@ -1323,10 +1539,12 @@ export const seedExercises: SeedExercise[] = [
     slug: 'redact-email',
     title: 'Redact before sharing',
     language: 'javascript',
+    kind: 'code',
     prompt:
       'Complete redactEmail(value) so it replaces the personal part of the address with “hidden”, keeping the domain. This exercise is checked by pattern, not executed.',
     starterCode:
       'function redactEmail(value) {\n  // Replace the local part with "hidden"\n}\n\nconsole.log(redactEmail("maya@example.com"));',
+    solution: 'function redactEmail(value) {\n  return "hidden@" + value.split("@")[1];\n}',
     hints: [
       'Split the address and keep the part after the @.',
       'Return the domain with hidden prefixed to it.',
@@ -1337,6 +1555,426 @@ export const seedExercises: SeedExercise[] = [
       forbidden: ['eval('],
       minLength: 40,
       successMessage: 'Correct — the domain stays useful, the identity stays private.',
+    },
+  },
+  {
+    id: 'ex-prog-java-fill',
+    moduleId: 'mod-prog-java',
+    slug: 'java-variable-type',
+    title: 'Declare a Java variable',
+    language: 'java',
+    kind: 'fill-in-the-blank',
+    prompt: 'Fill the blank with the Java type for a whole number: ____ age = 12;',
+    starterCode: `public class Main {
+  public static void main(String[] args) {
+    ____ age = 12;
+  }
+}`,
+    solution: 'int',
+    hints: [
+      'Whole numbers use a primitive Java type.',
+      'The missing word is int.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 3,
+      successMessage: 'Correct — int declares a whole number in Java.',
+    },
+  },
+  {
+    id: 'ex-prog-java-fix-condition',
+    moduleId: 'mod-prog-java',
+    slug: 'java-fix-condition',
+    title: 'Fix the Java condition',
+    language: 'java',
+    kind: 'fix-the-bug',
+    prompt: 'A score of exactly 50 should earn the bonus. Fix the comparison so it reads “at least 50”.',
+    starterCode: `public class Main {
+  public static void main(String[] args) {
+    int score = 50;
+    if (score < 50) {
+      System.out.println("Bonus earned");
+    }
+  }
+}`,
+    solution: `public class Main {
+  public static void main(String[] args) {
+    int score = 50;
+    if (score >= 50) {
+      System.out.println("Bonus earned");
+    }
+  }
+}`,
+    hints: [
+      '“At least” includes the number itself.',
+      'Replace < with the greater-than-or-equal operator >=.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['score >= 50'],
+      forbidden: ['score < 50'],
+      minLength: 40,
+      successMessage: 'Fixed — 50 now earns the bonus.',
+    },
+  },
+  {
+    id: 'ex-prog-java-arrange',
+    moduleId: 'mod-prog-java',
+    slug: 'java-arrange-program',
+    title: 'Arrange the Java program',
+    language: 'java',
+    kind: 'arrange-code',
+    prompt: 'Tap these lines in the order a Java program needs. Do not type anything.',
+    starterCode: `  }
+    System.out.println("Hello Java");
+}
+public class Main {
+  public static void main(String[] args) {`,
+    solution: `public class Main {
+  public static void main(String[] args) {
+    System.out.println("Hello Java");
+  }
+}`,
+    hints: [
+      'A Java file opens with a class declaration.',
+      'The main method comes next, then its print statement, then the closing braces.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct order — the class wraps main, and main wraps the print.',
+    },
+  },
+  {
+    id: 'ex-prog-java-fix-string',
+    moduleId: 'mod-prog-java',
+    slug: 'java-fix-string',
+    title: 'Fix the Java string check',
+    language: 'java',
+    kind: 'fix-the-bug',
+    prompt: 'Fix the text comparison so the greeting is printed. Compare the value, not object identity.',
+    starterCode: `public class Main {
+  public static void main(String[] args) {
+    String name = "Bro";
+    if (name == "Bro") {
+      System.out.println("Hello");
+    }
+  }
+}`,
+    solution: `public class Main {
+  public static void main(String[] args) {
+    String name = "Bro";
+    if (name.equals("Bro")) {
+      System.out.println("Hello");
+    }
+  }
+}`,
+    hints: [
+      'Java text is compared with a method.',
+      'Use name.equals("Bro") inside the condition.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['name.equals("Bro")'],
+      forbidden: ['name == "Bro"'],
+      minLength: 40,
+      successMessage: 'Fixed — .equals compares the text value.',
+    },
+  },
+  {
+    id: 'ex-prog-python-fill',
+    moduleId: 'mod-prog-python',
+    slug: 'python-loop-count',
+    title: 'Complete the Python loop',
+    language: 'python',
+    kind: 'fill-in-the-blank',
+    prompt: 'Fill the blank so the loop runs three times: for i in range(____):',
+    starterCode: `for i in range(____):
+    print(i)`,
+    solution: '3',
+    hints: [
+      'range(n) counts from 0 up to but not including n.',
+      'Use the number 3.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct — range(3) prints three numbers.',
+    },
+  },
+  {
+    id: 'ex-prog-python-fix-condition',
+    moduleId: 'mod-prog-python',
+    slug: 'python-fix-condition',
+    title: 'Fix the Python condition',
+    language: 'python',
+    kind: 'fix-the-bug',
+    prompt: 'A score of 18 or more should pass. Fix the condition without changing the assignment.',
+    starterCode: `score = 18
+if score = 18:
+    print("Pass")`,
+    solution: `score = 18
+if score >= 18:
+    print("Pass")`,
+    hints: [
+      'A single equals sign assigns; a condition needs a comparison.',
+      'Use the greater-than-or-equal operator >=.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['score >= 18'],
+      forbidden: ['if score = 18:'],
+      minLength: 15,
+      successMessage: 'Fixed — the condition now allows any score of 18 or more.',
+    },
+  },
+  {
+    id: 'ex-prog-python-arrange',
+    moduleId: 'mod-prog-python',
+    slug: 'python-arrange-loop',
+    title: 'Arrange the Python loop',
+    language: 'python',
+    kind: 'arrange-code',
+    prompt: 'Tap these lines into a working Python program. Keep the indentation.',
+    starterCode: `for name in names:
+names = ["Ada", "Lin"]
+    print(name)`,
+    solution: `names = ["Ada", "Lin"]
+for name in names:
+    print(name)`,
+    hints: [
+      'Create the list before you loop over it.',
+      'The indented print line belongs inside the for loop.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct order — define the list, loop, then print each name.',
+    },
+  },
+  {
+    id: 'ex-prog-python-fix-indent',
+    moduleId: 'mod-prog-python',
+    slug: 'python-fix-indent',
+    title: 'Fix the Python indentation',
+    language: 'python',
+    kind: 'fix-the-bug',
+    prompt: 'The return line must belong to greet(). Indent it with four spaces.',
+    starterCode: `def greet(name):
+return "Hello " + name
+
+print(greet("Bro"))`,
+    solution: `def greet(name):
+    return "Hello " + name
+
+print(greet("Bro"))`,
+    hints: [
+      'Python uses indentation instead of braces.',
+      'Put four spaces before return.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['    return "Hello " + name'],
+      minLength: 25,
+      successMessage: 'Fixed — the return is now inside the function.',
+    },
+  },
+  {
+    id: 'ex-prog-css-fill',
+    moduleId: 'mod-prog-css',
+    slug: 'css-fill-color',
+    title: 'Fill the CSS colour',
+    language: 'css',
+    kind: 'fill-in-the-blank',
+    prompt: 'Fill the blank with a CSS colour keyword: h1 { color: ____; }',
+    starterCode: `h1 {
+  color: ____;
+}`,
+    solution: 'blue',
+    hints: [
+      'CSS accepts named colours such as red, green and blue.',
+      'The missing word is blue.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 3,
+      successMessage: 'Correct — blue is a valid CSS colour keyword.',
+    },
+  },
+  {
+    id: 'ex-prog-css-fix-property',
+    moduleId: 'mod-prog-css',
+    slug: 'css-fix-property',
+    title: 'Fix the CSS property',
+    language: 'css',
+    kind: 'fix-the-bug',
+    prompt: 'The background colour is misspelled, so the browser ignores it. Fix the property name.',
+    starterCode: `.box {
+  backgroud-color: red;
+  padding: 8px;
+}`,
+    solution: `.box {
+  background-color: red;
+  padding: 8px;
+}`,
+    hints: [
+      'The property name has two words: background and colour.',
+      'Spell it background-color.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['background-color: red;'],
+      forbidden: ['backgroud-color'],
+      minLength: 15,
+      successMessage: 'Fixed — the browser will now paint the background red.',
+    },
+  },
+  {
+    id: 'ex-prog-css-arrange',
+    moduleId: 'mod-prog-css',
+    slug: 'css-arrange-rule',
+    title: 'Arrange the CSS rule',
+    language: 'css',
+    kind: 'arrange-code',
+    prompt: 'Tap these lines into a valid CSS rule.',
+    starterCode: `  color: white;
+}
+.card {
+  padding: 12px;
+  background-color: navy;`,
+    solution: `.card {
+  background-color: navy;
+  color: white;
+  padding: 12px;
+}`,
+    hints: [
+      'A CSS rule starts with a selector and an opening brace.',
+      'Declarations go inside the braces, and the closing brace comes last.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct order — selector, declarations, then closing brace.',
+    },
+  },
+  {
+    id: 'ex-prog-css-fix-size',
+    moduleId: 'mod-prog-css',
+    slug: 'css-fix-font-size',
+    title: 'Fix the CSS font size',
+    language: 'css',
+    kind: 'fix-the-bug',
+    prompt: 'font-size needs a unit. Fix the value so paragraphs render at 16 pixels.',
+    starterCode: `p {
+  font-size: 16;
+}`,
+    solution: `p {
+  font-size: 16px;
+}`,
+    hints: [
+      'CSS lengths such as this one use px.',
+      'Write 16px, not 16.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['font-size: 16px;'],
+      forbidden: ['font-size: 16;'],
+      minLength: 10,
+      successMessage: 'Fixed — 16px is a complete CSS length.',
+    },
+  },
+  {
+    id: 'ex-prog-html-fill',
+    moduleId: 'mod-prog-html',
+    slug: 'html-fill-heading',
+    title: 'Fill the HTML heading',
+    language: 'html',
+    kind: 'fill-in-the-blank',
+    prompt: 'Fill the blank with the heading level so this is the main heading: <h_>Title</h_>',
+    starterCode: '<h_>Title</h_>',
+    solution: '1',
+    hints: [
+      'Headings run from h1 (largest) to h6 (smallest).',
+      'The main heading uses level 1.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct — h1 is the main heading.',
+    },
+  },
+  {
+    id: 'ex-prog-html-fix-link',
+    moduleId: 'mod-prog-html',
+    slug: 'html-fix-link',
+    title: 'Fix the HTML link',
+    language: 'html',
+    kind: 'fix-the-bug',
+    prompt: 'The link attribute is misspelled. Fix it so the anchor points to the URL.',
+    starterCode: '<a herf="https://example.com">Example</a>',
+    solution: '<a href="https://example.com">Example</a>',
+    hints: [
+      'Links use an attribute named h-r-e-f.',
+      'Spell it href.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['href="https://example.com"'],
+      forbidden: ['herf='],
+      minLength: 10,
+      successMessage: 'Fixed — the anchor now uses href.',
+    },
+  },
+  {
+    id: 'ex-prog-html-arrange',
+    moduleId: 'mod-prog-html',
+    slug: 'html-arrange-page',
+    title: 'Arrange the HTML page',
+    language: 'html',
+    kind: 'arrange-code',
+    prompt: 'Tap these tags into the order a simple web page needs.',
+    starterCode: `    <p>Hello HTML</p>
+</html>
+<html>
+  <head><title>My page</title></head>
+  </body>
+  <body>`,
+    solution: `<html>
+  <head><title>My page</title></head>
+  <body>
+    <p>Hello HTML</p>
+  </body>
+</html>`,
+    hints: [
+      'The html element wraps the head and the body.',
+      'The paragraph belongs inside body, and html closes last.',
+    ],
+    xpReward: 60,
+    validator: {
+      minLength: 1,
+      successMessage: 'Correct order — a complete, well-shaped HTML page.',
+    },
+  },
+  {
+    id: 'ex-prog-html-fix-image',
+    moduleId: 'mod-prog-html',
+    slug: 'html-fix-image',
+    title: 'Fix the HTML image',
+    language: 'html',
+    kind: 'fix-the-bug',
+    prompt: 'The image source attribute is misspelled. Fix it so the picture can load.',
+    starterCode: '<img scr="cat.png" alt="Cat">',
+    solution: '<img src="cat.png" alt="Cat">',
+    hints: [
+      'Images use a source attribute.',
+      'Spell it src.',
+    ],
+    xpReward: 60,
+    validator: {
+      required: ['src="cat.png"'],
+      forbidden: ['scr='],
+      minLength: 10,
+      successMessage: 'Fixed — the image now uses src.',
     },
   },
 ];
@@ -1383,6 +2021,20 @@ export const seedBadges: SeedBadge[] = [
     title: 'First catch',
     description: 'Solve your first challenge.',
     icon: 'crosshair',
+  },
+  {
+    id: 'badge-code-starter',
+    slug: 'code-starter',
+    title: 'Code starter',
+    description: 'Solve your first programming problem.',
+    icon: 'code-xml',
+  },
+  {
+    id: 'badge-bug-squasher',
+    slug: 'bug-squasher',
+    title: 'Bug squasher',
+    description: 'Solve five fix-the-bug programming problems.',
+    icon: 'bug',
   },
 ];
 

@@ -38,4 +38,41 @@ describe('theme tokens', () => {
     expect(Object.keys(palettes.light).sort()).toEqual(Object.keys(palettes.dark).sort());
     expect(Object.keys(palettes.light.code).sort()).toEqual(Object.keys(palettes.dark.code).sort());
   });
+
+  it('keeps the admin accent readable against app surfaces in both schemes', () => {
+    expect(contrast(palettes.light.adminAccent, palettes.light.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palettes.light.adminAccent, palettes.light.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palettes.dark.adminAccent, palettes.dark.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palettes.dark.adminAccent, palettes.dark.surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('uses the exact approved palette values in both schemes', () => {
+    for (const colors of [palettes.light, palettes.dark]) {
+      expect(colors.background).toBe('#0A0F1C');
+      expect(colors.surface).toBe('#131D31');
+      expect(colors.backgroundElevated).toBe('#1A2640');
+      expect(colors.surfaceSecondary).toBe('#1A2640');
+      expect(colors.surfaceMuted).toBe('#1A2640');
+      expect(colors.border).toBe('#2A3A5C');
+      expect(colors.borderStrong).toBe('#3B4F7A');
+      expect(colors.textPrimary).toBe('#F1F5F9');
+      expect(colors.textSecondary).toBe('#A3B1C9');
+      expect(colors.textTertiary).toBe('#7585A3');
+      expect(colors.brandPrimary).toBe('#3B82F6');
+      expect(colors.brandPrimarySoft).toBe('rgba(59, 130, 246, 0.15)');
+      expect(colors.adminAccent).toBe('#3B82F6');
+      expect(colors.actionPrimary).toBe('#2563EB');
+      expect(colors.actionPrimaryHover).toBe('#1D4ED8');
+      expect(colors.actionPrimaryPressed).toBe('#1E40AF');
+      expect(colors.onPrimary).toBe('#FFFFFF');
+      expect(colors.success).toBe('#34D399');
+      expect(colors.warning).toBe('#FBBF24');
+      expect(colors.danger).toBe('#F87171');
+      expect(colors.rankGold).toBe('#FBBF24');
+      expect(colors.rankSilver).toBe('#A8B8D8');
+      expect(colors.rankBronze).toBe('#E07A3F');
+      expect(colors.overlay).toBe('rgba(59, 130, 246, 0.35)');
+      expect(colors.shadow).toBe('rgba(59, 130, 246, 0.35)');
+    }
+  });
 });

@@ -25,7 +25,11 @@ export default function BootScreen() {
     if (!minElapsed || status === 'loading') return;
 
     if (status === 'authenticated') {
-      router.replace(needsOnboarding(profile) ? '/onboarding' : '/(tabs)/home');
+      if (profile?.isAdmin) {
+        router.replace('/admin');
+      } else {
+        router.replace(needsOnboarding(profile) ? '/onboarding' : '/(tabs)/home');
+      }
     } else {
       router.replace('/(auth)/welcome');
     }

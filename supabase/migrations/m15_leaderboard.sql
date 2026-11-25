@@ -287,7 +287,7 @@ begin
   if v_nickname is null
      or char_length(v_nickname) not between 3 and 20
      or v_nickname !~ '^[A-Za-z0-9_-]+$' then
-    raise exception 'Nickname must be 3 and 20 characters: letters, numbers, _ or -.';
+    raise exception 'Username must be 3 to 20 characters: letters, numbers, _ or -.';
   end if;
 
   if exists (
@@ -295,7 +295,7 @@ begin
      where p.id <> auth.uid()
        and lower(p.nickname) = lower(v_nickname)
   ) then
-    raise exception 'Nickname is already taken.';
+    raise exception 'Username is already taken.';
   end if;
 
   update public.profiles set nickname = v_nickname where id = auth.uid();

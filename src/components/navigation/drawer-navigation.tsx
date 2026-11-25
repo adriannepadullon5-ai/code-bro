@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CodeBroMark, Wordmark } from '@/components/brand';
 import { Avatar, Text } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
+import { playerName } from '@/lib/username';
 import {
   isDrawerGestureAllowed,
   navigationDestinations,
@@ -49,7 +50,7 @@ export function DrawerNavigation({
   const insets = useSafeAreaInsets();
   const destinations = navigationDestinations(isAdmin);
   const gestureAllowed = isDrawerGestureAllowed(pathname);
-  const displayName = profile?.displayName?.trim() || 'Learner';
+  const displayName = playerName(profile, 'Learner');
 
   const panHandlers = useMemo(
     () =>

@@ -1,0 +1,74 @@
+# EAS build archive: keep this minimal and never upload env files.
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native (Continuous Native Generation on EAS)
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+/ios
+/android
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files and secrets
+.env
+.env.*
+.env.example
+
+# logs
+*.log
+
+# build artifacts
+build/
+coverage/
+
+# typescript
+*.tsbuildinfo
+
+example
+
+# repository-only files not needed for the app bundle
+.git
+.agents/
+.claude/
+.freebuff/
+.vscode/
+docs/
+scripts/
+supabase/
+AGENTS.md
+DECISIONS.md
+README.md
+RELEASE_CHECKLIST.md
+LICENSE
+eslint.config.js
+jest.config.js
+jest.setup.ts
+skills-lock.json
+**/__tests__/
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+**/*.spec.tsx

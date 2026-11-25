@@ -4,11 +4,13 @@ import {
   ChevronRight,
   Flame,
   Layers,
+  Pencil,
   Settings2,
   Trophy,
   Zap,
   type LucideIcon,
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
@@ -17,9 +19,11 @@ import { BadgePop } from '@/components/motion/badge-pop';
 import { CountUpNumber } from '@/components/motion/count-up';
 import {
   Avatar,
+  Button,
   Card,
   Divider,
   IconButton,
+  Input,
   Screen,
   ScreenHeader,
   StatTile,
@@ -27,8 +31,13 @@ import {
   Text,
 } from '@/components/ui';
 import { useProgress } from '@/hooks/use-progress';
-import { useTheme } from '@/theme';
+import { gamificationKeys } from '@/lib/query-keys';
+import { isValidUsername, playerName, USERNAME_HINT } from '@/lib/username';
 import { formatXp } from '@/lib/xp';
+import { getBackend } from '@/services/backend';
+import { queryClient } from '@/services/query-client';
+import { useAuthStore, useProfile } from '@/store/auth-store';
+import { useTheme } from '@/theme';
 
 function MenuRow({
   icon: Icon,
@@ -63,7 +72,8 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const progress = useProgress();
   const snapshot = progress.data;
-  const profile = snapshot?.profile ?? null;
+  const profile = useProfile() ?? snapshot?.profile ?? null;
+  const username = playerName(profile, 'Student');
   const badgeList = snapshot?.badges ?? [];
   const earnedBadges = snapshot?.badgesEarned ?? 0;
   const badgesPending = !snapshot;
@@ -73,6 +83,37 @@ export default function ProfileScreen() {
   const nextLevelXp = snapshot?.xpToNextLevel ?? snapshot?.xpPerLevel ?? 0;
   const xpPerLevel = snapshot?.xpPerLevel ?? 500;
   const moduleProgress = snapshot?.pathProgress ?? 0;
+  const [editingUsername, setEditingUsername] = useState(false);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [savingUsername, setSavingUsername] = useState(false);
+
+  const startEditingUsername = () => {
+    setUsernameDraft(playerName(profile, ''));
+    setUsernameError(null);
+    setEditingUsername(true);
+  };
+
+  const saveUsername = async () => {
+    const value = usernameDraft.trim();
+    if (!isValidUsername(value)) {
+      setUsernameError('Username must be 3 to 20 letters, numbers, _ or -.');
+      return;
+    }
+
+    setSavingUsername(true);
+    try {
+      await getBackend().gamification.setNickname(value);
+      void queryClient.invalidateQueries({ queryKey: gamificationKeys.all });
+      await useAuthStore.getState().refreshProfile();
+      setEditingUsername(false);
+      setUsernameError(null);
+    } catch (error) {
+      setUsernameError(error instanceof Error ? error.message : 'Could not save that username.');
+    } finally {
+      setSavingUsername(false);
+    }
+  };
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -98,12 +139,67 @@ export default function ProfileScreen() {
             accessibilityLabel="Your avatar"
           />
           <View style={styles.identityCopy}>
-            <Text variant="h2">{profile?.displayName ?? 'Student'}</Text>
+            <View style={styles.usernameRow}>
+              <Text variant="h2" style={styles.username}>
+                {username}
+              </Text>
+              <IconButton
+                testID="edit-username"
+                icon={Pencil}
+                label="Edit username"
+                variant="ghost"
+                size={32}
+                iconSize={16}
+                onPress={startEditingUsername}
+              />
+            </View>
             <Text variant="caption" color="textSecondary">
               {profile ? `${profile.skillLevel} · Level ${profile.level}` : 'Loading profile'}
             </Text>
           </View>
         </View>
+
+        {editingUsername ? (
+          <Card padded style={styles.usernameEditor}>
+            <Input
+              testID="profile-username"
+              label="Username"
+              value={usernameDraft}
+              onChangeText={(value) => {
+                setUsernameDraft(value);
+                setUsernameError(null);
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={20}
+              hint={USERNAME_HINT}
+              error={usernameError ?? undefined}
+            />
+            <View style={styles.usernameActions}>
+              <Button
+                testID="profile-username-save"
+                title="Save username"
+                size="sm"
+                fullWidth={false}
+                onPress={() => {
+                  void saveUsername();
+                }}
+                loading={savingUsername}
+              />
+              <Button
+                testID="profile-username-cancel"
+                title="Cancel"
+                variant="ghost"
+                size="sm"
+                fullWidth={false}
+                onPress={() => {
+                  setEditingUsername(false);
+                  setUsernameError(null);
+                }}
+              />
+            </View>
+          </Card>
+        ) : null}
 
         <Card style={styles.statsCard}>
           <View style={styles.statsRow}>
@@ -252,6 +348,21 @@ const styles = StyleSheet.create({
   identityCopy: {
     flex: 1,
     gap: 4,
+  },
+  usernameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  username: {
+    flexShrink: 1,
+  },
+  usernameEditor: {
+    gap: 12,
+  },
+  usernameActions: {
+    flexDirection: 'row',
+    gap: 8,
   },
   statsCard: {
     padding: 14,

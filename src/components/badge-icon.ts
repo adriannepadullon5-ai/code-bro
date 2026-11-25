@@ -1,5 +1,7 @@
 import {
   Award,
+  Bug,
+  CodeXml,
   Crosshair,
   Flame,
   Footprints,
@@ -18,6 +20,8 @@ const badgeIcons: Record<string, LucideIcon> = {
   'badge-quiz-ace': Award,
   'badge-module-master': Layers,
   'badge-first-catch': Crosshair,
+  'badge-code-starter': CodeXml,
+  'badge-bug-squasher': Bug,
 };
 
 export function badgeIcon(badge: Pick<Badge, 'id' | 'icon'>): LucideIcon {

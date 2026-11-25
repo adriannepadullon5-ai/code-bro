@@ -27,6 +27,7 @@ import {
   Text,
 } from '@/components/ui';
 import { useProgress } from '@/hooks/use-progress';
+import { playerName } from '@/lib/username';
 import { useTheme } from '@/theme';
 
 export default function HomeScreen() {
@@ -34,7 +35,10 @@ export default function HomeScreen() {
   const { colors } = useTheme();
   const progress = useProgress();
   const snapshot = progress.data;
-  const firstName = snapshot?.profile.displayName.split(' ')[0] ?? 'there';
+  const name = playerName(snapshot?.profile, 'there');
+  const firstName = name.split(' ')[0];
+  const isFirstTime = (snapshot?.xp ?? 0) === 0 && (snapshot?.lessonsDone ?? 0) === 0;
+  const greeting = isFirstTime ? `Welcome, ${firstName}` : `Welcome back, ${firstName}`;
   const continueLesson = snapshot?.continueLesson ?? null;
   const continueModule = snapshot?.continueModule ?? null;
   const lessonNumber = continueLesson
@@ -66,11 +70,11 @@ export default function HomeScreen() {
             <Text variant="bodySmall" color="textSecondary">
               A little safer, every day
             </Text>
-            <Text variant="h1">Hey, {firstName} 👋</Text>
+            <Text variant="h1">{greeting}</Text>
           </View>
           <Avatar
             initials={snapshot?.profile.initials ?? '?'}
-            accessibilityLabel={`${snapshot?.profile.displayName ?? 'Your'} profile picture`}
+            accessibilityLabel={`${playerName(snapshot?.profile, 'Your')} profile picture`}
           />
         </View>
 

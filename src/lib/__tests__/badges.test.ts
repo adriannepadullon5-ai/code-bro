@@ -71,4 +71,40 @@ describe('badge criteria', () => {
   it('awards first catch for every challenge solve', () => {
     expect(challengeBadges(1)).toEqual([BADGE_IDS.firstCatch]);
   });
+
+  it('awards code starter for the first programming problem', () => {
+    expect(
+      exerciseBadges({
+        streakCurrent: 1,
+        solvedExerciseIds: ['ex-url-safety'],
+        exercises: [],
+      }),
+    ).toEqual([]);
+    expect(
+      exerciseBadges({
+        streakCurrent: 1,
+        solvedExerciseIds: ['ex-prog-java-fill'],
+        exercises: [],
+      }),
+    ).toEqual([BADGE_IDS.codeStarter]);
+  });
+
+  it('awards bug squasher after five solved fix-the-bug problems', () => {
+    const exercises = Array.from({ length: 6 }, (_, index) => ({
+      id: `ex-prog-fix-${index + 1}`,
+      kind: 'fix-the-bug' as const,
+    }));
+    const solvedExerciseIds = exercises.slice(0, 5).map((exercise) => exercise.id);
+
+    expect(
+      exerciseBadges({ streakCurrent: 1, solvedExerciseIds, exercises }),
+    ).toEqual([BADGE_IDS.codeStarter, BADGE_IDS.bugSquasher]);
+    expect(
+      exerciseBadges({
+        streakCurrent: 1,
+        solvedExerciseIds: solvedExerciseIds.slice(0, 4),
+        exercises,
+      }),
+    ).toEqual([BADGE_IDS.codeStarter]);
+  });
 });

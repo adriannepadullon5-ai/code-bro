@@ -1,6 +1,6 @@
-import { useIsFocused, useRouter } from 'expo-router';
-import { ChevronRight, FileText, FolderOpen, Plus, RefreshCw } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { ChevronDown, ChevronRight, FileText, FolderOpen, Plus, RefreshCw } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -22,7 +22,7 @@ import {
   type SegmentedOption,
 } from '@/components/ui';
 import { useAdminContent } from '@/hooks/use-admin';
-import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { adminTableMode } from '@/lib/admin-layout';
 import { useTheme } from '@/theme';
 import type { AdminContentItem } from '@/types';
 
@@ -63,28 +63,75 @@ function emptyCopy(status: ContentStatus): { title: string; description: string 
   };
 }
 
+type ContentSortKey = 'title' | 'id' | 'status';
+type ContentSortDirection = 'asc' | 'desc';
+
+function ContentSortHeader({
+  label,
+  active,
+  direction,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  direction: ContentSortDirection;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Sort by ${label}${active ? `, ${direction}` : ''}`}
+      onPress={onPress}
+      style={styles.sortHeader}>
+      <Text
+        variant="label"
+        color={active ? 'textPrimary' : 'textTertiary'}
+        maxFontSizeMultiplier={2}
+        style={styles.sortLabel}>
+        {label.toUpperCase()}
+      </Text>
+      <ChevronDown
+        size={14}
+        color={active ? colors.adminAccent : colors.textTertiary}
+        strokeWidth={2}
+      />
+    </Pressable>
+  );
+}
+
 export default function AdminContentScreen() {
   const router = useRouter();
-  const isFocused = useIsFocused();
   const { width } = useWindowDimensions();
-  const { colors, radii } = useTheme();
+  const { colors, radii, scheme } = useTheme();
   const [entity, setEntity] = useState<Entity>('lesson');
   const [status, setStatus] = useState<ContentStatus>('all');
+  const [sortKey, setSortKey] = useState<ContentSortKey>('title');
+  const [direction, setDirection] = useState<ContentSortDirection>('asc');
   const query = useAdminContent(entity, status);
-  const wide = width >= 900;
+  const wide = adminTableMode(width) === 'table';
 
-  const leave = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
-      return true;
+  const items = useMemo(() => {
+    const rows = [...(query.data ?? [])];
+    rows.sort((a, b) => {
+      let result = 0;
+      if (sortKey === 'title') result = a.title.localeCompare(b.title);
+      if (sortKey === 'id') result = a.contentId.localeCompare(b.contentId);
+      if (sortKey === 'status') result = a.status.localeCompare(b.status);
+      return direction === 'asc' ? result : -result;
+    });
+    return rows;
+  }, [query.data, sortKey, direction]);
+
+  const changeSort = (key: ContentSortKey) => {
+    if (key === sortKey) {
+      setDirection((value) => (value === 'asc' ? 'desc' : 'asc'));
+      return;
     }
-    router.replace('/admin');
-    return true;
-  }, [router]);
+    setSortKey(key);
+    setDirection('asc');
+  };
 
-  useHardwareBack(leave, isFocused);
-
-  const items = query.data ?? [];
   const empty = emptyCopy(status);
   const entityLabel = ENTITIES.find((option) => option.value === entity)?.label ?? 'Content';
   const published = items.filter((item) => item.status === 'published').length;
@@ -138,13 +185,23 @@ export default function AdminContentScreen() {
                       styles.chip,
                       {
                         borderRadius: radii.sm,
-                        backgroundColor: selected ? colors.brandPrimarySoft : colors.surfaceSecondary,
-                        borderColor: selected ? colors.brandPrimary : 'transparent',
+                        backgroundColor: selected ? colors.adminAccent : colors.surfaceSecondary,
+                        borderColor: selected ? colors.adminAccent : 'transparent',
                       },
                     ]}>
                     <Text
                       variant="captionMedium"
-                      style={{ color: selected ? colors.brandPrimary : colors.textSecondary }}>
+                      maxFontSizeMultiplier={2}
+                      style={[
+                        styles.chipLabel,
+                        {
+                          color: selected
+                            ? scheme === 'dark'
+                              ? colors.background
+                              : colors.onPrimary
+                            : colors.textSecondary,
+                        },
+                      ]}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -195,15 +252,30 @@ export default function AdminContentScreen() {
             <View>
               {wide ? (
                 <View style={[styles.tableHead, { borderBottomColor: colors.border }]}>
-                  <Text variant="label" color="textTertiary" style={styles.titleCell}>
-                    TITLE
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.idCell}>
-                    RECORD ID
-                  </Text>
-                  <Text variant="label" color="textTertiary" style={styles.statusCell}>
-                    STATUS
-                  </Text>
+                  <View style={styles.titleCell}>
+                    <ContentSortHeader
+                      label="Title"
+                      active={sortKey === 'title'}
+                      direction={direction}
+                      onPress={() => changeSort('title')}
+                    />
+                  </View>
+                  <View style={styles.idCell}>
+                    <ContentSortHeader
+                      label="Record ID"
+                      active={sortKey === 'id'}
+                      direction={direction}
+                      onPress={() => changeSort('id')}
+                    />
+                  </View>
+                  <View style={styles.statusCell}>
+                    <ContentSortHeader
+                      label="Status"
+                      active={sortKey === 'status'}
+                      direction={direction}
+                      onPress={() => changeSort('status')}
+                    />
+                  </View>
                   <View style={styles.chevronCell} />
                 </View>
               ) : null}
@@ -270,15 +342,34 @@ const styles = StyleSheet.create({
   filters: { gap: 12, paddingVertical: 12 },
   chips: { gap: 8, paddingHorizontal: 14 },
   chip: {
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 12,
     borderWidth: 1,
   },
+  chipLabel: {
+    minHeight: 24,
+    lineHeight: 20,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  sortHeader: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 4,
+  },
+  sortLabel: {
+    minHeight: 24,
+    lineHeight: 20,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+  },
   tableHead: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,

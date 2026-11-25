@@ -143,7 +143,7 @@ export function LessonBlockView({ block, style }: LessonBlockViewProps) {
   }
 
   return (
-    <View style={[styles.unsupported, style]}>
+    <View style={[styles.unsupported, { backgroundColor: colors.brandPrimarySoft }, style]}>
       <Text variant="bodySmall" color="textSecondary">
         This part of the lesson isn’t available yet.
       </Text>
@@ -208,6 +208,5 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(100,116,139,0.08)',
   },
 });

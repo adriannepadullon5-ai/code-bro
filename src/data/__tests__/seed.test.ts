@@ -27,6 +27,33 @@ describe('seed content minimums', () => {
     expect(seedLessons.length).toBeGreaterThanOrEqual(12);
   });
 
+  it('ships four programming tutorials and sixteen static problems', () => {
+    const programmingModules = seedModules.filter((module) => module.pathId === 'path-programming');
+    const tutorials = seedLessons.filter((lesson) =>
+      programmingModules.some((module) => module.id === lesson.moduleId),
+    );
+    const problems = seedExercises.filter((exercise) =>
+      programmingModules.some((module) => module.id === exercise.moduleId),
+    );
+
+    expect(programmingModules).toHaveLength(4);
+    expect(tutorials).toHaveLength(4);
+    expect(tutorials.every((lesson) => lesson.xpReward === 40)).toBe(true);
+    expect(problems).toHaveLength(16);
+    expect(problems.every((exercise) => exercise.xpReward === 60)).toBe(true);
+    expect(problems.every((exercise) => exercise.solution.length > 0)).toBe(true);
+    expect(new Set(problems.map((exercise) => exercise.kind))).toEqual(
+      new Set(['fill-in-the-blank', 'fix-the-bug', 'arrange-code']),
+    );
+    expect(problems.filter((exercise) => exercise.kind === 'fix-the-bug')).toHaveLength(8);
+  });
+
+  it('ships the programming badges', () => {
+    const ids = seedBadges.map((badge) => badge.id);
+    expect(ids).toContain('badge-code-starter');
+    expect(ids).toContain('badge-bug-squasher');
+  });
+
   it('keeps quizzes with enough questions to grade a pass or fail', () => {
     expect(seedQuizzes.length).toBeGreaterThanOrEqual(3);
     expect(seedQuizzes.reduce((total, quiz) => total + (quiz.moduleId ? 10 : 10), 0)).toBeGreaterThan(0);

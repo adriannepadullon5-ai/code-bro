@@ -452,4 +452,42 @@ describe('demo admin service', () => {
     const learnerView = await backend.exercises.getExercise('ex-m9-admin');
     expect(learnerView?.title).toBe('M9 Admin Exercise');
   });
+
+  it('preserves exercise kind and solution when the admin form omits them', async () => {
+    const backend = makeBackend();
+    await signInSeeded(backend);
+
+    await backend.admin.saveExercise({
+      id: 'ex-admin-preserve',
+      moduleId: 'mod-phishing',
+      slug: 'admin-preserve',
+      title: 'Original title',
+      language: 'java',
+      kind: 'fill-in-the-blank',
+      prompt: 'Fill the blank with int.',
+      starterCode: '____ age = 12;',
+      solution: 'int',
+      hints: [],
+      xpReward: 60,
+      published: true,
+    });
+
+    await backend.admin.saveExercise({
+      id: 'ex-admin-preserve',
+      moduleId: 'mod-phishing',
+      slug: 'admin-preserve',
+      title: 'Edited title',
+      language: 'java',
+      prompt: 'Fill the blank with int.',
+      starterCode: '____ age = 12;',
+      hints: [],
+      xpReward: 60,
+      published: true,
+    });
+
+    const saved = await backend.exercises.getExercise('ex-admin-preserve');
+    expect(saved?.title).toBe('Edited title');
+    expect(saved?.kind).toBe('fill-in-the-blank');
+    expect(saved?.solution).toBe('int');
+  });
 });

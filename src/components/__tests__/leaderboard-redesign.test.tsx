@@ -208,6 +208,17 @@ describe('Leaderboard redesign', () => {
     expect(json).toContain('Up 1');
   });
 
+  it.each([
+    ['ISO timestamps', '2026-11-18T00:00:00.000Z', '2026-11-24T00:00:00.000Z'],
+    ['date-only values', '2026-11-18', '2026-11-24'],
+    ['Postgres timestamps', '2026-11-18 00:00:00+00', '2026-11-24 00:00:00+00'],
+  ])('formats the global ranking period from %s without NaN', (_label, start, end) => {
+    setData(overview({ period_start: start, period_end: end }));
+    const json = flattened(render());
+    expect(json).toContain('Global rankings · Nov 18–Nov 24');
+    expect(json).not.toContain('NaN');
+  });
+
   it('orders the podium 2nd, 1st, 3rd with rank-colour borders and heights', () => {
     setData(
       overview({

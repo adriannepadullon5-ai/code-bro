@@ -4,6 +4,7 @@ import { useOfflineQuery } from '@/hooks/use-offline-query';
 import { refreshProgressAfterMutation } from '@/hooks/use-progress';
 import { getBackend } from '@/services/backend';
 import { dismissWrite, enqueueWrite } from '@/lib/offline-queue';
+import { PROGRAMMING_PATH_ID } from '@/lib/programming';
 import { learningKeys } from '@/lib/query-keys';
 import type { Exercise, LearningModule, LearningPath, Lesson, Quiz } from '@/types';
 
@@ -24,6 +25,35 @@ export function useLearnOverview() {
       const paths = await backend.content.listPaths();
       const modules = await Promise.all(paths.map((path) => backend.content.listModules(path.id)));
       return { paths, modules };
+    },
+  });
+}
+
+export type ProgrammingCatalog = {
+  modules: LearningModule[];
+  lessons: Lesson[];
+  exercises: Exercise[];
+};
+
+/** Every programming tutorial and problem, read from the same backends as Learn. */
+export function useProgrammingCatalog() {
+  return useOfflineQuery<ProgrammingCatalog>({
+    cacheKey: 'programming-catalog',
+    queryKey: learningKeys.programming(),
+    queryFn: async (): Promise<ProgrammingCatalog> => {
+      const backend = getBackend();
+      const modules = await backend.content.listModules(PROGRAMMING_PATH_ID);
+      const details = await Promise.all(
+        modules.map(async (module) => ({
+          lessons: await backend.content.listLessons(module.id),
+          exercises: await backend.exercises.listExercises(module.id),
+        })),
+      );
+      return {
+        modules,
+        lessons: details.flatMap((detail) => detail.lessons),
+        exercises: details.flatMap((detail) => detail.exercises),
+      };
     },
   });
 }

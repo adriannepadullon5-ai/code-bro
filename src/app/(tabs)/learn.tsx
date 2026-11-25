@@ -19,6 +19,7 @@ import {
 import { ModuleIcon } from '@/components/module-icon';
 import { useProgress } from '@/hooks/use-progress';
 import { moduleLockReason, pathLockReason } from '@/lib/lock-reason';
+import { PROGRAMMING_PATH_ID } from '@/lib/programming';
 import { useTheme } from '@/theme';
 import type { LearningModule, LearningPath } from '@/types';
 
@@ -48,15 +49,18 @@ export default function LearnScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<LearnFilter>('all');
 
-  const overview = useMemo(
-    () => ({
-      paths: progress.data?.paths ?? [],
-      modules: (progress.data?.paths ?? []).map((path) =>
+  // Programming lives in its own tab, so it is intentionally absent here.
+  const overview = useMemo(() => {
+    const paths = (progress.data?.paths ?? []).filter(
+      (path) => path.id !== PROGRAMMING_PATH_ID,
+    );
+    return {
+      paths,
+      modules: paths.map((path) =>
         (progress.data?.modules ?? []).filter((module) => module.pathId === path.id),
       ),
-    }),
-    [progress.data],
-  );
+    };
+  }, [progress.data]);
 
   const groups = useMemo<PathGroup[]>(() => {
     const data = overview;

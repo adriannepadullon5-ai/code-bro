@@ -1,220 +1,180 @@
-import { Link, usePathname } from 'expo-router';
-import {
-  FolderOpen,
-  LayoutDashboard,
-  LogOut,
-  ShieldCheck,
-  Users,
-  type LucideIcon,
-} from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { usePathname, useRouter } from 'expo-router';
+import { Menu, ShieldCheck } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/ui/text';
+import { useHardwareBack } from '@/hooks/use-hardware-back';
 import { confirmAction } from '@/lib/confirm';
-import { useAuthStore } from '@/store/auth-store';
+import {
+  adminNavigationMode,
+  isAdminRootPath,
+  resolveAdminBackAction,
+} from '@/lib/admin-navigation';
+import { useProfile } from '@/store/auth-store';
 import { useTheme } from '@/theme';
 
-const ADMIN_NAV_BREAKPOINT = 768;
-
-type AdminLink = {
-  id: 'dashboard' | 'users' | 'content';
-  label: string;
-  href: string;
-  icon: LucideIcon;
-};
-
-const ADMIN_LINKS: AdminLink[] = [
-  { id: 'dashboard', label: 'Overview', href: '/admin', icon: LayoutDashboard },
-  { id: 'users', label: 'Users', href: '/admin/users', icon: Users },
-  { id: 'content', label: 'Content', href: '/admin/content', icon: FolderOpen },
-];
+import { AdminDrawer } from './admin-drawer';
+import { AdminSidebar } from './admin-sidebar';
 
 /**
- * Admin-only application chrome. The sidebar never unmounts: wide viewports
- * get labels, narrow viewports get a permanent icon rail. No student drawer,
- * profile summary, XP or "back to app" escape hatch lives here.
+ * Admin-only console chrome. No learner drawer, profile summary, XP or
+ * "back to app" escape hatch lives here. Drawer state is above the breakpoint
+ * switch so resizing or rotating never unmounts route content.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const { width } = useWindowDimensions();
   const pathname = usePathname();
-  const signOut = useAuthStore((state) => state.signOut);
-  const { colors, radii } = useTheme();
-  const expanded = width >= ADMIN_NAV_BREAKPOINT;
+  const router = useRouter();
+  const profile = useProfile();
+  const { colors, scheme } = useTheme();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [menuFocused, setMenuFocused] = useState(false);
+  const mode = adminNavigationMode(width);
+  const showDrawer = mode === 'drawer' && drawerOpen;
+  const displayName = profile?.displayName?.trim() || 'Administrator';
+  const onAccent = scheme === 'dark' ? colors.background : colors.onPrimary;
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-
-  const handleSignOut = () => {
-    confirmAction({
-      title: 'Sign out?',
-      message: 'You can sign back in with the same admin account.',
-      confirmLabel: 'Sign out',
-      destructive: true,
-      onConfirm: () => {
-        void signOut();
-      },
+  const handleBack = () => {
+    const action = resolveAdminBackAction({
+      drawerOpen: showDrawer,
+      canGoBack: router.canGoBack(),
+      isRoot: isAdminRootPath(pathname),
     });
-  };
 
-  const navItem = (item: AdminLink) => {
-    const active = isActive(item.href);
-    const Icon = item.icon;
-    const label = active ? `${item.label}, current page, selected` : item.label;
+    if (action === 'close-drawer') {
+      setDrawerOpen(false);
+      return true;
+    }
+    if (action === 'go-back') {
+      router.back();
+      return true;
+    }
 
-    return (
-      <Link
-        key={item.id}
-        href={item.href}
-        testID={`admin-nav-${item.id}`}
-        accessibilityRole="link"
-        accessibilityLabel={label}
-        accessibilityState={{ selected: active }}
-        style={[
-          expanded ? styles.sideItem : styles.railItem,
-          {
-            borderRadius: radii.sm,
-            backgroundColor: active ? colors.brandPrimarySoft : 'transparent',
-          },
-        ]}>
-        <Icon
-          size={expanded ? 18 : 20}
-          color={active ? colors.brandPrimary : colors.textSecondary}
-          strokeWidth={1.8}
-        />
-        {expanded ? (
-          <Text
-            variant="bodySmallMedium"
-            numberOfLines={1}
-            style={{ color: active ? colors.brandPrimary : colors.textSecondary }}>
-            {item.label}
-          </Text>
-        ) : null}
-      </Link>
-    );
+    confirmAction({
+      title: 'Exit console?',
+      message: 'CodeBro will return to the start screen.',
+      confirmLabel: 'Exit',
+      onConfirm: () => router.replace('/'),
+    });
+    return true;
   };
+  useHardwareBack(handleBack);
 
   return (
     <SafeAreaView
       edges={['top', 'left', 'right', 'bottom']}
       style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={styles.rootRow}>
-        <View
-          testID="admin-sidebar"
-          accessibilityLabel="Admin console navigation"
-          style={[
-            styles.sidebar,
-            expanded ? styles.sidebarExpanded : styles.sidebarRail,
-            {
-              backgroundColor: colors.surface,
-              borderRightColor: colors.border,
-            },
-          ]}>
-          <View style={expanded ? styles.brandRow : styles.railBrand}>
-            <View style={[styles.brandMark, { backgroundColor: colors.brandPrimary }]}>
-              <ShieldCheck size={18} color={colors.onPrimary} strokeWidth={2} />
-            </View>
-            {expanded ? (
-              <View style={styles.brandCopy}>
-                <Text variant="subtitle">CodeBro</Text>
-                <Text variant="label" color="textTertiary">
-                  ADMIN CONSOLE
-                </Text>
-              </View>
-            ) : null}
-          </View>
+        {mode === 'sidebar' ? (
+          <AdminSidebar pathname={pathname} displayName={displayName} />
+        ) : null}
 
-          {expanded ? (
-            <Text variant="label" color="textTertiary" style={styles.navHeading}>
-              MANAGE
-            </Text>
-          ) : null}
-          <View style={styles.sideLinks}>{ADMIN_LINKS.map(navItem)}</View>
-
-          <View style={styles.sideFooter}>
-            {expanded ? (
-              <View style={[styles.sessionCard, { backgroundColor: colors.surfaceSecondary }]}>
-                <Text variant="caption" color="textSecondary">
-                  Session
-                </Text>
-                <Text variant="bodySmallMedium">Administrator</Text>
-              </View>
-            ) : null}
-            <Pressable
-              testID="admin-sign-out"
-              accessibilityRole="button"
-              accessibilityLabel="Sign out of admin"
-              onPress={handleSignOut}
+        <View style={styles.main}>
+          {mode === 'drawer' ? (
+            <View
               style={[
-                expanded ? styles.footerItem : styles.railItem,
-                { borderRadius: radii.sm },
+                styles.mobileHeader,
+                {
+                  backgroundColor: colors.surface,
+                  borderBottomColor: colors.border,
+                },
               ]}>
-              <LogOut size={18} color={colors.danger} strokeWidth={1.8} />
-              {expanded ? (
-                <Text variant="bodySmallMedium" color="danger">
-                  Sign out
+              <Pressable
+                testID="admin-menu-button"
+                accessibilityRole="button"
+                accessibilityLabel="Open admin navigation"
+                accessibilityState={{ expanded: showDrawer }}
+                onPress={() => setDrawerOpen(true)}
+                onFocus={() => setMenuFocused(true)}
+                onBlur={() => setMenuFocused(false)}
+                style={({ pressed }) => [
+                  styles.menuButton,
+                  {
+                    borderColor: menuFocused ? colors.adminAccent : 'transparent',
+                    backgroundColor: pressed ? colors.surfaceSecondary : 'transparent',
+                  },
+                ]}>
+                <Menu size={24} color={colors.textPrimary} strokeWidth={2} />
+              </Pressable>
+              <View style={[styles.mobileMark, { backgroundColor: colors.adminAccent }]}>
+                <ShieldCheck size={18} color={onAccent} strokeWidth={2} />
+              </View>
+              <View style={styles.mobileBrand}>
+                <Text variant="subtitle" numberOfLines={1} maxFontSizeMultiplier={2}>
+                  Admin Console
                 </Text>
-              ) : null}
-            </Pressable>
+                <Text variant="label" color="textTertiary" maxFontSizeMultiplier={2}>
+                  CODEBRO
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          <View testID="admin-content-frame" style={styles.contentFrame}>
+            {children}
           </View>
         </View>
-        <View style={styles.content}>{children}</View>
       </View>
+
+      {showDrawer ? (
+        <AdminDrawer
+          pathname={pathname}
+          displayName={displayName}
+          onClose={() => setDrawerOpen(false)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  rootRow: { flex: 1, flexDirection: 'row' },
-  sidebar: {
-    borderRightWidth: StyleSheet.hairlineWidth,
-    paddingTop: 16,
-    paddingBottom: 16,
+  root: {
+    flex: 1,
   },
-  sidebarExpanded: { width: 224, paddingHorizontal: 14 },
-  sidebarRail: { width: 64, paddingHorizontal: 8, alignItems: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
-  railBrand: { alignItems: 'center', justifyContent: 'center', width: 48 },
-  brandMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+  rootRow: {
+    flex: 1,
+    flexDirection: 'row',
   },
-  brandCopy: { gap: 1 },
-  navHeading: { marginTop: 24, marginBottom: 8, paddingHorizontal: 8 },
-  sideLinks: { gap: 4, width: '100%' },
-  sideItem: {
-    width: '100%',
-    minHeight: 44,
+  main: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  mobileHeader: {
+    minHeight: 64,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  railItem: {
-    width: 48,
-    height: 48,
+  menuButton: {
+    width: 44,
+    height: 44,
+    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sideFooter: { marginTop: 'auto', gap: 4, width: '100%', alignItems: 'center' },
-  sessionCard: {
-    width: '100%',
-    gap: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
+    borderWidth: 1,
     borderRadius: 10,
   },
-  footerItem: {
-    width: '100%',
-    minHeight: 44,
-    flexDirection: 'row',
+  mobileMark: {
+    width: 32,
+    height: 32,
+    flexShrink: 0,
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 10,
+    justifyContent: 'center',
+    borderRadius: 8,
   },
-  content: { flex: 1 },
+  mobileBrand: {
+    flexShrink: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  contentFrame: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 1100,
+    alignSelf: 'center',
+  },
 });

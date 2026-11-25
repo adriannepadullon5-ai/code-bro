@@ -26,6 +26,7 @@ import type {
   CodeLanguage,
   Difficulty,
   Exercise,
+  ExerciseKind,
   LearningModule,
   LearningPath,
   Leaderboard,
@@ -176,8 +177,10 @@ type ExerciseRow = {
   slug: string;
   title: string;
   language: CodeLanguage;
+  kind: ExerciseKind;
   prompt: string;
   starter_code: string;
+  solution: string;
   hints: string[];
   xp_reward: number;
 };
@@ -422,8 +425,10 @@ function toExercise(row: ExerciseRow, isCompleted: boolean): Exercise {
     slug: row.slug,
     title: row.title,
     language: row.language,
+    kind: row.kind ?? 'code',
     prompt: row.prompt,
     starterCode: row.starter_code,
+    solution: row.solution ?? '',
     hints: row.hints ?? [],
     xpReward: row.xp_reward,
     isCompleted,
@@ -579,8 +584,10 @@ function normalizeAdminData(entity: string, raw: unknown): Record<string, unknow
         slug: adminStr(pick('slug', 'slug')),
         title: adminStr(pick('title', 'title')),
         language: adminStr(pick('language', 'language'), 'javascript'),
+        kind: adminStr(pick('kind', 'kind'), 'code'),
         prompt: adminStr(pick('prompt', 'prompt')),
         starterCode: adminStr(pick('starterCode', 'starter_code')),
+        solution: adminStr(pick('solution', 'solution')),
         hints: pick('hints', 'hints') ?? [],
         xpReward: adminNum(pick('xpReward', 'xp_reward')),
         isPublished: Boolean(pick('isPublished', 'is_published')),
@@ -991,7 +998,7 @@ export function createSupabaseBackend(): Backend {
         const userId = await requireUserId();
         const { data, error } = await client
           .from('exercises')
-          .select('id,module_id,slug,title,language,prompt,starter_code,hints,xp_reward')
+          .select('id,module_id,slug,title,language,kind,prompt,starter_code,solution,hints,xp_reward')
           .eq('module_id', moduleId)
           .order('id');
         if (error) fail('exercises.select', error);
@@ -1008,7 +1015,7 @@ export function createSupabaseBackend(): Backend {
         const userId = await requireUserId();
         const { data, error } = await client
           .from('exercises')
-          .select('id,module_id,slug,title,language,prompt,starter_code,hints,xp_reward')
+          .select('id,module_id,slug,title,language,kind,prompt,starter_code,solution,hints,xp_reward')
           .eq('id', exerciseId)
           .maybeSingle<ExerciseRow>();
         if (error) fail('exercises.select', error);
@@ -1017,12 +1024,13 @@ export function createSupabaseBackend(): Backend {
         return toExercise(data, completed.has(data.id));
       },
 
-      async submitExercise(exerciseId: string, code: string) {
+      async submitExercise(exerciseId: string, code: string, hintsUsed = 0) {
         const client = getSupabaseClient();
         const { data, error } = await client.rpc('submit_exercise', {
           p_exercise_id: exerciseId,
           p_code: code,
           p_today: todayIso(),
+          p_hints_used: hintsUsed,
         });
         if (error) fail('rpc.submit_exercise', error);
         const payload = jsonData<{
@@ -1523,6 +1531,8 @@ export function createSupabaseBackend(): Backend {
             p_hints: input.hints,
             p_xp_reward: input.xpReward,
             p_published: input.published,
+            p_kind: input.kind ?? null,
+            p_solution: input.solution ?? null,
           });
           if (error) fail('rpc.admin_save_exercise', error);
           return adminItemFrom('exercise', jsonData<unknown>(data, 'rpc.admin_save_exercise'));

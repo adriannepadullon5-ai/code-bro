@@ -1,5 +1,6 @@
--- CodeBro · M5 verification: exercises are checked by pattern, never executed,
--- and XP is awarded only on the first successful submission.
+-- CodeBro · M5 verification: exercises are checked by pattern or static answer
+-- key, never executed. XP is awarded only on the first successful submission,
+-- with a 20 XP bonus when no hint was opened.
 -- Run against a throwaway database after applying supabase/schema.sql and supabase/seed.sql,
 -- with the auth stub from supabase/tests/stubs.sql (or the local validation stub).
 
@@ -46,7 +47,7 @@ begin
     raise exception 'A forbidden pattern must not pass.';
   end if;
 
-  -- Valid solution: passes and awards the exercise reward once.
+  -- First pass with no hints: 60 XP reward + 20 XP bonus.
   v_result := public.submit_exercise(
     'ex-url-safety',
     'function isSafeUrl(url) { return url.startsWith("https://"); }'
@@ -54,27 +55,61 @@ begin
   if not (v_result ->> 'passed')::boolean then
     raise exception 'A valid solution must pass.';
   end if;
-  if (v_result ->> 'xp_awarded')::integer <> 60 then
-    raise exception 'First pass must award 60 XP, got %.', v_result ->> 'xp_awarded';
+  if (v_result ->> 'xp_awarded')::integer <> 80 then
+    raise exception 'First pass must award 80 XP, got %.', v_result ->> 'xp_awarded';
   end if;
 
   -- Re-submitting the same exercise must not award XP again.
   v_result := public.submit_exercise(
     'ex-url-safety',
-    'function isSafeUrl(url) { return url.startsWith("https://"); }'
+    'function isSafeUrl(url) { return url.startsWith("https://"); }',
+    p_hints_used => 0
   );
   if (v_result ->> 'xp_awarded')::integer <> 0 then
     raise exception 'A repeated pass must not re-award XP.';
   end if;
 
+  -- Opening a hint removes the bonus but keeps the base reward.
+  v_result := public.submit_exercise(
+    'ex-pass-length',
+    'function isStrongPassword(value) { return value.length >= 12; }',
+    p_hints_used => 1
+  );
+  if not (v_result ->> 'passed')::boolean then
+    raise exception 'The hinted solution must still pass.';
+  end if;
+  if (v_result ->> 'xp_awarded')::integer <> 60 then
+    raise exception 'A hinted pass must award 60 XP, got %.', v_result ->> 'xp_awarded';
+  end if;
+
+  -- Fill-in-the-blank is checked as normalized static text, not executed.
+  v_result := public.submit_exercise('ex-prog-java-fill', 'long');
+  if (v_result ->> 'passed')::boolean then
+    raise exception 'A wrong fill-in-the-blank answer must not pass.';
+  end if;
+
+  v_result := public.submit_exercise('ex-prog-java-fill', ' INT ');
+  if not (v_result ->> 'passed')::boolean then
+    raise exception 'A normalized static answer must pass.';
+  end if;
+  if (v_result ->> 'xp_awarded')::integer <> 80 then
+    raise exception 'A programming pass must award 80 XP, got %.', v_result ->> 'xp_awarded';
+  end if;
+  if not exists (
+    select 1 from public.user_badges
+    where user_id = auth.uid() and badge_id = 'badge-code-starter'
+  ) then
+    raise exception 'Solving a programming problem must award Code starter.';
+  end if;
+
   select xp into v_xp from public.profiles where id = auth.uid();
-  if v_xp <> 60 then
-    raise exception 'Exercise XP idempotency broken: XP is %, expected 60.', v_xp;
+  if v_xp <> 220 then
+    raise exception 'Exercise XP total is %, expected 220.', v_xp;
   end if;
 
   select count(*) into v_events from public.xp_events where user_id = auth.uid();
-  if v_events <> 1 then
-    raise exception 'Expected 1 XP event after two passes, got %.', v_events;
+  if v_events <> 3 then
+    raise exception 'Expected 3 XP events after three first passes, got %.', v_events;
   end if;
 
   select count(*), bool_and(passed) into v_submissions, v_passed

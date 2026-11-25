@@ -51,12 +51,6 @@ import type { Leaderboard } from '@/types';
 
 const TOP_COUNT = 8;
 
-// The only new colours in this screen: rank accents for the podium.
-const RANK_COLORS: Record<1 | 2 | 3, string> = {
-  1: '#FBBF24',
-  2: '#A8B8D8',
-  3: '#E07A3F',
-};
 const PODIUM_HEIGHTS: Record<1 | 2 | 3, number> = { 1: 200, 2: 176, 3: 160 };
 const PODIUM_DELAY: Record<1 | 2 | 3, number> = { 1: 200, 2: 0, 3: 100 };
 const PODIUM_ORDER: readonly (1 | 2 | 3)[] = [2, 1, 3];
@@ -68,8 +62,10 @@ const SCOPES: readonly { value: Leaderboard['scope']; label: string }[] = [
 
 type PodiumRank = 1 | 2 | 3;
 
-function rankColor(rank: number): string {
-  return rank === 1 || rank === 2 || rank === 3 ? RANK_COLORS[rank] : RANK_COLORS[3];
+function rankColor(colors: Palette, rank: number): string {
+  if (rank === 1) return colors.rankGold;
+  if (rank === 2) return colors.rankSilver;
+  return colors.rankBronze;
 }
 
 function ordinal(rank: number): string {
@@ -88,7 +84,7 @@ function ordinal(rank: number): string {
 }
 
 function podiumCardStyle(colors: Palette, rank: 1 | 2 | 3, isCurrentUser = false): ViewStyle {
-  const accent = isCurrentUser ? colors.brandPrimary : rankColor(rank);
+  const accent = isCurrentUser ? colors.brandPrimary : rankColor(colors, rank);
   return {
     backgroundColor: colors.surface,
     borderColor: accent,
@@ -103,11 +99,11 @@ function podiumCardStyle(colors: Palette, rank: 1 | 2 | 3, isCurrentUser = false
   };
 }
 
-function monthDay(iso: string): string {
-  const [, month, day] = iso.split('-');
+function monthDay(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return '';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const index = Number(month) - 1;
-  return `${months[index] ?? ''} ${Number(day)}`;
+  return `${months[Number(match[2]) - 1] ?? ''} ${Number(match[3])}`;
 }
 
 function weeklyWindowLabel(): string {
@@ -563,7 +559,7 @@ function PodiumCard({
     transform: [{ translateY: (1 - progress.value) * 16 }],
   }));
 
-  const accent = rankColor(rank);
+  const accent = rankColor(colors, rank);
   const avatarSize = rank === 1 ? 64 : 52;
   const Icon = rank === 1 ? Trophy : Medal;
 
@@ -648,7 +644,7 @@ function EmptyPodiumSlot({ rank }: { rank: PodiumRank }) {
       <Text
         variant="captionMedium"
         color="textPrimary"
-        style={[styles.podiumRankText, { color: rankColor(rank) }]}>
+        style={[styles.podiumRankText, { color: rankColor(colors, rank) }]}>
         {ordinal(rank)}
       </Text>
       <Text variant="h3" color="textTertiary" style={styles.emptySlotDash}>

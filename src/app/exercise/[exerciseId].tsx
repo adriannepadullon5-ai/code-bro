@@ -40,6 +40,8 @@ import {
 } from '@/components/ui';
 import { useExercise, useSubmitExercise } from '@/hooks/use-exercise';
 import { useHardwareBack } from '@/hooks/use-hardware-back';
+import { HINT_FREE_BONUS_XP } from '@/lib/exercise-runner';
+import { EXERCISE_KIND_LABELS, isProgrammingExerciseId } from '@/lib/programming';
 import { useTheme } from '@/theme';
 import type { Exercise, ExerciseResult } from '@/types';
 
@@ -55,13 +57,15 @@ export default function ExerciseScreen() {
       router.back();
       return;
     }
-    router.replace('/(tabs)/learn');
-  }, [router]);
+    router.replace(
+      isProgrammingExerciseId(exerciseId) ? '/(tabs)/programming' : '/(tabs)/learn',
+    );
+  }, [exerciseId, router]);
 
   if (exerciseQuery.isPending) {
     return (
       <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title="Code exercise" onBack={leave} backLabel="Module" />
+        <ScreenHeader title="Code exercise" onBack={leave} backLabel="Practice" />
         <LoadingState message="Loading exercise…" />
       </Screen>
     );
@@ -70,7 +74,7 @@ export default function ExerciseScreen() {
   if (exerciseQuery.isError || !exercise) {
     return (
       <Screen edges={['top', 'left', 'right', 'bottom']}>
-        <ScreenHeader title="Code exercise" onBack={leave} backLabel="Module" />
+        <ScreenHeader title="Code exercise" onBack={leave} backLabel="Practice" />
         <ErrorState
           title="Couldn't load this exercise"
           description="Check your connection and try again."
@@ -91,15 +95,29 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
   const { colors, typography } = useTheme();
   const submit = useSubmitExercise();
 
-  const [code, setCode] = useState(exercise.starterCode);
+  const isFillBlank = exercise.kind === 'fill-in-the-blank';
+  const isArrange = exercise.kind === 'arrange-code';
+  const initialCode = isFillBlank || isArrange ? '' : exercise.starterCode;
+
+  const [code, setCode] = useState(initialCode);
+  const [orderedIndices, setOrderedIndices] = useState<number[]>([]);
   const [revealedHints, setRevealedHints] = useState(0);
   const [result, setResult] = useState<ExerciseResult | null>(null);
+  const [failedAttempts, setFailedAttempts] = useState(0);
+  const [solutionShown, setSolutionShown] = useState(false);
   const [practicing, setPracticing] = useState(!exercise.isCompleted);
+
+  const availableLines = useMemo(
+    () => exercise.starterCode.split('\n').filter((line) => line.length > 0),
+    [exercise.starterCode],
+  );
 
   const completed = exercise.isCompleted && !practicing;
   const passed = result?.passed === true || completed;
-  const dirty = code !== exercise.starterCode;
+  const dirty = code !== initialCode;
   const lineCount = useMemo(() => Math.max(1, code.split('\n').length), [code]);
+  const canShowSolution = failedAttempts >= 3 && !passed && Boolean(exercise.solution);
+  const backLabel = isProgrammingExerciseId(exercise.id) ? 'Programming' : 'Module';
 
   const leave = useCallback(() => {
     Keyboard.dismiss();
@@ -107,16 +125,18 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
       router.back();
       return;
     }
-    router.replace('/(tabs)/learn');
-  }, [router]);
+    router.replace(
+      isProgrammingExerciseId(exercise.id) ? '/(tabs)/programming' : '/(tabs)/learn',
+    );
+  }, [exercise.id, router]);
 
   const handleBack = useCallback(() => {
     if (!dirty || passed || Platform.OS === 'web') {
       leave();
       return true;
     }
-    Alert.alert('Leave exercise?', 'Your code is not saved. You can start again from the starter code.', [
-      { text: 'Keep coding', style: 'cancel' },
+    Alert.alert('Leave exercise?', 'Your answer is not saved. You can start again from the starter code.', [
+      { text: 'Keep working', style: 'cancel' },
       { text: 'Leave', style: 'destructive', onPress: leave },
     ]);
     return true;
@@ -125,11 +145,14 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
   useHardwareBack(handleBack, isFocused);
 
   const handleReset = useCallback(() => {
-    setCode(exercise.starterCode);
+    setCode(initialCode);
+    setOrderedIndices([]);
     setResult(null);
+    setFailedAttempts(0);
+    setSolutionShown(false);
     setPracticing(true);
     Keyboard.dismiss();
-  }, [exercise.starterCode]);
+  }, [initialCode]);
 
   const handleRun = useCallback(async () => {
     if (submit.isPending) return;
@@ -141,29 +164,58 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
         hintsUsed: revealedHints,
       });
       setResult(next);
+      if (next.passed) {
+        setFailedAttempts(0);
+        setSolutionShown(false);
+      } else {
+        setFailedAttempts((count) => count + 1);
+      }
     } catch {
-      // The mutation error state keeps the learner on the editor with their code.
+      // The mutation error state keeps the learner on the editor with their answer.
     }
   }, [code, exercise.id, revealedHints, submit]);
 
   const handlePracticeAgain = useCallback(() => {
-    setCode(exercise.starterCode);
-    setResult(null);
-    setPracticing(true);
-    Keyboard.dismiss();
-  }, [exercise.starterCode]);
+    handleReset();
+  }, [handleReset]);
+
+  const clearFeedback = useCallback(() => {
+    if (result) setResult(null);
+    if (!practicing) setPracticing(true);
+  }, [practicing, result]);
+
+  const appendLine = useCallback(
+    (index: number) => {
+      if (orderedIndices.includes(index)) return;
+      const next = [...orderedIndices, index];
+      setOrderedIndices(next);
+      setCode(next.map((lineIndex) => availableLines[lineIndex]).join('\n'));
+      clearFeedback();
+    },
+    [availableLines, clearFeedback, orderedIndices],
+  );
+
+  const removeLastLine = useCallback(() => {
+    const next = orderedIndices.slice(0, -1);
+    setOrderedIndices(next);
+    setCode(next.map((lineIndex) => availableLines[lineIndex]).join('\n'));
+    clearFeedback();
+  }, [availableLines, clearFeedback, orderedIndices]);
 
   const hints = exercise.hints ?? [];
   const hasMoreHints = revealedHints < hints.length;
   const isSuccess = result?.passed === true;
   const isFailure = result !== null && !result.passed;
+  const bonus = result && result.xpAwarded > exercise.xpReward
+    ? result.xpAwarded - exercise.xpReward
+    : 0;
 
   return (
     <Screen edges={['top', 'left', 'right', 'bottom']}>
       <ScreenHeader
-        title="Code exercise"
+        title={isProgrammingExerciseId(exercise.id) ? 'Code problem' : 'Code exercise'}
         onBack={handleBack}
-        backLabel="Module"
+        backLabel={backLabel}
         right={<IconButton icon={X} label="Close exercise" onPress={handleBack} />}
       />
       <KeyboardAvoidingView
@@ -176,7 +228,8 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
           keyboardShouldPersistTaps="handled"
           contentInsetAdjustmentBehavior="never">
           <View style={styles.tagRow}>
-            <Tag label={exercise.language} tone="accent" />
+            <Tag label={exercise.language.toUpperCase()} tone="accent" />
+            <Tag label={EXERCISE_KIND_LABELS[exercise.kind]} tone="brand" />
             <Tag label={`${exercise.xpReward} XP`} tone="brand" />
             {completed ? <Tag label="Completed" tone="success" /> : null}
           </View>
@@ -220,7 +273,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 <View style={styles.cardHeadCopy}>
                   <Text variant="title">Need a hint?</Text>
                   <Text variant="caption" color="textSecondary">
-                    {revealedHints} of {hints.length} shown · hints are free
+                    {revealedHints} of {hints.length} shown · solve with none for +{HINT_FREE_BONUS_XP} XP
                   </Text>
                 </View>
               </View>
@@ -260,7 +313,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 { backgroundColor: colors.code.header, borderBottomColor: colors.border },
               ]}>
               <Text variant="label" style={{ color: colors.code.muted }}>
-                YOUR SOLUTION
+                {isFillBlank ? 'YOUR ANSWER' : isArrange ? 'ARRANGE THE LINES' : 'YOUR SOLUTION'}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -275,48 +328,129 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
               </Pressable>
             </View>
 
-            <View style={styles.editorBody}>
-              <View style={styles.gutter} pointerEvents="none">
-                {Array.from({ length: lineCount }, (_, index) => (
-                  <Text
-                    key={`line-${index + 1}`}
-                    variant="monoSm"
-                    style={[styles.gutterLine, { color: colors.code.comment }]}>
-                    {index + 1}
-                  </Text>
-                ))}
+            {isFillBlank ? (
+              <View style={styles.fillBody}>
+                <Text variant="monoSm" style={{ color: colors.code.comment }}>
+                  {exercise.starterCode}
+                </Text>
+                <TextInput
+                  value={code}
+                  onChangeText={(text) => {
+                    setCode(text);
+                    clearFeedback();
+                  }}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  selectionColor={colors.brandPrimary}
+                  accessibilityLabel="Missing word"
+                  testID="exercise-answer-input"
+                  placeholder="Type the missing word"
+                  placeholderTextColor={colors.code.comment}
+                  style={[
+                    typography.monoSm,
+                    NO_OUTLINE,
+                    styles.fillInput,
+                    { color: colors.code.text, borderColor: colors.border },
+                  ]}
+                />
               </View>
-              <TextInput
-                value={code}
-                onChangeText={(text) => {
-                  setCode(text);
-                  if (result) setResult(null);
-                  if (!practicing) setPracticing(true);
-                }}
-                multiline
-                scrollEnabled={false}
-                autoCapitalize="none"
-                autoCorrect={false}
-                spellCheck={false}
-                selectionColor={colors.brandPrimary}
-                accessibilityLabel="Code editor"
-                placeholder="Write your solution here"
-                placeholderTextColor={colors.code.comment}
-                textAlignVertical="top"
-                style={[
-                  typography.monoSm,
-                  styles.codeInput,
-                  NO_OUTLINE,
-                  { color: colors.code.text, lineHeight: 20 },
-                ]}
-              />
-            </View>
+            ) : isArrange ? (
+              <View style={styles.arrangeBody}>
+                {orderedIndices.length > 0 ? (
+                  <View style={styles.arrangeAnswer} testID="arrange-answer">
+                    <Text variant="label" style={{ color: colors.code.muted }}>
+                      YOUR ORDER
+                    </Text>
+                    {orderedIndices.map((lineIndex, position) => (
+                      <Text
+                        key={`chosen-${lineIndex}`}
+                        variant="monoSm"
+                        style={{ color: colors.code.text }}>
+                        {position + 1}. {availableLines[lineIndex]}
+                      </Text>
+                    ))}
+                    <Button
+                      title="Remove last line"
+                      variant="outline"
+                      size="sm"
+                      fullWidth={false}
+                      onPress={removeLastLine}
+                    />
+                  </View>
+                ) : (
+                  <Text variant="caption" color="textSecondary">
+                    Tap a line below to add it to your answer.
+                  </Text>
+                )}
+
+                <Text variant="label" style={{ color: colors.code.muted }}>
+                  AVAILABLE LINES
+                </Text>
+                {availableLines.map((line, index) =>
+                  orderedIndices.includes(index) ? null : (
+                    <Pressable
+                      key={`line-${index}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add line ${index + 1}: ${line.trim()}`}
+                      testID={`arrange-option-${index}`}
+                      onPress={() => appendLine(index)}
+                      style={[
+                        styles.arrangeOption,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}>
+                      <Text variant="monoSm" style={{ color: colors.code.text }}>
+                        {line}
+                      </Text>
+                    </Pressable>
+                  ),
+                )}
+              </View>
+            ) : (
+              <View style={styles.editorBody}>
+                <View style={styles.gutter} pointerEvents="none">
+                  {Array.from({ length: lineCount }, (_, index) => (
+                    <Text
+                      key={`line-${index + 1}`}
+                      variant="monoSm"
+                      style={[styles.gutterLine, { color: colors.code.comment }]}>
+                      {index + 1}
+                    </Text>
+                  ))}
+                </View>
+                <TextInput
+                  value={code}
+                  onChangeText={(text) => {
+                    setCode(text);
+                    clearFeedback();
+                  }}
+                  multiline
+                  scrollEnabled={false}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  spellCheck={false}
+                  selectionColor={colors.brandPrimary}
+                  accessibilityLabel="Code editor"
+                  placeholder="Write your solution here"
+                  placeholderTextColor={colors.code.comment}
+                  textAlignVertical="top"
+                  style={[
+                    typography.monoSm,
+                    styles.codeInput,
+                    NO_OUTLINE,
+                    { color: colors.code.text, lineHeight: 20 },
+                  ]}
+                />
+              </View>
+            )}
           </View>
 
           <View style={styles.safeNote}>
             <ShieldCheck size={15} color={colors.textSecondary} strokeWidth={1.8} />
             <Text variant="caption" color="textSecondary" style={styles.safeNoteText}>
-              Safe checks only. Your code is inspected for the required pieces and is never executed.
+              {isArrange
+                ? 'Safe checks only. Your line order is compared as text and never executed.'
+                : 'Safe checks only. Your answer is inspected for the required pieces and is never executed.'}
             </Text>
           </View>
 
@@ -339,6 +473,33 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
               </View>
               <Text variant="bodySmall" color="textSecondary">
                 {result.message}
+              </Text>
+            </Card>
+          ) : null}
+
+          {canShowSolution && !solutionShown ? (
+            <Button
+              title="Show solution"
+              variant="outline"
+              onPress={() => setSolutionShown(true)}
+              testID="exercise-show-solution"
+            />
+          ) : null}
+
+          {solutionShown ? (
+            <Card
+              tone="secondary"
+              padded
+              style={styles.solutionCard}
+              testID="exercise-solution">
+              <Text variant="label" color="textSecondary">
+                STATIC ANSWER KEY
+              </Text>
+              <Text variant="monoSm" style={{ color: colors.code.text }}>
+                {exercise.solution}
+              </Text>
+              <Text variant="caption" color="textSecondary">
+                Use it to understand the pattern, then try again from scratch.
               </Text>
             </Card>
           ) : null}
@@ -366,6 +527,11 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
               {result.output ? (
                 <Text variant="monoXs" color="textSecondary">
                   {result.output}
+                </Text>
+              ) : null}
+              {bonus > 0 && revealedHints === 0 ? (
+                <Text variant="caption" color="success">
+                  No hints used · +{bonus} XP bonus
                 </Text>
               ) : null}
               <View style={[styles.xpPill, { backgroundColor: colors.surface }]}>
@@ -397,7 +563,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
             {passed ? (
               <>
                 <Button
-                  title="Back to module"
+                  title={isProgrammingExerciseId(exercise.id) ? 'Back to programming' : 'Back to module'}
                   onPress={leave}
                   icon={<Check size={18} color={colors.onPrimary} strokeWidth={2.2} />}
                 />
@@ -410,14 +576,14 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
               </>
             ) : (
               <Button
-                title="Run checks"
+                title={isFillBlank || isArrange ? 'Check answer' : 'Run checks'}
                 onPress={() => {
                   void handleRun();
                 }}
                 loading={submit.isPending}
                 disabled={code.trim().length === 0}
                 icon={<Play size={18} color={colors.onPrimary} strokeWidth={2} />}
-                accessibilityHint="Checks the code by pattern without running it"
+                accessibilityHint="Checks the answer by pattern without running it"
               />
             )}
             <Text variant="caption" color="textSecondary" style={styles.caption}>
@@ -467,10 +633,27 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     includeFontPadding: false,
   },
+  fillBody: { gap: 12, padding: 14 },
+  fillInput: {
+    minHeight: 46,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderRadius: 8,
+  },
+  arrangeBody: { gap: 8, padding: 14 },
+  arrangeAnswer: { gap: 6, padding: 10, borderRadius: 8 },
+  arrangeOption: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderRadius: 8,
+  },
   safeNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 2 },
   safeNoteText: { flex: 1 },
   resultCard: { gap: 8, borderWidth: 1 },
   resultIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  solutionCard: { gap: 8, borderWidth: 1 },
   xpPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

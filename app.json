@@ -43,6 +43,17 @@
         }
       ],
       "expo-web-browser"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6df529b8-1cf9-4c5d-8fb3-e84754b4407a"
+      }
+    },
+    "owner": "kian_manatad"
   }
 }

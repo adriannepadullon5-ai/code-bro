@@ -45,6 +45,34 @@ function flattenStyle(node: { props: { style?: unknown } }): Record<string, unkn
   >;
 }
 
+const countedOptions = [
+  { value: 'all', label: 'All', count: '4/16', accessibilityLabel: 'All, 4 of 16 solved' },
+  { value: 'java', label: 'Java', count: '2/4', accessibilityLabel: 'Java, 2 of 4 solved' },
+  { value: 'python', label: 'Python', count: '1/4', accessibilityLabel: 'Python, 1 of 4 solved' },
+  { value: 'css', label: 'CSS', count: '0/4', accessibilityLabel: 'CSS, 0 of 4 solved' },
+  { value: 'html', label: 'HTML', count: '1/4', accessibilityLabel: 'HTML, 1 of 4 solved' },
+] as const;
+
+function renderCountedControl(): ReactTestRenderer {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      <ThemeProvider>
+        <SegmentedControl
+          accessibilityLabel="Filter programming problems by language"
+          options={countedOptions}
+          value="all"
+          onChange={() => {}}
+          scrollable
+          minHeight={48}
+          testID="programming-filter"
+        />
+      </ThemeProvider>,
+    );
+  });
+  return renderer;
+}
+
 describe('shared SegmentedControl responsive layout', () => {
   it('gives every segment equal width and a 44px minimum height', () => {
     const segments = hostNodes(renderControl(), (node) => node.props.accessibilityRole === 'radio');
@@ -113,3 +141,42 @@ describe('shared SegmentedControl responsive layout', () => {
     ).toHaveLength(0);
   });
 });
+
+describe('scrollable counted SegmentedControl', () => {
+  it('renders solved/total counts with 48px touch targets', () => {
+    const renderer = renderCountedControl();
+    const segments = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radio');
+
+    expect(segments).toHaveLength(5);
+    segments.forEach((segment) => {
+      const style = flattenStyle(segment);
+      expect(style.minHeight).toBe(48);
+      expect(style.flex).toBeUndefined();
+    });
+    expect(hostText(renderer)).toContain('2/4');
+    expect(hostText(renderer)).toContain('Python');
+  });
+
+  it('gives counted segments a screen-reader-friendly label', () => {
+    const renderer = renderCountedControl();
+    const java = renderer.root.findByProps({ testID: 'programming-filter-java' });
+
+    expect(java.props.accessibilityLabel).toBe('Java, 2 of 4 solved');
+    expect(java.props.accessibilityState).toEqual({ selected: false });
+  });
+
+  it('keeps the group semantics when the row scrolls', () => {
+    const renderer = renderCountedControl();
+    const groups = hostNodes(renderer, (node) => node.props.accessibilityRole === 'radiogroup');
+
+    expect(groups).toHaveLength(1);
+    expect(renderer.root.findByProps({ testID: 'programming-filter' })).toBeTruthy();
+  });
+});
+
+function hostText(renderer: ReactTestRenderer): string {
+  return renderer.root
+    .findAll((node: ReactTestInstance) => typeof node.type === 'string' && typeof node.props.children === 'string')
+    .map((node) => String(node.props.children))
+    .join(' | ');
+}

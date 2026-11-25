@@ -63,21 +63,22 @@ describe('shared How it works guide', () => {
     expect(JSON.stringify(renderer.toJSON())).toContain('How it works');
   });
 
-  it('opens a dialog with every guide step and closes it', () => {
+  it('opens an accessible sheet with every guide step and closes it', () => {
     const renderer = renderGuide();
-    expect(renderer.root.findAll(
-      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
-    )).toHaveLength(0);
+    expect(findHost(renderer, 'help-guide-sheet')).toHaveLength(0);
 
     const trigger = findPressable(renderer, 'challenge-help');
     act(() => {
       (trigger.props.onPress as () => void)();
     });
 
-    const dialog = renderer.root.findAll(
-      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
-    );
-    expect(dialog).toHaveLength(1);
+    const sheet = findHost(renderer, 'help-guide-sheet');
+    expect(sheet).toHaveLength(1);
+    expect(sheet[0].props.accessibilityRole).toBeUndefined();
+    expect(sheet[0].props.accessible).toBe(true);
+    expect(sheet[0].props.accessibilityLabel).toBe('How it works');
+    expect(sheet[0].props.accessibilityViewIsModal).toBe(true);
+    expect(sheet[0].props.importantForAccessibility).toBe('yes');
     const json = JSON.stringify(renderer.toJSON());
     steps.forEach((step) => {
       expect(json).toContain(step.title);
@@ -88,9 +89,7 @@ describe('shared How it works guide', () => {
     act(() => {
       (close.props.onPress as () => void)();
     });
-    expect(renderer.root.findAll(
-      (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'dialog',
-    )).toHaveLength(0);
+    expect(findHost(renderer, 'help-guide-sheet')).toHaveLength(0);
   });
 
   it('marks the guide as seen when the trigger is opened', () => {

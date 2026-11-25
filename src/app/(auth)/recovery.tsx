@@ -71,7 +71,6 @@ export default function RecoveryScreen() {
         />
         <Button
           title="Resend email"
-          variant="secondary"
           onPress={handleResend}
           loading={resending}
           disabled={email === 'your email address'}

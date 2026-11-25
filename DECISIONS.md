@@ -1466,3 +1466,93 @@ Commands actually run on this working tree: `npm run typecheck` (pass),
 hosted Supabase verification and a human visual review of web captures are
 **NOT RUN**.
 
+## M15 — Admin Console (UI only)
+
+This section supersedes the earlier M9/Part 4 UI decisions that put admin entry
+in learner Settings and reused the learner shell. No backend decision changed.
+
+### Scope and routing
+
+- Admins get a separate console shell (`src/app/admin/_layout.tsx`); learner
+  tabs, drawer and top bar are never rendered for `profile.isAdmin`. There is no
+  learner-view toggle and no learner destination in admin chrome.
+- The six destinations are exactly Overview, Content, Learners, Leaderboard,
+  Activity and Settings. Leaderboard is an admin console destination and does
+  not import learner chrome. Admin Settings contains only appearance, account
+  display name and sign out. Content editors stay nested under Content as
+  non-nav routes.
+- `src/lib/admin-access.ts` centralises routing: admins boot to `/admin` from
+  the index route, learner deep links from an admin session redirect to
+  `/admin`, and non-admins landing on `/admin/*` return to learner Home.
+  `/admin/users` is a compatibility redirect to `/admin/learners`.
+- Client routing remains a convenience. SQL, migrations, seed data, backend
+  services, admin RPCs, RLS and `is_admin` checks were untouched;
+  `git diff --stat -- supabase/ src/services/backend/` is empty.
+
+### Layout and visual decisions
+
+- Followed the supplied admin Figma frames first (`1:817`, `1:486`, `1:655`,
+  `1:739`, `1:205`, `1:308`, `1:395`, `1:115`, `1:40`, `1:573` and their light
+  twins), then reused existing tokens and UI primitives for states/details.
+- Below 768px the console shows a labelled drawer opened by an always-visible
+  44px menu button, with no permanent icon rail. At 768px and above it shows a
+  fixed labelled ~240px sidebar with console logo, grouped items, admin name and
+  `ADMIN` chip; content is capped at ~1100px. Switching on resize preserves the
+  route and the drawer state.
+- Both chrome modes share one 48dp row: flex/centred content, 24×24 icon and
+  label boxes, `includeFontPadding: false`, `textAlignVertical: 'center'`,
+  explicit `lineHeight`, and the selected pill is the row itself. The shared
+  learner `NavItem` and admin row use `minHeight` so 200% font scale cannot clip.
+- `src/dev/nav-item-debug.tsx` is a development-only fixture exposed at
+  `/admin/debug-nav` behind `__DEV__`. It outlines the icon box, label box and
+  selected pill so native text metrics can be checked on a phone. Native
+  Android alignment is **NOT VERIFIED**: a phone screenshot of that route is
+  still required.
+- Added one semantic token, `adminAccent`, matching the Figma palette family:
+  light `#6D28D9`, dark `#C4B5FD`. Measured contrast: light accent on light
+  background 6.79:1, on white 7.10:1, white on accent 7.10:1; dark accent on
+  dark background 10.20:1, on dark surface 8.93:1, dark text on accent 10.20:1.
+- The sixth destination, Leaderboard, reuses `useLeaderboard(scope)` with
+  Weekly/All-time scopes but has its own console-native composition: a muted
+  violet gradient podium with a crowned champion, medallions, relative-XP bars
+  and a six-row rank ladder. The champion uses a deep aubergine-to-violet
+  gradient instead of the flat bright accent: white text measures 10.95:1 and
+  8.98:1 on the light stops, and light text measures 15.52:1 and 11.53:1 on the
+  dark stops. The gradient is applied with React Native 0.88's `backgroundImage`
+  style property, so no new dependency was added.
+  `leaderboardPodiumColumns(width)` stacks the podium below 600px and uses three
+  columns at 600px and above. Rank and XP are written as visible labels, so the
+  colour bars are decorative rather than the only signal. No backend or
+  permission changed.
+- The shared help guide does not set `accessibilityRole="dialog"`: React Native
+  0.88 rejects that role on Android with an `RCTView` accessibility-role update
+  error. The sheet uses `accessible`, `accessibilityLabel`,
+  `accessibilityViewIsModal` and `importantForAccessibility="yes"` instead.
+- Every admin screen has loading, empty and error states. Controls are at least
+  44px, labels and roles are exposed, selected items are announced, the web
+  focus ring is visible, reduce motion is honoured, and the chrome was checked
+  at 130% and 200% font scale without clipping.
+
+### Verification and screenshots
+
+- `node scripts/check-web-console.mjs` uses deterministic demo fixtures
+  (`EXPO_PUBLIC_BACKEND_MODE=demo` plus local demo email/password values) to
+  sign in a non-admin learner for student captures and the seeded admin for
+  console captures. No real credentials are read or printed.
+- The exported web build passed with 0 console errors/warnings and all DOM
+  assertions: six labelled admin rows, 44px menu trigger, 48px row geometry,
+  24px icon/label boxes, no learner destinations in admin chrome, one selected
+  item, 1100px content cap, a muted gradient three-card leaderboard podium with
+  six ladder rows, and no clipping or horizontal overflow at 130%/200% font scale on
+  390px and 1280px in light and dark.
+- Screenshots in `docs/screenshots/`:
+  `admin-{overview,content,learners,leaderboard,activity,settings}-{light,dark}-{390,1280}.png`
+  and `admin-drawer-open-{light,dark}-390.png`. They verify rendered layout and
+  chrome through DOM assertions; visual review of every image by a human is
+  **NOT RUN**.
+- Final commands run on this tree (all passed): `npx tsc --noEmit`,
+  `npx expo lint`, `npx jest --runInBand` (64 suites / 384 tests),
+  `npx expo-doctor` (20/20), `npx expo export --platform android`,
+  `git diff --stat`, and `git diff --stat -- supabase/ src/services/backend/`
+  (empty). Native-device screenshot capture, EAS build/submit and hosted
+  Supabase checks remain **NOT RUN**.

@@ -16,6 +16,7 @@ export default function TabsLayout() {
         }}>
         <Stack.Screen name="home" />
         <Stack.Screen name="learn" />
+        <Stack.Screen name="programming" />
         <Stack.Screen name="challenges" />
         <Stack.Screen name="leaderboard" />
         <Stack.Screen name="streak" />

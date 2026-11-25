@@ -113,8 +113,11 @@ export function HelpGuide({
             style={styles.backdrop}
           />
           <View
-            accessibilityRole="dialog"
+            testID="help-guide-sheet"
+            accessible
             accessibilityLabel={title}
+            accessibilityViewIsModal
+            importantForAccessibility="yes"
             style={[styles.sheet, { backgroundColor: colors.surface, borderRadius: radii.xl }]}>
             <View style={styles.sheetHead}>
               <Text variant="title">{title}</Text>

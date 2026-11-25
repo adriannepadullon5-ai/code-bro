@@ -26,6 +26,7 @@ describe('destinations', () => {
     expect(labels).toEqual([
       'Home',
       'Learn',
+      'Programming',
       'Challenges',
       'Leaderboard',
       'Streak',
@@ -35,14 +36,15 @@ describe('destinations', () => {
     ]);
   });
 
-  it('adds admin destinations only for admins', () => {
+  it('never adds admin destinations to the learner shell', () => {
     const student = navigationDestinations(false);
     const admin = navigationDestinations(true);
-    expect(student.some((item) => item.adminOnly)).toBe(false);
-    expect(admin.some((item) => item.label === 'Admin dashboard')).toBe(true);
-    expect(admin.some((item) => item.label === 'Users')).toBe(true);
-    expect(admin.some((item) => item.label === 'Content')).toBe(true);
-    expect(admin.length).toBe(student.length + 3);
+    expect(student.some((item) => item.href?.startsWith('/admin'))).toBe(false);
+    expect(admin.some((item) => item.href?.startsWith('/admin'))).toBe(false);
+    expect(admin).toEqual(student);
+    expect(admin.some((item) => item.label === 'Admin dashboard')).toBe(false);
+    expect(admin.some((item) => item.label === 'Users')).toBe(false);
+    expect(admin.some((item) => item.label === 'Content')).toBe(false);
   });
 
   it('marks sign out as an action rather than a link', () => {
@@ -54,7 +56,7 @@ describe('destinations', () => {
 
 describe('edge-swipe gesture scope', () => {
   it('allows the gesture on main app screens', () => {
-    ['/home', '/learn', '/challenges', '/leaderboard', '/streak', '/profile', '/settings', '/admin'].forEach(
+    ['/home', '/learn', '/programming', '/challenges', '/leaderboard', '/streak', '/profile', '/settings', '/admin'].forEach(
       (path) => expect(isDrawerGestureAllowed(path)).toBe(true),
     );
   });
@@ -93,6 +95,7 @@ describe('hardware back order', () => {
   it('recognises root screens', () => {
     expect(isRootScreen('/home')).toBe(true);
     expect(isRootScreen('/challenges')).toBe(true);
+    expect(isRootScreen('/programming')).toBe(true);
     expect(isRootScreen('/quiz/quiz-phishing')).toBe(false);
   });
 });

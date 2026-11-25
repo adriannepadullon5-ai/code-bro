@@ -50,11 +50,11 @@ export function Button({
   const isDisabled = disabled || loading;
 
   const palette = {
-    primary: { background: colors.actionPrimary, pressed: colors.actionPrimaryPressed, border: colors.actionPrimary, label: colors.onPrimary },
-    secondary: { background: colors.surfaceSecondary, pressed: colors.border, border: colors.surfaceSecondary, label: colors.textPrimary },
-    outline: { background: 'transparent', pressed: colors.surfaceSecondary, border: colors.borderStrong, label: colors.textPrimary },
-    ghost: { background: 'transparent', pressed: colors.surfaceSecondary, border: 'transparent', label: colors.brandPrimary },
-    danger: { background: colors.danger, pressed: colors.danger, border: colors.danger, label: colors.onPrimary },
+    primary: { background: colors.actionPrimary, hover: colors.actionPrimaryHover, pressed: colors.actionPrimaryPressed, border: colors.actionPrimary, label: colors.onPrimary },
+    secondary: { background: 'transparent', hover: colors.backgroundElevated, pressed: colors.border, border: colors.border, label: colors.textPrimary },
+    outline: { background: 'transparent', hover: colors.surfaceSecondary, pressed: colors.surfaceSecondary, border: colors.borderStrong, label: colors.textPrimary },
+    ghost: { background: 'transparent', hover: colors.surfaceSecondary, pressed: colors.surfaceSecondary, border: 'transparent', label: colors.brandPrimary },
+    danger: { background: colors.danger, hover: colors.danger, pressed: colors.danger, border: colors.danger, label: colors.onPrimary },
   }[variant];
 
   const height = size === 'lg' ? sizes.button : size === 'md' ? sizes.buttonSmall + 4 : 36;
@@ -76,12 +76,16 @@ export function Button({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={handlePress}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.base,
         {
           height,
           borderRadius: radii.md,
-          backgroundColor: pressed && !isDisabled ? palette.pressed : palette.background,
+          backgroundColor: pressed && !isDisabled
+            ? palette.pressed
+            : hovered && !isDisabled
+              ? palette.hover
+              : palette.background,
           borderColor: palette.border,
           opacity: disabled ? 0.45 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',

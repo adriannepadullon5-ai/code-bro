@@ -132,7 +132,7 @@ export default function WelcomeScreen() {
       <IntroCarousel cards={INTRO_CARDS} finishLabel="Get started" onFinish={getStarted} />
 
       <View style={styles.actions}>
-        <Button title="Sign in" variant="secondary" onPress={signIn} />
+        <Button title="Sign in" onPress={signIn} />
         <Text variant="label" color="textSecondary" align="center" style={styles.footnote}>
           Learn at your pace · Built for beginners
         </Text>

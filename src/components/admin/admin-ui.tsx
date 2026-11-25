@@ -11,26 +11,33 @@ export type AdminHeaderProps = {
   right?: ReactNode;
 };
 
-/** Console page masthead: a quiet breadcrumb, a dense title and page actions. */
+/** Console masthead. Copy and actions share a flex row so they never overlap. */
 export function AdminHeader({ title, breadcrumb, subtitle, right }: AdminHeaderProps) {
   const { colors } = useTheme();
+  const trail = breadcrumb.join(' / ');
 
   return (
     <View style={styles.header}>
-      <View style={styles.headerCopy}>
-        <Text variant="label" color="textTertiary" accessibilityLabel={`Breadcrumb: ${breadcrumb.join(' / ')}`}>
-          {breadcrumb.join('  /  ')}
-        </Text>
-        <Text variant="h2" testID="admin-page-title">
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text variant="bodySmall" color="textSecondary">
-            {subtitle}
+      <View testID="admin-page-header-row" style={styles.headerRow}>
+        <View style={styles.headerCopy}>
+          <Text
+            variant="label"
+            color="textTertiary"
+            maxFontSizeMultiplier={2}
+            accessibilityLabel={`Breadcrumb: ${trail}`}>
+            {trail}
           </Text>
-        ) : null}
+          <Text variant="h2" testID="admin-page-title" maxFontSizeMultiplier={2}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text variant="bodySmall" color="textSecondary" maxFontSizeMultiplier={2}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+        {right ? <View style={styles.headerActions}>{right}</View> : null}
       </View>
-      {right ? <View style={styles.headerActions}>{right}</View> : null}
       <View style={[styles.headerRule, { backgroundColor: colors.border }]} />
     </View>
   );
@@ -61,9 +68,11 @@ export function AdminPanel({ title, subtitle, action, children, style }: AdminPa
       ]}>
       <View style={[styles.panelHead, { borderBottomColor: colors.border }]}>
         <View style={styles.panelCopy}>
-          <Text variant="subtitle">{title}</Text>
+          <Text variant="subtitle" maxFontSizeMultiplier={2}>
+            {title}
+          </Text>
           {subtitle ? (
-            <Text variant="caption" color="textSecondary">
+            <Text variant="caption" color="textSecondary" maxFontSizeMultiplier={2}>
               {subtitle}
             </Text>
           ) : null}
@@ -75,7 +84,7 @@ export function AdminPanel({ title, subtitle, action, children, style }: AdminPa
   );
 }
 
-export type AdminMetricTone = 'brand' | 'success' | 'warning' | 'neutral';
+export type AdminMetricTone = 'brand' | 'admin' | 'success' | 'warning' | 'neutral';
 
 export type AdminMetricProps = {
   label: string;
@@ -90,6 +99,7 @@ export function AdminMetric({ label, value, hint, tone = 'neutral', style }: Adm
   const { colors, radii } = useTheme();
   const toneColor = {
     brand: colors.brandPrimary,
+    admin: colors.adminAccent,
     success: colors.success,
     warning: colors.warning,
     neutral: colors.textPrimary,
@@ -106,14 +116,18 @@ export function AdminMetric({ label, value, hint, tone = 'neutral', style }: Adm
         },
         style,
       ]}>
-      <Text variant="label" color="textSecondary" numberOfLines={1}>
+      <Text variant="label" color="textSecondary" numberOfLines={1} maxFontSizeMultiplier={2}>
         {label}
       </Text>
-      <Text variant="h2" style={{ color: toneColor }} testID={`admin-metric-${label}`}>
+      <Text
+        variant="h2"
+        style={{ color: toneColor }}
+        testID={`admin-metric-${label}`}
+        maxFontSizeMultiplier={2}>
         {value}
       </Text>
       {hint ? (
-        <Text variant="caption" color="textTertiary" numberOfLines={1}>
+        <Text variant="caption" color="textTertiary" numberOfLines={1} maxFontSizeMultiplier={2}>
           {hint}
         </Text>
       ) : null}
@@ -122,18 +136,36 @@ export function AdminMetric({ label, value, hint, tone = 'neutral', style }: Adm
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 6, marginBottom: 2 },
-  headerCopy: { gap: 2 },
+  header: {
+    gap: 6,
+    marginBottom: 2,
+  },
+  headerRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  headerCopy: {
+    flexShrink: 1,
+    minWidth: 0,
+    gap: 2,
+  },
   headerActions: {
-    position: 'absolute',
-    right: 0,
-    bottom: 2,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  headerRule: { height: StyleSheet.hairlineWidth, marginTop: 8 },
-  panel: { borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  headerRule: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 8,
+  },
+  panel: {
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
   panelHead: {
     minHeight: 52,
     flexDirection: 'row',
@@ -143,7 +175,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  panelCopy: { flexShrink: 1, gap: 1 },
+  panelCopy: {
+    flexShrink: 1,
+    gap: 1,
+  },
   metric: {
     minWidth: 160,
     flexGrow: 1,

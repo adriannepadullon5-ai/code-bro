@@ -221,6 +221,57 @@ const PYTHON_KEYWORDS = [
   'yield',
 ];
 
+const JAVA_KEYWORDS = [
+  'abstract',
+  'boolean',
+  'break',
+  'byte',
+  'case',
+  'catch',
+  'char',
+  'class',
+  'const',
+  'continue',
+  'default',
+  'do',
+  'double',
+  'else',
+  'enum',
+  'extends',
+  'final',
+  'finally',
+  'float',
+  'for',
+  'if',
+  'implements',
+  'import',
+  'instanceof',
+  'int',
+  'interface',
+  'long',
+  'native',
+  'new',
+  'package',
+  'private',
+  'protected',
+  'public',
+  'return',
+  'short',
+  'static',
+  'strictfp',
+  'super',
+  'switch',
+  'synchronized',
+  'this',
+  'throw',
+  'throws',
+  'transient',
+  'try',
+  'void',
+  'volatile',
+  'while',
+];
+
 const KEYWORDS: Record<CodeLanguage, ReadonlySet<string>> = {
   javascript: new Set(JS_KEYWORDS),
   typescript: new Set(TS_KEYWORDS),
@@ -229,6 +280,9 @@ const KEYWORDS: Record<CodeLanguage, ReadonlySet<string>> = {
   sql: new Set(SQL_KEYWORDS),
   bash: new Set(BASH_KEYWORDS),
   python: new Set(PYTHON_KEYWORDS),
+  java: new Set(JAVA_KEYWORDS),
+  css: new Set(),
+  html: new Set(),
   text: new Set(),
 };
 
@@ -242,12 +296,13 @@ export function normalizeLanguage(language?: string): CodeLanguage {
   if (normalized === 'ts') return 'typescript';
   if (normalized === 'sh' || normalized === 'shell' || normalized === 'zsh') return 'bash';
   if (normalized === 'py') return 'python';
+  if (normalized === 'htm') return 'html';
   if (normalized in KEYWORDS) return normalized as CodeLanguage;
   return 'text';
 }
 
 function lineCommentFor(language: CodeLanguage): string | null {
-  if (JS_LIKE.has(language)) return '//';
+  if (JS_LIKE.has(language) || language === 'java') return '//';
   if (language === 'sql') return '--';
   if (language === 'bash' || language === 'python') return '#';
   return null;
@@ -261,7 +316,7 @@ export function tokenizeLines(source: string, language: CodeLanguage = 'text'): 
   const lang = normalizeLanguage(language);
   const keywords = KEYWORDS[lang];
   const lineComment = lineCommentFor(lang);
-  const supportsBlockComments = JS_LIKE.has(lang) || lang === 'sql';
+  const supportsBlockComments = JS_LIKE.has(lang) || lang === 'java' || lang === 'css' || lang === 'sql';
   const supportsTripleQuotes = lang === 'python';
 
   const lines: Token[][] = [[]];
@@ -366,7 +421,7 @@ export function tokenizeLines(source: string, language: CodeLanguage = 'text'): 
         const capitalized = /^[A-Z]/.test(word);
         if (source[cursor] === '(') {
           type = 'function';
-        } else if (capitalized && (JS_LIKE.has(lang) || lang === 'python')) {
+        } else if (capitalized && (JS_LIKE.has(lang) || lang === 'python' || lang === 'java')) {
           type = 'type';
         }
       }

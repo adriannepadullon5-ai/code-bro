@@ -10,7 +10,13 @@ export type CodeLanguage =
   | 'sql'
   | 'bash'
   | 'python'
+  | 'java'
+  | 'css'
+  | 'html'
   | 'text';
+
+/** How an exercise answer is entered and checked. Never executes learner code. */
+export type ExerciseKind = 'code' | 'fill-in-the-blank' | 'fix-the-bug' | 'arrange-code';
 
 export type ChallengeCategory =
   | 'phishing'
@@ -155,8 +161,11 @@ export interface Exercise {
   slug: string;
   title: string;
   language: CodeLanguage;
+  kind: ExerciseKind;
   prompt: string;
   starterCode: string;
+  /** Canonical answer used by static checks and the delayed solution reveal. */
+  solution: string;
   hints: string[];
   xpReward: number;
   isCompleted: boolean;
@@ -562,8 +571,12 @@ export interface AdminExerciseInput {
   slug: string;
   title: string;
   language: CodeLanguage;
+  /** New admin exercises default to pattern-checked code. */
+  kind?: ExerciseKind;
   prompt: string;
   starterCode: string;
+  /** Optional canonical answer; seeded exercises always provide one. */
+  solution?: string;
   hints: string[];
   xpReward: number;
   published: boolean;

@@ -1,6 +1,7 @@
 import { Link, type LinkProps } from 'expo-router';
 import {
   BookOpen,
+  CodeXml,
   FileText,
   Flame,
   House,
@@ -46,7 +47,9 @@ export function navAndroidTextStyle(): TextStyle {
     ? {
         includeFontPadding: false,
         textAlignVertical: 'center',
-        height: NAV_ITEM_ICON_BOX,
+        // A minimum keeps the 24px centreline at normal scale but lets the
+        // label grow at 200% font scale instead of clipping.
+        minHeight: NAV_ITEM_ICON_BOX,
       }
     : {};
 }
@@ -54,6 +57,7 @@ export function navAndroidTextStyle(): TextStyle {
 export const NAV_ICONS: Record<string, LucideIcon> = {
   home: House,
   learn: BookOpen,
+  programming: CodeXml,
   challenges: ShieldCheck,
   leaderboard: Trophy,
   streak: Flame,
@@ -186,11 +190,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // The label gets the same fixed-height box so Android and web use the same
-  // centreline. `justifyContent` centres the text on platforms that ignore
-  // `textAlignVertical`; Android also gets the explicit Text props above.
+  // The label starts with the same 24px centreline as the icon box, but can
+  // grow at 200% font scale. `justifyContent` centres the text on platforms
+  // that ignore `textAlignVertical`; Android also gets the explicit Text props.
   labelBox: {
-    height: NAV_ITEM_ICON_BOX,
+    minHeight: NAV_ITEM_ICON_BOX,
     flexShrink: 1,
     minWidth: 0,
     alignItems: 'flex-start',

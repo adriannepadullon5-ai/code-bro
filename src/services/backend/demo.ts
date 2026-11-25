@@ -21,7 +21,11 @@ import {
 } from '@/data/seed';
 import { challengeBadges, exerciseBadges, lessonBadges, quizBadges } from '@/lib/badges';
 import { normalizeOptionId } from '@/lib/challenge-answers';
-import { runExercise, type ExerciseCheck } from '@/lib/exercise-runner';
+import {
+  HINT_FREE_BONUS_XP,
+  runExercise,
+  type ExerciseCheck,
+} from '@/lib/exercise-runner';
 import { flagHash } from '@/lib/hash';
 import { sumWeeklyXp } from '@/lib/leaderboard';
 import { createProgression } from '@/lib/progression';
@@ -215,6 +219,10 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+function nicknameOf(user: DemoUser): string {
+  return user.nickname?.trim() || user.profile.nickname?.trim() || '';
+}
+
 function createSeedState(): DemoState {
   const email = normalizeEmail(env.demoEmail);
   const now = new Date().toISOString();
@@ -260,7 +268,9 @@ function createSeedState(): DemoState {
 
   return {
     version: STATE_VERSION,
-    users: { [email]: { profile, password: env.demoPassword } },
+    users: {
+      [email]: { profile, password: env.demoPassword, nickname: profile.nickname ?? undefined },
+    },
     sessionEmail: null,
     progress: { [email]: progress },
     content: seedContent(),
@@ -455,8 +465,10 @@ function toExercise(state: DemoState, exercise: SeedExercise, progress: DemoProg
     slug: exercise.slug,
     title: exercise.title,
     language: exercise.language,
+    kind: exercise.kind,
     prompt: exercise.prompt,
     starterCode: exercise.starterCode,
+    solution: exercise.solution,
     hints: [...exercise.hints],
     xpReward: exercise.xpReward,
     isCompleted: progress.passedExercises.includes(exercise.id),
@@ -1097,7 +1109,7 @@ export function createDemoBackend(): Backend {
         return exercise ? toExercise(state, exercise, progress) : null;
       },
 
-      async submitExercise(exerciseId: string, code: string, _hintsUsed: number) {
+      async submitExercise(exerciseId: string, code: string, hintsUsed = 0) {
         const state = await loadState();
         const { user, progress } = await requireSession(state);
         const exercise = state.content.exercises.find(
@@ -1105,7 +1117,15 @@ export function createDemoBackend(): Backend {
         );
         if (!exercise) throw new Error('That exercise does not exist.');
 
-        const result: ExerciseCheck = runExercise(exercise.validator, code, exercise.xpReward);
+        const bonus = hintsUsed === 0 ? HINT_FREE_BONUS_XP : 0;
+        const totalXp = exercise.xpReward + bonus;
+        const result: ExerciseCheck = runExercise({
+          validator: exercise.validator,
+          code,
+          xpReward: totalXp,
+          kind: exercise.kind,
+          solution: exercise.solution,
+        });
         if (!result.passed) {
           return { ...result, ...currentAward(user.profile) };
         }
@@ -1120,8 +1140,15 @@ export function createDemoBackend(): Backend {
 
         progress.passedExercises.push(exerciseId);
         touchStreak(user.profile, progress);
-        const award = awardXp(user.profile, progress, exercise.xpReward, 'exercise', exerciseId);
-        grantBadges(progress, exerciseBadges(user.profile.streakCurrent));
+        const award = awardXp(user.profile, progress, totalXp, 'exercise', exerciseId);
+        grantBadges(
+          progress,
+          exerciseBadges({
+            streakCurrent: user.profile.streakCurrent,
+            solvedExerciseIds: progress.passedExercises,
+            exercises: state.content.exercises,
+          }),
+        );
         await persist(state);
         return { ...result, ...award };
       },
@@ -1297,7 +1324,7 @@ export function createDemoBackend(): Backend {
         const { user, progress } = await requireSession(state);
         const weeklyXp = sumWeeklyXp(progress.xpEvents);
         const ownXp = scope === 'weekly' ? weeklyXp : user.profile.xp;
-        const ownName = user.nickname?.trim() || user.profile.displayName;
+        const ownName = nicknameOf(user) || user.profile.displayName;
 
         const sorted = [
           ...demoCompetitors.map((entry) => ({
@@ -1360,14 +1387,14 @@ export function createDemoBackend(): Backend {
         const { user } = await requireSession(state);
         const value = nickname.trim();
         if (!/^[A-Za-z0-9_-]{3,20}$/.test(value)) {
-          throw new Error('Nickname must be 3 to 20 characters: letters, numbers, _ or -.');
+          throw new Error('Username must be 3 to 20 characters: letters, numbers, _ or -.');
         }
         const taken = Object.entries(state.users).some(
           ([email, entry]) =>
             email !== state.sessionEmail &&
-            entry.nickname?.toLowerCase() === value.toLowerCase(),
+            nicknameOf(entry).toLowerCase() === value.toLowerCase(),
         );
-        if (taken) throw new Error('Nickname is already taken.');
+        if (taken) throw new Error('Username is already taken.');
         user.nickname = value;
         user.profile.nickname = value;
         await persist(state);
@@ -1390,7 +1417,7 @@ export function createDemoBackend(): Backend {
           })),
           {
             rank: 0,
-            displayName: me.displayName,
+            displayName: nicknameOf(user) || me.displayName,
             initials: me.initials,
             // Weekly is the sum of xp_events in the last seven days, never the
             // lifetime profile XP (same rule as the SQL leaderboard).
@@ -1812,8 +1839,10 @@ export function createDemoBackend(): Backend {
             slug: input.slug.trim(),
             title: input.title.trim(),
             language: input.language,
+            kind: input.kind ?? existing?.kind ?? 'code',
             prompt: input.prompt,
             starterCode: input.starterCode,
+            solution: input.solution ?? existing?.solution ?? '',
             hints: [...input.hints],
             xpReward: input.xpReward,
             // The admin form does not edit validators in M9; keep the existing

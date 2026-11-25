@@ -4,7 +4,6 @@ import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'rea
 import SettingsScreen from '@/app/(tabs)/settings';
 import { ThemeProvider } from '@/theme';
 
-const mockSetNickname = jest.fn(async (_value: string) => {});
 const mockSetLeaderboardVisibility = jest.fn(async (_value: boolean) => {});
 const mockRefreshProfile = jest.fn(async () => {});
 const mockInvalidateQueries = jest.fn();
@@ -29,7 +28,6 @@ jest.mock('@/services/backend', () => ({
   backendMode: 'demo',
   getBackend: () => ({
     gamification: {
-      setNickname: mockSetNickname,
       setLeaderboardVisibility: mockSetLeaderboardVisibility,
     },
   }),
@@ -53,7 +51,6 @@ jest.mock('@/store/auth-store', () => ({
     initials: 'L',
     isAdmin: false,
     skillLevel: 'beginner',
-    nickname: 'OldNick',
     leaderboardVisible: true,
   }),
   useAuthStore: (selector: (state: Record<string, unknown>) => unknown) =>
@@ -90,25 +87,9 @@ function find(renderer: ReactTestRenderer, testID: string): ReactTestInstance {
   return node;
 }
 
-describe('leaderboard settings', () => {
+describe('leaderboard visibility settings', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-  });
-
-  it('saves a validated nickname and refreshes the profile', async () => {
-    const renderer = render();
-    const field = find(renderer, 'settings-nickname');
-
-    await act(async () => {
-      field.props.onChangeText('NewNick');
-    });
-    await act(async () => {
-      find(renderer, 'settings-nickname-save').props.onPress();
-    });
-
-    expect(mockSetNickname).toHaveBeenCalledWith('NewNick');
-    expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
-    expect(mockInvalidateQueries).toHaveBeenCalled();
   });
 
   it('mirrors leaderboard visibility to the backend RPC', async () => {

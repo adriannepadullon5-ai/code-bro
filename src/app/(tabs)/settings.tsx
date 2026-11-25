@@ -3,9 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   Bell,
-  ChevronRight,
   Moon,
-  Shield,
   ShieldCheck,
   Smartphone,
   Sun,
@@ -18,7 +16,6 @@ import {
   Button,
   Card,
   Divider,
-  Input,
   Screen,
   ScreenHeader,
   SegmentedControl,
@@ -108,9 +105,6 @@ export default function SettingsScreen() {
   const updateProfile = useAuthStore((state) => state.updateProfile);
   const refreshProfile = useAuthStore((state) => state.refreshProfile);
   const deleteRequest = useRequestAccountDeletion();
-  const [nickname, setNickname] = useState(profile?.nickname ?? '');
-  const [savingNickname, setSavingNickname] = useState(false);
-  const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [leaderboardVisible, setLeaderboardVisible] = useState(
     profile?.leaderboardVisible !== false,
   );
@@ -134,19 +128,6 @@ export default function SettingsScreen() {
   const syncLeaderboard = () => {
     void queryClient.invalidateQueries({ queryKey: gamificationKeys.all });
     void refreshProfile().catch(() => {});
-  };
-
-  const saveNickname = async () => {
-    setSavingNickname(true);
-    try {
-      await getBackend().gamification.setNickname(nickname.trim());
-      setNicknameError(null);
-      syncLeaderboard();
-    } catch (error) {
-      setNicknameError(error instanceof Error ? error.message : 'Could not save that nickname.');
-    } finally {
-      setSavingNickname(false);
-    }
   };
 
   const changeVisibility = async (enabled: boolean) => {
@@ -242,58 +223,13 @@ export default function SettingsScreen() {
           </Card>
         </View>
 
-        {profile?.isAdmin ? (
-          <View style={styles.section}>
-            <Text variant="title">Admin</Text>
-            <Text variant="bodySmall" color="textSecondary">
-              Manage learning content, review drafts and handle learner requests.
-            </Text>
-            <Card padded={false} onPress={() => router.push('/admin')}>
-              <View style={styles.adminRow}>
-                <View style={[styles.iconCircle, { backgroundColor: colors.brandPrimarySoft }]}>
-                  <Shield size={18} color={colors.brandPrimary} strokeWidth={1.8} />
-                </View>
-                <View style={styles.switchCopy}>
-                  <Text variant="bodyMedium">Open admin dashboard</Text>
-                  <Text variant="caption" color="textSecondary">
-                    Signed in with admin access
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={colors.textTertiary} strokeWidth={1.8} />
-              </View>
-            </Card>
-          </View>
-        ) : null}
-
         <View style={styles.section}>
-          <Text variant="title">Leaderboard profile</Text>
+          <Text variant="title">Leaderboard</Text>
           <Text variant="bodySmall" color="textSecondary">
-            Your nickname replaces your display name on the board. Visibility hides you from
-            other learners while keeping your own rank available.
+            Your username appears on the board. Visibility hides you from other learners while
+            keeping your own rank available. Edit it from your Profile screen.
           </Text>
           <Card style={styles.aboutCard}>
-            <Input
-              testID="settings-nickname"
-              label="Nickname"
-              value={nickname}
-              onChangeText={setNickname}
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={20}
-              hint="3–20 letters, numbers, _ or -"
-              error={nicknameError ?? undefined}
-            />
-            <Button
-              testID="settings-nickname-save"
-              title="Save nickname"
-              size="sm"
-              variant="secondary"
-              onPress={() => {
-                void saveNickname();
-              }}
-              loading={savingNickname}
-            />
-            <Divider />
             <SwitchRow
               icon={ShieldCheck}
               testID="settings-leaderboard-visible"
@@ -398,13 +334,6 @@ const styles = StyleSheet.create({
   switchCopy: {
     flex: 1,
     gap: 2,
-  },
-  adminRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
   },
   aboutCard: {
     gap: 12,

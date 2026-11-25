@@ -24,6 +24,11 @@ TanStack Query and Supabase.
   `android.package` `com.codebro.academy`, adaptive icon + splash assets, version 0.1.0
   (`versionCode` 2), and EAS build commands documented in the README. Supabase URLs
   are validated before client creation; demo mode requires explicit credentials.
+- Admin Console: a separate responsive shell with exactly Overview, Content,
+  Learners, Activity and Settings. Admins boot to `/admin`; learner chrome is
+  never rendered on admin routes, and non-admins are redirected away from them.
+  This is a UI-only change: no SQL, backend service, RPC, RLS or `is_admin`
+  check was modified.
 
 - XP / levels: one shared threshold module (`src/lib/xp.ts`, 500 XP per level) mirrors
   `public.level_for_xp` in `supabase/schema.sql`; every XP-earning result returns the
@@ -573,27 +578,81 @@ capture, EAS build/submit and hosted Supabase checks are **NOT RUN**.
   highlighted and announced, focus is visible, and a More menu takes over when
   links do not fit. Content remains centred at the existing max width.
 - **Destinations:** Home, Learn, Challenges, Leaderboard, Streak, Profile,
-  Settings and Sign out. Admin dashboard, Users and Content appear only when
-  `profiles.is_admin` is true; the server RPC guards remain the real protection.
-- **Admin reuses the shell** through `admin/_layout.tsx`. The custom bottom tab
-  bar (`src/components/bottom-nav.tsx`) was removed after an audit confirmed it
-  had no callers.
+  Settings and Sign out. Admin destinations were removed from learner chrome;
+  `profiles.is_admin` opens the separate Admin Console instead. The server RPC
+  guards remain the real protection.
+- **Admin has its own shell** through `admin/_layout.tsx`. Learner tabs, drawer
+  and top bar never render on admin routes. The custom bottom tab bar
+  (`src/components/bottom-nav.tsx`) was removed after an audit confirmed it had
+  no callers.
 - **Back order:** drawer → stack → confirm before exiting a root screen. Browser
   back/forward and deep links use the URL, and leaving an active quiz still
   asks for confirmation (web `beforeunload` guard added).
 - **Figma deviation:** the custom 84px bottom bar and standalone admin header
-  are replaced by the responsive drawer/top bar. Tokens, light/dark, 44px
-  targets, AA contrast, screen-reader labels, selected announcements and reduce
-  motion (the drawer has no decorative animation) are preserved. No SQL or
-  backend logic changed in Part 4.
+  are replaced by the responsive learner drawer/top bar and, for admins, the
+  separate Admin Console shell. Tokens, light/dark, 44px targets, AA contrast,
+  screen-reader labels, selected announcements and reduce motion (the drawer has
+  no decorative animation) are preserved. No SQL or backend logic changed in
+  Part 4.
 
 Verification: `npx jest --runInBand` (52 suites / 282 tests), `npx tsc --noEmit`
 and `npx expo lint` passed. Both `npx expo export --platform android` and an
 offline demo web export passed. Web DOM checks at 390×844, 768×800, 1280×800
 and 360×640 confirmed the breakpoint switch, drawer open/close and labels, all
-eight destinations, admin links, top-bar overflow, profile menu, and live
-resize preserving the current route. Real-device drawer/swipe verification and
-EAS build/submit are **NOT RUN**.
+learner destinations, top-bar overflow, profile menu, and live resize preserving
+the current route. Admin chrome is documented in the Admin Console section
+below. Real-device drawer/swipe verification and EAS build/submit are **NOT RUN**.
+
+### Admin Console (UI only)
+
+- **Own shell and routes.** `src/app/admin/_layout.tsx` wraps every admin route
+  in `AdminShell`. Admins boot straight to `/admin`; signed-out visitors go to
+  Welcome, non-admins who open `/admin/*` go back to learner Home, and deep links
+  to learner routes from an admin session redirect to `/admin`. The legacy
+  `/admin/users` path redirects to `/admin/learners`. Client routing is
+  convenience only — the server's RPC/RLS checks are unchanged.
+- **Exactly six destinations:** Overview, Content, Learners, Leaderboard,
+  Activity and Settings. Admin Leaderboard is a console destination, not the
+  learner screen; admin Settings contains only appearance, account display name
+  and sign out. There is no learner-view toggle or learner destination in admin
+  chrome. Content editors remain nested under Content but are not nav items.
+- **Responsive chrome.** Below 768px a labelled admin drawer opens from an
+  always-visible 44px menu button. At 768px and above it becomes a fixed,
+  labelled ~240px sidebar with the console logo, grouped items, admin name and
+  `ADMIN` chip; content is capped at ~1100px. `useWindowDimensions()` switches
+  live on resize without losing route or drawer state.
+- **Shared nav geometry.** Both chrome modes use the same 48dp row, row
+  flex/centering, 24×24 icon and label boxes, `includeFontPadding: false`,
+  `textAlignVertical: 'center'`, explicit `lineHeight`, and the selected pill is
+  the row itself with no extra top padding or margin. `src/app/admin/debug-nav`
+  is a `__DEV__`-only alignment fixture with outlined boxes; native Android
+  alignment is **NOT VERIFIED** without a phone screenshot of that route.
+- **Palette.** The console reuses the learner semantic palette. Its one new
+  token is `adminAccent`: `#6D28D9` in light and `#C4B5FD` in dark. It reaches
+  6.79:1 on light background, 7.10:1 on white, 10.20:1 on dark background and
+  8.93:1 on dark surface, with dark-on-accent text at 10.20:1.
+- **Leaderboard.** The sixth destination reuses the existing weekly/all-time
+  leaderboard query with a console-native treatment: a muted violet gradient
+  podium with a crowned champion, medallions and labelled relative-XP bars,
+  followed by a six-row rank ladder. The gradient uses React Native 0.88's
+  `backgroundImage` style, so no extra dependency was added. The podium stacks
+  below 600px and becomes three columns above it; rankings stay read-only. Bars
+  are labelled and never rely on colour alone.
+- **States and accessibility.** Every admin screen has loading, empty and error
+  states; controls are at least 44px; labels and roles are exposed; the selected
+  item is announced; web focus is visible; reduce motion is honoured; and the
+  chrome was checked at 130% and 200% font scale without clipping.
+- **Screenshots.** `docs/screenshots/admin-{overview,content,learners,leaderboard,activity,settings}-{light,dark}-{390,1280}.png`
+  and `admin-drawer-open-{light,dark}-390.png` were generated from the demo web
+  export. They confirm layout and chrome through DOM assertions; a human visual
+  review of every image is **NOT RUN**.
+
+Verification on this change: `node scripts/check-web-console.mjs` passed with 0
+console errors/warnings and all admin DOM assertions, including the leaderboard
+gradient podium and ladder, at 390px and 1280px in both themes; `npx tsc --noEmit`,
+`npx expo lint`, `npx jest --runInBand` (64 suites /
+384 tests), `npx expo-doctor` (20/20) and `npx expo export --platform android`
+all passed. `git diff --stat -- supabase/ src/services/backend/` is empty.
 
 ### Visual polish (Part 5)
 
@@ -745,13 +804,14 @@ signing up normally:
   update public.profiles set is_admin = true where email = 'you@example.com';
   ```
 
-Sign out and back in (or refresh the profile) so the app picks up the new role,
-then open *Settings → Admin* or deep-link to `/admin`. In demo mode the seeded
-demo account is already an admin.
+Sign out and back in (or refresh the profile) so the app picks up the new role;
+the app then boots admins straight to `/admin`. A non-admin who deep-links there
+is redirected to learner Home. In demo mode the seeded demo account is already
+an admin.
 
 ### Delete a user
 
-After applying M14, open *Console → Users*. Each non-admin row and each open
+After applying M14, open *Admin Console → Learners*. Each non-admin row and each open
 deletion-request card has a **Delete** button. The confirmation explains that
 the account, progress and badges are permanently removed; **Mark handled** still
 only clears the review queue and leaves the account untouched. Admin and
@@ -852,13 +912,14 @@ Run this walkthrough against your real Supabase project to verify the full flow:
    and the empty-week copy.
 9. **Profile** — verify stats (XP, level, streak, badges), completed modules, theme preference, notifications toggle.
 10. **Account deletion request** — submit the request; verify `deletion_requested_at` is set in profiles; no automatic data erasure.
-11. **Admin suite** — sign in as the admin user (`is_admin = true`). Open *Settings → Admin*.
-    - Dashboard and Content library read real aggregates and rows; drafts are hidden from learners.
-    - Create or edit a module, lesson, quiz, question, exercise, challenge or badge. Every form validates required fields, unique order slots per parent, quiz questions before publishing, and challenge flags.
+11. **Admin Console** — sign in as the admin user (`is_admin = true`); the app opens `/admin`.
+    - **Overview** reads real aggregates from `admin_dashboard_stats` and shows the latest audit entries.
+    - **Content** lists real rows; drafts are hidden from learners. Create or edit a module, lesson, quiz, question, exercise, challenge or badge. Every form validates required fields, unique order slots per parent, quiz questions before publishing, and challenge flags.
     - Challenge flags are typed once and stored as SHA-256 hashes. The admin UI never shows an existing flag or a quiz answer outside the question editor.
     - Unpublishing asks for confirmation and keeps learner progress. Saving an edit clears the offline content cache and invalidates the student queries.
-    - **Users** lists every account with role, join date and request status, and searches by display name. Admins can mark an account-deletion request handled (queue only) or permanently delete a non-admin account with a separate destructive confirmation. Self/admin deletion is blocked server-side. There is no impersonation and no XP editing.
-    - Sign in as a non-admin and deep-link to `/admin`; the app redirects to the student home, and the server rejects admin RPCs regardless.
+    - **Learners** lists every account with role, join date and request status, and searches by display name. Admins can mark an account-deletion request handled (queue only) or permanently delete a non-admin account with a separate destructive confirmation. Self/admin deletion is blocked server-side. There is no impersonation and no XP editing.
+    - **Activity** shows the audit feed; **Settings** contains only appearance, display name and sign out.
+    - Sign in as a non-admin and deep-link to `/admin`; the app redirects to learner Home, and the server rejects admin RPCs regardless.
 
 ## Scripts
 
@@ -929,9 +990,10 @@ install it and open it. Check:
 
 1. With the Supabase variables: sign-in screen loads, no **Demo mode** label and
    no configuration error screen.
-2. As a non-admin: no Admin entry in Settings; deep-linking to `/admin`
-   redirects to Home.
-3. As an admin (`profiles.isAdmin` is true): Admin entry and dashboard open.
+2. As a non-admin: no admin destinations in learner chrome; deep-linking to
+   `/admin` redirects to Home.
+3. As an admin (`profiles.isAdmin` is true): the app boots to the `/admin`
+   console with exactly Overview, Content, Learners, Activity and Settings.
 4. With the Supabase variables removed from the environment and a new build:
    configuration error screen only, no **Demo mode** label and no admin screens.
 5. With demo mode explicitly configured: **Demo mode** label is visible.
@@ -987,7 +1049,11 @@ src/
     settings.tsx, leaderboard.tsx, streak.tsx
     module/[moduleId].tsx, lesson/[lessonId].tsx, exercise/[exerciseId].tsx,
     challenge/[challengeId].tsx
-  components/             # App components (auth scaffold, bottom nav, brand)
+    admin/                  # Admin Console shell + six destinations
+      _layout.tsx, index.tsx, content/index.tsx, learners.tsx,
+      leaderboard.tsx, activity.tsx, settings.tsx, users.tsx (redirect),
+      debug-nav.tsx (dev)
+  components/             # App components (auth scaffold, bottom nav, brand, admin)
     ui/                   # Design-system primitives (+ lesson-block renderer)
     module-icon.tsx, challenge-icon.tsx, challenge-payload.tsx
   data/                   # Seed content + demo fixtures
@@ -1024,6 +1090,7 @@ Tokens live in `src/theme/tokens.ts` and were transcribed from Figma:
 | text/secondary | `#64748B` | `#94A3B8` |
 | brand/primary | `#2563EB` | `#3B82F6` |
 | brand/accent | `#0E7490` | `#22D3EE` |
+| adminAccent | `#6D28D9` | `#C4B5FD` |
 
 Typography: Inter (400/500/600/700) for UI, Roboto Mono (400/500/700) for stats,
 tags and code. Icons: Lucide (`lucide-react-native`), 1.8–2.2 stroke.
@@ -1041,7 +1108,8 @@ tracks and a 58px bottom nav plus the device safe-area inset.
 - Layouts scroll on small screens (tested at 360×640 as well as 390×844).
 - The non-pressable `Card` branch forwards `accessible` / `accessibilityLabel`, and the
   shared `LevelUpBanner` announces the new level (`"Level N unlocked"`) to screen readers.
-- Controls meet a 44px minimum touch target; text scales up to 130% for dynamic type.
+- Controls meet a 44px minimum touch target; text scales to 130% app-wide, and
+  admin chrome is checked at 130% and 200% without clipping.
 
 ## Notes
 

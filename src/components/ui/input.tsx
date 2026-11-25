@@ -52,7 +52,6 @@ export function Input({
 
   const isSecure = Boolean(secureTextEntry);
   const disabled = editable === false;
-  const filled = rest.value !== undefined && String(rest.value).length > 0;
   const showFocusRing = focused && !disabled;
   const fieldTestID = testID ? `${testID}-field` : 'input-field';
 
@@ -62,9 +61,7 @@ export function Input({
       ? colors.border
       : focused
         ? colors.brandPrimary
-        : filled
-          ? colors.borderStrong
-          : colors.border;
+        : colors.border;
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
@@ -82,7 +79,7 @@ export function Input({
             height: sizes.input,
             borderRadius: radii.md,
             borderColor,
-            backgroundColor: disabled ? colors.surfaceMuted : colors.surface,
+            backgroundColor: disabled ? colors.surfaceMuted : colors.backgroundElevated,
             opacity: disabled ? 0.7 : 1,
           },
         ]}>
@@ -93,7 +90,7 @@ export function Input({
             style={[
               styles.focusRing,
               {
-                borderColor: error ? colors.danger : colors.brandPrimary,
+                borderColor: colors.shadow,
                 borderRadius: radii.md,
               },
             ]}

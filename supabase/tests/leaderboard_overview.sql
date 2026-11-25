@@ -283,7 +283,7 @@ begin
     raise exception 'short nickname was accepted';
   exception
     when others then
-      if sqlerrm not like '%3 and 20%' then
+      if sqlerrm not like '%3 to 20%' then
         raise;
       end if;
   end;

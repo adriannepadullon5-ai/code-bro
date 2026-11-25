@@ -4,29 +4,38 @@
 
 insert into public.paths (id, slug, title, description, difficulty, icon, order_index) values
   ('path-everyday-safety', 'everyday-safety', 'Everyday safety', 'Spot scams, lock down your accounts and browse with confidence.', 'beginner', 'shield-check', 1),
-  ('path-practical-defense', 'practical-defense', 'Practical defense', 'Hands-on habits for privacy, networks and suspicious files.', 'beginner', 'terminal', 2)
+  ('path-practical-defense', 'practical-defense', 'Practical defense', 'Hands-on habits for privacy, networks and suspicious files.', 'beginner', 'terminal', 2),
+  ('path-programming', 'programming-basics', 'Programming basics', 'Start with Java, Python, CSS and HTML using safe, pattern-checked practice.', 'beginner', 'code-xml', 3)
 on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, difficulty = excluded.difficulty, icon = excluded.icon, order_index = excluded.order_index;
 
 insert into public.modules (id, path_id, slug, title, description, icon, order_index, xp_reward) values
   ('mod-phishing', 'path-everyday-safety', 'phishing-defense', 'Phishing defense', 'Slow down, check the sender and look past the message.', 'mail-warning', 1, 150),
   ('mod-passwords', 'path-everyday-safety', 'strong-passwords', 'Strong passwords', 'Length, uniqueness and a second lock on every account.', 'key-round', 2, 150),
   ('mod-browsing', 'path-practical-defense', 'safe-browsing', 'Safe browsing', 'Read the address bar and avoid drive-by downloads.', 'globe-lock', 1, 150),
-  ('mod-privacy', 'path-practical-defense', 'privacy-basics', 'Privacy basics', 'Share less, check permissions and use networks carefully.', 'eye-off', 2, 150)
+  ('mod-privacy', 'path-practical-defense', 'privacy-basics', 'Privacy basics', 'Share less, check permissions and use networks carefully.', 'eye-off', 2, 150),
+  ('mod-prog-java', 'path-programming', 'java-basics', 'Java basics', 'Variables, conditions and your first small Java program.', 'code', 1, 40),
+  ('mod-prog-python', 'path-programming', 'python-basics', 'Python basics', 'Readable syntax, loops and functions you can reason about.', 'terminal', 2, 40),
+  ('mod-prog-css', 'path-programming', 'css-basics', 'CSS basics', 'Selectors, declarations and the order that makes styles work.', 'palette', 3, 40),
+  ('mod-prog-html', 'path-programming', 'html-basics', 'HTML basics', 'Tags, attributes and the shape of a simple web page.', 'file-code', 4, 40)
 on conflict (id) do update set path_id = excluded.path_id, slug = excluded.slug, title = excluded.title, description = excluded.description, icon = excluded.icon, order_index = excluded.order_index, xp_reward = excluded.xp_reward;
 
 insert into public.lessons (id, module_id, slug, title, summary, content, order_index, estimated_minutes, xp_reward) values
-  ('les-phish-1', 'mod-phishing', 'spot-the-red-flags', 'Spot the red flags', 'Recognise the pressure tactics that phishing depends on.', '[{"type":"paragraph","text":"Phishing is a message designed to make you act before you think. It borrows a brand you trust and adds pressure: a deadline, a locked account or a payment that “failed”."},{"type":"callout","tone":"info","title":"The one-second rule","text":"If a message makes you feel rushed, treat that feeling as a warning sign. Close it and open the service yourself."},{"type":"list","items":["Urgency or a threat of loss","A login link instead of a normal action","A sender address that almost matches the brand","An attachment you did not expect"]}]'::jsonb, 1, 4, 40),
-  ('les-phish-2', 'mod-phishing', 'check-the-sender', 'Check the sender', 'Display names lie. Learn which part of the address to trust.', '[{"type":"paragraph","text":"The display name is free text. Anyone can call themselves “Your Bank”. The address after the @ is the part worth checking."},{"type":"code","language":"text","code":"From: Your Bank <security@yourbank.com>\nReply-To: helpdesk@yourbank-support.top\nReturn-Path: bounce@mail-relay.top","caption":"A real sender rarely routes replies to a different domain."},{"type":"callout","tone":"warning","title":"Lookalikes","text":"paypa1.com, micros0ft.com and yourbank-secure.top are not the real brands. Small character swaps are easy to miss on a phone."}]'::jsonb, 2, 5, 40),
-  ('les-phish-3', 'mod-phishing', 'look-beyond-the-message', 'Look beyond the message', 'Verify a request without clicking anything in it.', '[{"type":"paragraph","text":"A message can be technically well made and still be a phish. Judge the request, not the design."},{"type":"list","ordered":true,"items":["Pause. What is this message asking me to do?","Check the full sender address and the link destination.","Open the service through its official app or a bookmark.","Report the message, then delete it."]},{"type":"callout","tone":"success","title":"If you already clicked","text":"Change that password from a trusted device, turn on two-factor authentication and check for sessions you do not recognise."}]'::jsonb, 3, 6, 50),
-  ('les-pass-1', 'mod-passwords', 'why-length-wins', 'Why length wins', 'The math behind long passwords and passphrases.', '[{"type":"paragraph","text":"Length beats complexity. A long passphrase of ordinary words is easier to remember and harder to crack than a short password with symbols."},{"type":"code","language":"javascript","code":"const strong = (value) => value.length >= 12;\nconsole.log(strong(''correct-horse'')); // true\nconsole.log(strong(''P@ssw0rd''));      // false","caption":"Twelve characters is a floor, not a target."},{"type":"callout","tone":"warning","title":"Do not reuse","text":"One breached site should never unlock your email, bank or social accounts."}]'::jsonb, 1, 4, 40),
-  ('les-pass-2', 'mod-passwords', 'passphrases-that-stick', 'Passphrases that stick', 'Make strong passwords you can actually remember.', '[{"type":"paragraph","text":"Build a passphrase from four unrelated words and add a personal pattern that only you know. Keep it long, keep it unique."},{"type":"list","items":["Use a different passphrase for every important account","Let a password manager remember the long ones","Never paste passwords into a message or a chat"]},{"type":"callout","tone":"info","title":"A manager is a safety tool","text":"The manager stores an encrypted vault. Your master passphrase is the one secret you memorise."}]'::jsonb, 2, 5, 40),
-  ('les-pass-3', 'mod-passwords', 'managers-and-2fa', 'Managers and 2FA', 'Add a second lock and let a vault remember the rest.', '[{"type":"paragraph","text":"Two-factor authentication (2FA) asks for a second proof: an app code, a passkey or a security key. It stops most account takeovers even when a password leaks."},{"type":"list","ordered":true,"items":["Turn on 2FA for email first — it can reset everything else","Prefer passkeys or an authenticator app over SMS","Store recovery codes somewhere offline and safe"]},{"type":"callout","tone":"danger","title":"Never share a code","text":"Support staff will never ask for a one-time code. A caller who does is attacking you."}]'::jsonb, 3, 6, 50),
-  ('les-browse-1', 'mod-browsing', 'read-the-address-bar', 'Read the address bar', 'Find the real domain before you trust the page.', '[{"type":"paragraph","text":"The address bar is the most honest part of a web page. Read the domain from right to left before you type anything."},{"type":"code","language":"text","code":"https://login.microsoft.com@evil.example/verify\nhostname: evil.example","caption":"Everything before the @ can be a disguise. The host after it is where you go."},{"type":"callout","tone":"info","title":"Find the real domain","text":"For example.com the registered domain is example.com. Anything extra to the left is a subdomain the owner controls."}]'::jsonb, 1, 4, 40),
-  ('les-browse-2', 'mod-browsing', 'https-and-padlocks', 'HTTPS and padlocks', 'What encryption does and does not prove.', '[{"type":"paragraph","text":"HTTPS encrypts the connection so others on the network cannot read it. It does not prove the site is honest."},{"type":"list","items":["A padlock means the connection is private","A padlock does not mean the site is legitimate","Never enter a password just because the page looks polished"]},{"type":"callout","tone":"warning","title":"Mixed signals","text":"A familiar logo on an unfamiliar domain is a reason to stop, not to continue."}]'::jsonb, 2, 5, 40),
-  ('les-browse-3', 'mod-browsing', 'downloads-and-pop-ups', 'Downloads and pop-ups', 'Avoid fake updates, cleaners and support scams.', '[{"type":"paragraph","text":"Most drive-by trouble arrives through downloads and fake update prompts. Install from official stores or the vendor’s own site."},{"type":"list","ordered":true,"items":["Close pop-ups instead of clicking them","Download updates through the device settings or the official app","Scan anything unexpected before opening it"]},{"type":"callout","tone":"danger","title":"Fake support calls","text":"A page that tells you to call a number is almost always a scam. Real security software does not work that way."}]'::jsonb, 3, 5, 50),
-  ('les-priv-1', 'mod-privacy', 'what-you-share', 'What you share', 'Small public details can become security answers.', '[{"type":"paragraph","text":"Personal data is fuel for scams. Every detail you share publicly can be used to guess passwords or impersonate you."},{"type":"list","items":["Birth dates, pet names and schools are common security answers","Location posts reveal when your home is empty","Photos can contain addresses and faces in the background"]},{"type":"callout","tone":"info","title":"Share with purpose","text":"Before posting, ask who can see it and whether it will still be safe to share in a year."}]'::jsonb, 1, 4, 40),
-  ('les-priv-2', 'mod-privacy', 'permissions-audit', 'Permissions audit', 'Give apps the least access they need.', '[{"type":"paragraph","text":"Apps should only get the permissions they need to do their job. A flashlight does not need your contacts."},{"type":"list","ordered":true,"items":["Open your device privacy settings","Review location, microphone, camera and contacts","Remove access from apps you no longer use"]},{"type":"callout","tone":"success","title":"Least privilege","text":"Start with “while using the app” and deny anything that does not make sense."}]'::jsonb, 2, 5, 40),
-  ('les-priv-3', 'mod-privacy', 'public-wi-fi-habits', 'Public Wi-Fi habits', 'Stay private on networks you do not control.', '[{"type":"paragraph","text":"Public networks can be convenient and still be hostile. Treat every open hotspot as if someone is watching."},{"type":"list","items":["Avoid banking and password resets on public Wi-Fi","Turn off automatic joining for open networks","Use your mobile data or a trusted VPN for sensitive work"]},{"type":"callout","tone":"warning","title":"Captive portals","text":"A portal may ask for an email, but it should never ask for your account password."}]'::jsonb, 3, 5, 50)
+  ('les-phish-1', 'mod-phishing', 'spot-the-red-flags', 'Spot the red flags', 'Recognise the pressure tactics that phishing depends on.', '[{"type":"paragraph","text":"Phishing is a message designed to make you act before you think. It borrows a brand you trust and adds pressure: a deadline, a locked account or a payment that “failed”."},{"type":"callout","tone":"info","title":"The one-second rule","text":"If a message makes you feel rushed, treat that feeling as a warning sign. Close it and open the service yourself."},{"type":"list","items":["Urgency or a threat of loss","A login link instead of a normal action","A sender address that almost matches the brand","An attachment you did not expect"]}]', 1, 4, 40),
+  ('les-phish-2', 'mod-phishing', 'check-the-sender', 'Check the sender', 'Display names lie. Learn which part of the address to trust.', '[{"type":"paragraph","text":"The display name is free text. Anyone can call themselves “Your Bank”. The address after the @ is the part worth checking."},{"type":"code","language":"text","code":"From: Your Bank <security@yourbank.com>\nReply-To: helpdesk@yourbank-support.top\nReturn-Path: bounce@mail-relay.top","caption":"A real sender rarely routes replies to a different domain."},{"type":"callout","tone":"warning","title":"Lookalikes","text":"paypa1.com, micros0ft.com and yourbank-secure.top are not the real brands. Small character swaps are easy to miss on a phone."}]', 2, 5, 40),
+  ('les-phish-3', 'mod-phishing', 'look-beyond-the-message', 'Look beyond the message', 'Verify a request without clicking anything in it.', '[{"type":"paragraph","text":"A message can be technically well made and still be a phish. Judge the request, not the design."},{"type":"list","ordered":true,"items":["Pause. What is this message asking me to do?","Check the full sender address and the link destination.","Open the service through its official app or a bookmark.","Report the message, then delete it."]},{"type":"callout","tone":"success","title":"If you already clicked","text":"Change that password from a trusted device, turn on two-factor authentication and check for sessions you do not recognise."}]', 3, 6, 50),
+  ('les-pass-1', 'mod-passwords', 'why-length-wins', 'Why length wins', 'The math behind long passwords and passphrases.', '[{"type":"paragraph","text":"Length beats complexity. A long passphrase of ordinary words is easier to remember and harder to crack than a short password with symbols."},{"type":"code","language":"javascript","code":"const strong = (value) => value.length >= 12;\nconsole.log(strong(''correct-horse'')); // true\nconsole.log(strong(''P@ssw0rd''));      // false","caption":"Twelve characters is a floor, not a target."},{"type":"callout","tone":"warning","title":"Do not reuse","text":"One breached site should never unlock your email, bank or social accounts."}]', 1, 4, 40),
+  ('les-pass-2', 'mod-passwords', 'passphrases-that-stick', 'Passphrases that stick', 'Make strong passwords you can actually remember.', '[{"type":"paragraph","text":"Build a passphrase from four unrelated words and add a personal pattern that only you know. Keep it long, keep it unique."},{"type":"list","items":["Use a different passphrase for every important account","Let a password manager remember the long ones","Never paste passwords into a message or a chat"]},{"type":"callout","tone":"info","title":"A manager is a safety tool","text":"The manager stores an encrypted vault. Your master passphrase is the one secret you memorise."}]', 2, 5, 40),
+  ('les-pass-3', 'mod-passwords', 'managers-and-2fa', 'Managers and 2FA', 'Add a second lock and let a vault remember the rest.', '[{"type":"paragraph","text":"Two-factor authentication (2FA) asks for a second proof: an app code, a passkey or a security key. It stops most account takeovers even when a password leaks."},{"type":"list","ordered":true,"items":["Turn on 2FA for email first — it can reset everything else","Prefer passkeys or an authenticator app over SMS","Store recovery codes somewhere offline and safe"]},{"type":"callout","tone":"danger","title":"Never share a code","text":"Support staff will never ask for a one-time code. A caller who does is attacking you."}]', 3, 6, 50),
+  ('les-browse-1', 'mod-browsing', 'read-the-address-bar', 'Read the address bar', 'Find the real domain before you trust the page.', '[{"type":"paragraph","text":"The address bar is the most honest part of a web page. Read the domain from right to left before you type anything."},{"type":"code","language":"text","code":"https://login.microsoft.com@evil.example/verify\nhostname: evil.example","caption":"Everything before the @ can be a disguise. The host after it is where you go."},{"type":"callout","tone":"info","title":"Find the real domain","text":"For example.com the registered domain is example.com. Anything extra to the left is a subdomain the owner controls."}]', 1, 4, 40),
+  ('les-browse-2', 'mod-browsing', 'https-and-padlocks', 'HTTPS and padlocks', 'What encryption does and does not prove.', '[{"type":"paragraph","text":"HTTPS encrypts the connection so others on the network cannot read it. It does not prove the site is honest."},{"type":"list","items":["A padlock means the connection is private","A padlock does not mean the site is legitimate","Never enter a password just because the page looks polished"]},{"type":"callout","tone":"warning","title":"Mixed signals","text":"A familiar logo on an unfamiliar domain is a reason to stop, not to continue."}]', 2, 5, 40),
+  ('les-browse-3', 'mod-browsing', 'downloads-and-pop-ups', 'Downloads and pop-ups', 'Avoid fake updates, cleaners and support scams.', '[{"type":"paragraph","text":"Most drive-by trouble arrives through downloads and fake update prompts. Install from official stores or the vendor’s own site."},{"type":"list","ordered":true,"items":["Close pop-ups instead of clicking them","Download updates through the device settings or the official app","Scan anything unexpected before opening it"]},{"type":"callout","tone":"danger","title":"Fake support calls","text":"A page that tells you to call a number is almost always a scam. Real security software does not work that way."}]', 3, 5, 50),
+  ('les-priv-1', 'mod-privacy', 'what-you-share', 'What you share', 'Small public details can become security answers.', '[{"type":"paragraph","text":"Personal data is fuel for scams. Every detail you share publicly can be used to guess passwords or impersonate you."},{"type":"list","items":["Birth dates, pet names and schools are common security answers","Location posts reveal when your home is empty","Photos can contain addresses and faces in the background"]},{"type":"callout","tone":"info","title":"Share with purpose","text":"Before posting, ask who can see it and whether it will still be safe to share in a year."}]', 1, 4, 40),
+  ('les-priv-2', 'mod-privacy', 'permissions-audit', 'Permissions audit', 'Give apps the least access they need.', '[{"type":"paragraph","text":"Apps should only get the permissions they need to do their job. A flashlight does not need your contacts."},{"type":"list","ordered":true,"items":["Open your device privacy settings","Review location, microphone, camera and contacts","Remove access from apps you no longer use"]},{"type":"callout","tone":"success","title":"Least privilege","text":"Start with “while using the app” and deny anything that does not make sense."}]', 2, 5, 40),
+  ('les-priv-3', 'mod-privacy', 'public-wi-fi-habits', 'Public Wi-Fi habits', 'Stay private on networks you do not control.', '[{"type":"paragraph","text":"Public networks can be convenient and still be hostile. Treat every open hotspot as if someone is watching."},{"type":"list","items":["Avoid banking and password resets on public Wi-Fi","Turn off automatic joining for open networks","Use your mobile data or a trusted VPN for sensitive work"]},{"type":"callout","tone":"warning","title":"Captive portals","text":"A portal may ask for an email, but it should never ask for your account password."}]', 3, 5, 50),
+  ('les-prog-java', 'mod-prog-java', 'java-basics-tutorial', 'Java in one lesson', 'Classes, variables and conditions in plain Java.', '[{"type":"paragraph","text":"Java keeps code inside classes. A variable needs a type, a name and a value; the main method is where a small program starts."},{"type":"code","language":"java","code":"public class Main {\n  public static void main(String[] args) {\n    int age = 12;\n    if (age >= 18) {\n      System.out.println(\"Adult\");\n    }\n  }\n}","caption":"int stores whole numbers; System.out.println displays a line."},{"type":"list","items":["Use int for whole numbers and String for text","A condition inside if (...) must be true to run its block","Compare text with .equals(...), not =="]},{"type":"callout","tone":"info","title":"Safe by design","text":"In this app Java answers are compared as text. Nothing you type is compiled or run."}]', 1, 6, 40),
+  ('les-prog-python', 'mod-prog-python', 'python-basics-tutorial', 'Python in one lesson', 'Indentation, loops and functions without the noise.', '[{"type":"paragraph","text":"Python reads close to plain English. It uses indentation, not braces, to show which lines belong together."},{"type":"code","language":"python","code":"names = [\"Ada\", \"Lin\"]\nfor name in names:\n    print(\"Hello\", name)\n\ndef greet(name):\n    return \"Hello \" + name","caption":"The indented lines are the body of the loop or function."},{"type":"list","ordered":true,"items":["Assign a value with a single equals sign: age = 12","Repeat with for item in collection:","Return a value from a function with return"]},{"type":"callout","tone":"warning","title":"Watch the colon","text":"A colon ends a for, if or def line. The next indented line is the block that repeats or runs."}]', 1, 6, 40),
+  ('les-prog-css', 'mod-prog-css', 'css-basics-tutorial', 'CSS in one lesson', 'Selectors, declarations and why order matters.', '[{"type":"paragraph","text":"CSS styles HTML. A selector chooses an element, and declarations inside braces set properties such as colour and spacing."},{"type":"code","language":"css","code":".card {\n  background-color: navy;\n  color: white;\n  padding: 12px;\n}","caption":"Selector, opening brace, declarations, closing brace — in that order."},{"type":"list","items":["A class selector starts with a dot: .card","Each declaration ends with a semicolon","Values such as 16px need a unit for font-size"]},{"type":"callout","tone":"success","title":"Small fixes matter","text":"A misspelled property or a missing semicolon is ignored by the browser. Read declarations one line at a time."}]', 1, 6, 40),
+  ('les-prog-html', 'mod-prog-html', 'html-basics-tutorial', 'HTML in one lesson', 'Tags, attributes and the skeleton of a page.', '[{"type":"paragraph","text":"HTML gives a page its structure. Tags wrap content, and attributes add details such as where a link points."},{"type":"code","language":"html","code":"<html>\n  <head><title>My page</title></head>\n  <body>\n    <h1>Hello</h1>\n    <a href=\"https://example.com\">Example</a>\n  </body>\n</html>","caption":"Open a tag, add content or attributes, then close it."},{"type":"list","items":["Headings run from <h1> down to <h6>","Links use href; images use src and alt","The <body> tag holds what visitors see"]},{"type":"callout","tone":"info","title":"Structure first","text":"Good HTML describes the content. CSS and JavaScript can change how it looks and behaves later."}]', 1, 6, 40)
 on conflict (id) do update set module_id = excluded.module_id, slug = excluded.slug, title = excluded.title, summary = excluded.summary, content = excluded.content, order_index = excluded.order_index, estimated_minutes = excluded.estimated_minutes, xp_reward = excluded.xp_reward;
 
 insert into public.quizzes (id, module_id, path_id, slug, title, description, kind, time_limit_seconds, pass_score, xp_reward) values
@@ -106,28 +115,137 @@ insert into public.challenge_hints (id, challenge_id, text, point_cost) values
   ('hint-otp-2', 'chal-social-otp', 'The code proves it is you, not them.', 20)
 on conflict (id) do update set challenge_id = excluded.challenge_id, text = excluded.text, point_cost = excluded.point_cost;
 
-insert into public.exercises (id, module_id, slug, title, language, prompt, starter_code, hints, xp_reward, validator) values
-  ('ex-url-safety', 'mod-browsing', 'https-only', 'Only trust encrypted URLs', 'javascript', 'Complete isSafeUrl(url) so it returns true only when the URL starts with https://. This exercise is checked by pattern, not executed.', 'function isSafeUrl(url) {
+insert into public.exercises (id, module_id, slug, title, language, kind, prompt, starter_code, solution, hints, xp_reward, validator) values
+  ('ex-url-safety', 'mod-browsing', 'https-only', 'Only trust encrypted URLs', 'javascript', 'code', 'Complete isSafeUrl(url) so it returns true only when the URL starts with https://. This exercise is checked by pattern, not executed.', 'function isSafeUrl(url) {
   // Return true only for https URLs
 }
 
-console.log(isSafeUrl(''https://example.com''));', '["Use the startsWith method on the string.","Return the comparison directly: return url.startsWith(\"https://\");"]'::jsonb, 60, '{"required":["https://","return","function isSafeUrl"],"forbidden":["http://"],"minLength":40,"successMessage":"Correct — your check accepts HTTPS and rejects plain HTTP."}'::jsonb),
-  ('ex-pass-length', 'mod-passwords', 'twelve-characters', 'Enforce a length floor', 'javascript', 'Complete isStrongPassword(value) so it returns true only when the password is at least 12 characters. This exercise is checked by pattern, not executed.', 'function isStrongPassword(value) {
+console.log(isSafeUrl(''https://example.com''));', 'function isSafeUrl(url) {
+  return url.startsWith(''https://'');
+}', '["Use the startsWith method on the string.","Return the comparison directly: return url.startsWith(\"https://\");"]', 60, '{"required":["https://","return","function isSafeUrl"],"forbidden":["http://"],"minLength":40,"successMessage":"Correct — your check accepts HTTPS and rejects plain HTTP."}'),
+  ('ex-pass-length', 'mod-passwords', 'twelve-characters', 'Enforce a length floor', 'javascript', 'code', 'Complete isStrongPassword(value) so it returns true only when the password is at least 12 characters. This exercise is checked by pattern, not executed.', 'function isStrongPassword(value) {
   // Return true when value has at least 12 characters
 }
 
-console.log(isStrongPassword("correct-horse"));', '["Read the length property of the string.","Return value.length >= 12;"]'::jsonb, 60, '{"required":["length","12","return","function isStrongPassword"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — twelve characters is your minimum."}'::jsonb),
-  ('ex-sender-domain', 'mod-phishing', 'sender-domain', 'Extract the sender domain', 'javascript', 'Complete senderDomain(address) so it returns the part of the address after the @. This exercise is checked by pattern, not executed.', 'function senderDomain(address) {
+console.log(isStrongPassword("correct-horse"));', 'function isStrongPassword(value) {
+  return value.length >= 12;
+}', '["Read the length property of the string.","Return value.length >= 12;"]', 60, '{"required":["length","12","return","function isStrongPassword"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — twelve characters is your minimum."}'),
+  ('ex-sender-domain', 'mod-phishing', 'sender-domain', 'Extract the sender domain', 'javascript', 'code', 'Complete senderDomain(address) so it returns the part of the address after the @. This exercise is checked by pattern, not executed.', 'function senderDomain(address) {
   // Return the text after the @
 }
 
-console.log(senderDomain("security@yourbank.com"));', '["Split the address on the @ symbol.","Return the second part after the split: index 1."]'::jsonb, 60, '{"required":["split","return","function senderDomain"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — the domain after the @ is the part that matters."}'::jsonb),
-  ('ex-redact-email', 'mod-privacy', 'redact-email', 'Redact before sharing', 'javascript', 'Complete redactEmail(value) so it replaces the personal part of the address with “hidden”, keeping the domain. This exercise is checked by pattern, not executed.', 'function redactEmail(value) {
+console.log(senderDomain("security@yourbank.com"));', 'function senderDomain(address) {
+  return address.split("@")[1];
+}', '["Split the address on the @ symbol.","Return the second part after the split: index 1."]', 60, '{"required":["split","return","function senderDomain"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — the domain after the @ is the part that matters."}'),
+  ('ex-redact-email', 'mod-privacy', 'redact-email', 'Redact before sharing', 'javascript', 'code', 'Complete redactEmail(value) so it replaces the personal part of the address with “hidden”, keeping the domain. This exercise is checked by pattern, not executed.', 'function redactEmail(value) {
   // Replace the local part with "hidden"
 }
 
-console.log(redactEmail("maya@example.com"));', '["Split the address and keep the part after the @.","Return the domain with hidden prefixed to it."]'::jsonb, 60, '{"required":["hidden","return","function redactEmail"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — the domain stays useful, the identity stays private."}'::jsonb)
-on conflict (id) do update set module_id = excluded.module_id, slug = excluded.slug, title = excluded.title, language = excluded.language, prompt = excluded.prompt, starter_code = excluded.starter_code, hints = excluded.hints, xp_reward = excluded.xp_reward, validator = excluded.validator;
+console.log(redactEmail("maya@example.com"));', 'function redactEmail(value) {
+  return "hidden@" + value.split("@")[1];
+}', '["Split the address and keep the part after the @.","Return the domain with hidden prefixed to it."]', 60, '{"required":["hidden","return","function redactEmail"],"forbidden":["eval("],"minLength":40,"successMessage":"Correct — the domain stays useful, the identity stays private."}'),
+  ('ex-prog-java-fill', 'mod-prog-java', 'java-variable-type', 'Declare a Java variable', 'java', 'fill-in-the-blank', 'Fill the blank with the Java type for a whole number: ____ age = 12;', 'public class Main {
+  public static void main(String[] args) {
+    ____ age = 12;
+  }
+}', 'int', '["Whole numbers use a primitive Java type.","The missing word is int."]', 60, '{"minLength":3,"successMessage":"Correct — int declares a whole number in Java."}'),
+  ('ex-prog-java-fix-condition', 'mod-prog-java', 'java-fix-condition', 'Fix the Java condition', 'java', 'fix-the-bug', 'A score of exactly 50 should earn the bonus. Fix the comparison so it reads “at least 50”.', 'public class Main {
+  public static void main(String[] args) {
+    int score = 50;
+    if (score < 50) {
+      System.out.println("Bonus earned");
+    }
+  }
+}', 'public class Main {
+  public static void main(String[] args) {
+    int score = 50;
+    if (score >= 50) {
+      System.out.println("Bonus earned");
+    }
+  }
+}', '["“At least” includes the number itself.","Replace < with the greater-than-or-equal operator >=."]', 60, '{"required":["score >= 50"],"forbidden":["score < 50"],"minLength":40,"successMessage":"Fixed — 50 now earns the bonus."}'),
+  ('ex-prog-java-arrange', 'mod-prog-java', 'java-arrange-program', 'Arrange the Java program', 'java', 'arrange-code', 'Tap these lines in the order a Java program needs. Do not type anything.', '  }
+    System.out.println("Hello Java");
+}
+public class Main {
+  public static void main(String[] args) {', 'public class Main {
+  public static void main(String[] args) {
+    System.out.println("Hello Java");
+  }
+}', '["A Java file opens with a class declaration.","The main method comes next, then its print statement, then the closing braces."]', 60, '{"minLength":1,"successMessage":"Correct order — the class wraps main, and main wraps the print."}'),
+  ('ex-prog-java-fix-string', 'mod-prog-java', 'java-fix-string', 'Fix the Java string check', 'java', 'fix-the-bug', 'Fix the text comparison so the greeting is printed. Compare the value, not object identity.', 'public class Main {
+  public static void main(String[] args) {
+    String name = "Bro";
+    if (name == "Bro") {
+      System.out.println("Hello");
+    }
+  }
+}', 'public class Main {
+  public static void main(String[] args) {
+    String name = "Bro";
+    if (name.equals("Bro")) {
+      System.out.println("Hello");
+    }
+  }
+}', '["Java text is compared with a method.","Use name.equals(\"Bro\") inside the condition."]', 60, '{"required":["name.equals(\"Bro\")"],"forbidden":["name == \"Bro\""],"minLength":40,"successMessage":"Fixed — .equals compares the text value."}'),
+  ('ex-prog-python-fill', 'mod-prog-python', 'python-loop-count', 'Complete the Python loop', 'python', 'fill-in-the-blank', 'Fill the blank so the loop runs three times: for i in range(____):', 'for i in range(____):
+    print(i)', '3', '["range(n) counts from 0 up to but not including n.","Use the number 3."]', 60, '{"minLength":1,"successMessage":"Correct — range(3) prints three numbers."}'),
+  ('ex-prog-python-fix-condition', 'mod-prog-python', 'python-fix-condition', 'Fix the Python condition', 'python', 'fix-the-bug', 'A score of 18 or more should pass. Fix the condition without changing the assignment.', 'score = 18
+if score = 18:
+    print("Pass")', 'score = 18
+if score >= 18:
+    print("Pass")', '["A single equals sign assigns; a condition needs a comparison.","Use the greater-than-or-equal operator >=."]', 60, '{"required":["score >= 18"],"forbidden":["if score = 18:"],"minLength":15,"successMessage":"Fixed — the condition now allows any score of 18 or more."}'),
+  ('ex-prog-python-arrange', 'mod-prog-python', 'python-arrange-loop', 'Arrange the Python loop', 'python', 'arrange-code', 'Tap these lines into a working Python program. Keep the indentation.', 'for name in names:
+names = ["Ada", "Lin"]
+    print(name)', 'names = ["Ada", "Lin"]
+for name in names:
+    print(name)', '["Create the list before you loop over it.","The indented print line belongs inside the for loop."]', 60, '{"minLength":1,"successMessage":"Correct order — define the list, loop, then print each name."}'),
+  ('ex-prog-python-fix-indent', 'mod-prog-python', 'python-fix-indent', 'Fix the Python indentation', 'python', 'fix-the-bug', 'The return line must belong to greet(). Indent it with four spaces.', 'def greet(name):
+return "Hello " + name
+
+print(greet("Bro"))', 'def greet(name):
+    return "Hello " + name
+
+print(greet("Bro"))', '["Python uses indentation instead of braces.","Put four spaces before return."]', 60, '{"required":["    return \"Hello \" + name"],"minLength":25,"successMessage":"Fixed — the return is now inside the function."}'),
+  ('ex-prog-css-fill', 'mod-prog-css', 'css-fill-color', 'Fill the CSS colour', 'css', 'fill-in-the-blank', 'Fill the blank with a CSS colour keyword: h1 { color: ____; }', 'h1 {
+  color: ____;
+}', 'blue', '["CSS accepts named colours such as red, green and blue.","The missing word is blue."]', 60, '{"minLength":3,"successMessage":"Correct — blue is a valid CSS colour keyword."}'),
+  ('ex-prog-css-fix-property', 'mod-prog-css', 'css-fix-property', 'Fix the CSS property', 'css', 'fix-the-bug', 'The background colour is misspelled, so the browser ignores it. Fix the property name.', '.box {
+  backgroud-color: red;
+  padding: 8px;
+}', '.box {
+  background-color: red;
+  padding: 8px;
+}', '["The property name has two words: background and colour.","Spell it background-color."]', 60, '{"required":["background-color: red;"],"forbidden":["backgroud-color"],"minLength":15,"successMessage":"Fixed — the browser will now paint the background red."}'),
+  ('ex-prog-css-arrange', 'mod-prog-css', 'css-arrange-rule', 'Arrange the CSS rule', 'css', 'arrange-code', 'Tap these lines into a valid CSS rule.', '  color: white;
+}
+.card {
+  padding: 12px;
+  background-color: navy;', '.card {
+  background-color: navy;
+  color: white;
+  padding: 12px;
+}', '["A CSS rule starts with a selector and an opening brace.","Declarations go inside the braces, and the closing brace comes last."]', 60, '{"minLength":1,"successMessage":"Correct order — selector, declarations, then closing brace."}'),
+  ('ex-prog-css-fix-size', 'mod-prog-css', 'css-fix-font-size', 'Fix the CSS font size', 'css', 'fix-the-bug', 'font-size needs a unit. Fix the value so paragraphs render at 16 pixels.', 'p {
+  font-size: 16;
+}', 'p {
+  font-size: 16px;
+}', '["CSS lengths such as this one use px.","Write 16px, not 16."]', 60, '{"required":["font-size: 16px;"],"forbidden":["font-size: 16;"],"minLength":10,"successMessage":"Fixed — 16px is a complete CSS length."}'),
+  ('ex-prog-html-fill', 'mod-prog-html', 'html-fill-heading', 'Fill the HTML heading', 'html', 'fill-in-the-blank', 'Fill the blank with the heading level so this is the main heading: <h_>Title</h_>', '<h_>Title</h_>', '1', '["Headings run from h1 (largest) to h6 (smallest).","The main heading uses level 1."]', 60, '{"minLength":1,"successMessage":"Correct — h1 is the main heading."}'),
+  ('ex-prog-html-fix-link', 'mod-prog-html', 'html-fix-link', 'Fix the HTML link', 'html', 'fix-the-bug', 'The link attribute is misspelled. Fix it so the anchor points to the URL.', '<a herf="https://example.com">Example</a>', '<a href="https://example.com">Example</a>', '["Links use an attribute named h-r-e-f.","Spell it href."]', 60, '{"required":["href=\"https://example.com\""],"forbidden":["herf="],"minLength":10,"successMessage":"Fixed — the anchor now uses href."}'),
+  ('ex-prog-html-arrange', 'mod-prog-html', 'html-arrange-page', 'Arrange the HTML page', 'html', 'arrange-code', 'Tap these tags into the order a simple web page needs.', '    <p>Hello HTML</p>
+</html>
+<html>
+  <head><title>My page</title></head>
+  </body>
+  <body>', '<html>
+  <head><title>My page</title></head>
+  <body>
+    <p>Hello HTML</p>
+  </body>
+</html>', '["The html element wraps the head and the body.","The paragraph belongs inside body, and html closes last."]', 60, '{"minLength":1,"successMessage":"Correct order — a complete, well-shaped HTML page."}'),
+  ('ex-prog-html-fix-image', 'mod-prog-html', 'html-fix-image', 'Fix the HTML image', 'html', 'fix-the-bug', 'The image source attribute is misspelled. Fix it so the picture can load.', '<img scr="cat.png" alt="Cat">', '<img src="cat.png" alt="Cat">', '["Images use a source attribute.","Spell it src."]', 60, '{"required":["src=\"cat.png\""],"forbidden":["scr="],"minLength":10,"successMessage":"Fixed — the image now uses src."}')
+on conflict (id) do update set module_id = excluded.module_id, slug = excluded.slug, title = excluded.title, language = excluded.language, kind = excluded.kind, prompt = excluded.prompt, starter_code = excluded.starter_code, solution = excluded.solution, hints = excluded.hints, xp_reward = excluded.xp_reward, validator = excluded.validator;
 
 insert into public.badges (id, slug, title, description, icon) values
   ('badge-first-lesson', 'first-step', 'First step', 'Complete your first lesson.', 'footprints'),
@@ -135,6 +253,7 @@ insert into public.badges (id, slug, title, description, icon) values
   ('badge-streak-7', 'seven-day-streak', 'Seven-day streak', 'Learn seven days in a row.', 'flame'),
   ('badge-quiz-ace', 'quiz-ace', 'Quiz ace', 'Score 100% on any quiz.', 'award'),
   ('badge-module-master', 'module-master', 'Module master', 'Complete every lesson in a module.', 'layers'),
-  ('badge-first-catch', 'first-catch', 'First catch', 'Solve your first challenge.', 'crosshair')
+  ('badge-first-catch', 'first-catch', 'First catch', 'Solve your first challenge.', 'crosshair'),
+  ('badge-code-starter', 'code-starter', 'Code starter', 'Solve your first programming problem.', 'code-xml'),
+  ('badge-bug-squasher', 'bug-squasher', 'Bug squasher', 'Solve five fix-the-bug programming problems.', 'bug')
 on conflict (id) do update set slug = excluded.slug, title = excluded.title, description = excluded.description, icon = excluded.icon;
-

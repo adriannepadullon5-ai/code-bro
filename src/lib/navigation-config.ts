@@ -1,7 +1,7 @@
 /**
- * Pure navigation rules shared by the phone drawer and the web top bar.
+ * Pure navigation rules shared by the learner phone drawer and web top bar.
  * No React or React Native imports so the breakpoint, destination and back-order
- * logic can be unit tested in isolation.
+ * logic can be unit tested in isolation. Admin chrome has its own config.
  */
 
 export const NAV_BREAKPOINT = 768;
@@ -15,15 +15,13 @@ export function navigationModeForWidth(width: number): NavigationMode {
 export type NavDestinationId =
   | 'home'
   | 'learn'
+  | 'programming'
   | 'challenges'
   | 'leaderboard'
   | 'streak'
   | 'profile'
   | 'settings'
-  | 'sign-out'
-  | 'admin'
-  | 'admin-users'
-  | 'admin-content';
+  | 'sign-out';
 
 export type NavDestination = {
   id: NavDestinationId;
@@ -31,13 +29,13 @@ export type NavDestination = {
   /** Icon key resolved by the chrome components (keeps this module React-free). */
   icon: string;
   href?: string;
-  adminOnly?: boolean;
   action?: 'signOut';
 };
 
 const STUDENT_DESTINATIONS: NavDestination[] = [
   { id: 'home', label: 'Home', icon: 'home', href: '/home' },
   { id: 'learn', label: 'Learn', icon: 'learn', href: '/learn' },
+  { id: 'programming', label: 'Programming', icon: 'programming', href: '/programming' },
   { id: 'challenges', label: 'Challenges', icon: 'challenges', href: '/challenges' },
   { id: 'leaderboard', label: 'Leaderboard', icon: 'leaderboard', href: '/leaderboard' },
   { id: 'streak', label: 'Streak', icon: 'streak', href: '/streak' },
@@ -46,20 +44,9 @@ const STUDENT_DESTINATIONS: NavDestination[] = [
   { id: 'sign-out', label: 'Sign out', icon: 'signOut', action: 'signOut' },
 ];
 
-const ADMIN_DESTINATIONS: NavDestination[] = [
-  { id: 'admin', label: 'Admin dashboard', icon: 'admin', href: '/admin', adminOnly: true },
-  { id: 'admin-users', label: 'Users', icon: 'users', href: '/admin/users', adminOnly: true },
-  { id: 'admin-content', label: 'Content', icon: 'content', href: '/admin/content', adminOnly: true },
-];
-
-/** Admin entries are inserted before Sign out so Sign out stays at the bottom. */
-export function navigationDestinations(isAdmin: boolean): NavDestination[] {
-  if (!isAdmin) return STUDENT_DESTINATIONS;
-  return [
-    ...STUDENT_DESTINATIONS.slice(0, -1),
-    ...ADMIN_DESTINATIONS,
-    STUDENT_DESTINATIONS[STUDENT_DESTINATIONS.length - 1],
-  ];
+/** The learner shell is identical for admins: console access lives in /admin. */
+export function navigationDestinations(_isAdmin: boolean): NavDestination[] {
+  return STUDENT_DESTINATIONS;
 }
 
 const BLOCKED_PREFIXES = [
@@ -87,6 +74,7 @@ export function isDrawerGestureAllowed(pathname: string): boolean {
 const ROOT_SCREENS = [
   '/home',
   '/learn',
+  '/programming',
   '/challenges',
   '/leaderboard',
   '/streak',
