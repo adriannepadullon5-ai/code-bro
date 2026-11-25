@@ -57,7 +57,7 @@ example
 .vscode/
 docs/
 scripts/
-supabase/
+/supabase/
 AGENTS.md
 DECISIONS.md
 README.md
