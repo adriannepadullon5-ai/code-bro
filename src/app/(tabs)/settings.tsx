@@ -1,15 +1,7 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  Bell,
-  Moon,
-  ShieldCheck,
-  Smartphone,
-  Sun,
-  Trash2,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Bell, ShieldCheck, Smartphone, Trash2, type LucideIcon } from 'lucide-react-native';
 import { Alert, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import {
@@ -18,9 +10,7 @@ import {
   Divider,
   Screen,
   ScreenHeader,
-  SegmentedControl,
   Text,
-  type SegmentedOption,
 } from '@/components/ui';
 import { useRequestAccountDeletion } from '@/hooks/use-gamification';
 import { gamificationKeys } from '@/lib/query-keys';
@@ -29,13 +19,6 @@ import { queryClient } from '@/services/query-client';
 import { useAuthStore, useProfile } from '@/store/auth-store';
 import { useSettingsStore } from '@/store/settings-store';
 import { useTheme } from '@/theme';
-import type { ThemePreference } from '@/types';
-
-const THEME_OPTIONS: SegmentedOption<ThemePreference>[] = [
-  { value: 'system', label: 'System', icon: Smartphone },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-];
 
 function SwitchRow({
   icon: Icon,
@@ -96,10 +79,8 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const profile = useProfile();
   const signOut = useAuthStore((state) => state.signOut);
-  const themePreference = useSettingsStore((state) => state.themePreference);
   const notificationsEnabled = useSettingsStore((state) => state.notificationsEnabled);
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
-  const setThemePreference = useSettingsStore((state) => state.setThemePreference);
   const setNotificationsEnabled = useSettingsStore((state) => state.setNotificationsEnabled);
   const setHapticsEnabled = useSettingsStore((state) => state.setHapticsEnabled);
   const updateProfile = useAuthStore((state) => state.updateProfile);
@@ -112,13 +93,6 @@ export default function SettingsScreen() {
 
   const version = Constants.expoConfig?.version ?? '0.1.0';
   const deletionRequested = Boolean(profile?.deletionRequestedAt);
-
-  const changeTheme = (preference: ThemePreference) => {
-    // The local store applies the theme instantly and persists it; the profile
-    // copy keeps the preference available to other devices and admins.
-    setThemePreference(preference);
-    void updateProfile({ themePreference: preference }).catch(() => {});
-  };
 
   const changeNotifications = (enabled: boolean) => {
     setNotificationsEnabled(enabled);
@@ -189,19 +163,6 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
-        <View style={styles.section}>
-          <Text variant="title">Appearance</Text>
-          <Text variant="bodySmall" color="textSecondary">
-            Choose how CodeBro looks. System follows your device setting.
-          </Text>
-          <SegmentedControl
-            options={THEME_OPTIONS}
-            value={themePreference}
-            onChange={changeTheme}
-            accessibilityLabel="Theme preference"
-          />
-        </View>
-
         <View style={styles.section}>
           <Text variant="title">Preferences</Text>
           <Card padded={false}>

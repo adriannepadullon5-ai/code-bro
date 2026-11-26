@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Check, LogOut, Moon, Smartphone, Sun, UserRound } from 'lucide-react-native';
+import { Check, LogOut, UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -12,21 +12,11 @@ import {
   Input,
   LoadingState,
   Screen,
-  SegmentedControl,
   Text,
-  type SegmentedOption,
 } from '@/components/ui';
 import { confirmAction } from '@/lib/confirm';
 import { useAuthStore, useProfile } from '@/store/auth-store';
-import { useSettingsStore } from '@/store/settings-store';
 import { useTheme } from '@/theme';
-import type { ThemePreference } from '@/types';
-
-const THEME_OPTIONS: SegmentedOption<ThemePreference>[] = [
-  { value: 'system', label: 'System', icon: Smartphone },
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-];
 
 export default function AdminSettingsScreen() {
   const router = useRouter();
@@ -34,8 +24,6 @@ export default function AdminSettingsScreen() {
   const profile = useProfile();
   const signOut = useAuthStore((state) => state.signOut);
   const updateProfile = useAuthStore((state) => state.updateProfile);
-  const themePreference = useSettingsStore((state) => state.themePreference);
-  const setThemePreference = useSettingsStore((state) => state.setThemePreference);
   const [draft, setDraft] = useState<{ name: string; source: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -88,24 +76,13 @@ export default function AdminSettingsScreen() {
       <AdminHeader
         title="Settings"
         breadcrumb={['Console', 'Settings']}
-        subtitle="Console appearance and account"
+        subtitle="Console account and session"
       />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never">
-        <AdminPanel title="Appearance" subtitle="Applies to the whole app">
-          <View style={styles.sectionBody}>
-            <SegmentedControl
-              options={THEME_OPTIONS}
-              value={themePreference}
-              onChange={setThemePreference}
-              accessibilityLabel="Console appearance"
-            />
-          </View>
-        </AdminPanel>
-
         <AdminPanel title="Account" subtitle="How your name appears in the console">
           {trimmed.length === 0 ? (
             <EmptyState
@@ -160,7 +137,7 @@ export default function AdminSettingsScreen() {
         </AdminPanel>
 
         <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
-          Console settings are limited to appearance, account name and session.
+          Console settings are limited to account name and session.
         </Text>
       </ScrollView>
     </Screen>

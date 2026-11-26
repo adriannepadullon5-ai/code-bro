@@ -6,7 +6,8 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "codebro",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B1120",
     "ios": {
       "bundleIdentifier": "com.codebro.academy",
       "supportsTablet": true,
@@ -32,16 +33,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F8FAFC",
+          "backgroundColor": "#0B1120",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160,
-          "resizeMode": "contain",
-          "dark": {
-            "backgroundColor": "#0B1120",
-            "image": "./assets/images/splash-icon.png"
-          }
+          "resizeMode": "contain"
         }
       ],
+      ["expo-status-bar", { "style": "light" }],
+      "expo-system-ui",
       "expo-web-browser"
     ],
     "extra": {

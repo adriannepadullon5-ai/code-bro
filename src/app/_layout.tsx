@@ -149,7 +149,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <ThemeProvider>
           <QueryClientProvider client={queryClient}>
-            <ThemedStatusBar />
+            <DarkStatusBar />
             <RootNavigator />
           </QueryClientProvider>
         </ThemeProvider>
@@ -164,9 +164,8 @@ export default function RootLayout() {
   );
 }
 
-function ThemedStatusBar() {
-  const { scheme } = useTheme();
-  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
+function DarkStatusBar() {
+  return <StatusBar style="light" />;
 }
 
 function RootNavigator() {

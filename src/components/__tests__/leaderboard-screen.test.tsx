@@ -263,11 +263,11 @@ describe('LeaderboardScreen', () => {
     expect(styleOf(card).overflow).toBe('hidden');
     expect(hostCount(renderer, 'leaderboard-divider-4')).toBe(0);
     expect(accentStyle.borderLeftWidth).toBe(2);
-    expect(accentStyle.borderLeftColor).toBe(palettes.light.brandPrimary);
+    expect(accentStyle.borderLeftColor).toBe(palettes.dark.brandPrimary);
     expect(accentStyle.borderTopLeftRadius).toBe(12);
     expect(accentStyle.borderBottomLeftRadius).toBe(12);
     expect(styleOf(find(renderer, 'leaderboard-row-4')).backgroundColor).toBe(
-      palettes.light.brandPrimarySoft,
+      palettes.dark.brandPrimarySoft,
     );
   });
 
@@ -302,7 +302,7 @@ describe('LeaderboardScreen', () => {
       'tabular-nums',
     ]);
     expect(styleOf(find(renderer, 'leaderboard-xp-value-4')).color).toBe(
-      palettes.light.textPrimary,
+      palettes.dark.textPrimary,
     );
     expect(find(renderer, 'leaderboard-xp-unit-4').props.color).toBe('textSecondary');
   });

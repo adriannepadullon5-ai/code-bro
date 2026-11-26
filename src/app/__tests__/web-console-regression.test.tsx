@@ -102,10 +102,8 @@ jest.mock('@/store/auth-store', () => ({
 jest.mock('@/store/settings-store', () => ({
   useSettingsStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
-      themePreference: 'system',
       notificationsEnabled: true,
       hapticsEnabled: true,
-      setThemePreference: jest.fn(),
       setNotificationsEnabled: jest.fn(),
       setHapticsEnabled: jest.fn(),
     }),

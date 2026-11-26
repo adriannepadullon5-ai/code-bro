@@ -9,20 +9,6 @@ import { ThemeProvider } from '@/theme';
 
 jest.mock('lucide-react-native', () => ({ ShieldCheck: () => null }));
 
-jest.mock('@/store/settings-store', () => {
-  const state = { themePreference: 'light' as 'light' | 'dark' };
-  return {
-    useSettingsStore: (selector: (value: typeof state) => unknown) => selector(state),
-    __setPreference: (value: 'light' | 'dark') => {
-      state.themePreference = value;
-    },
-  };
-});
-
-const setPreference = (value: 'light' | 'dark') =>
-  (jest.requireMock('@/store/settings-store') as { __setPreference: (v: 'light' | 'dark') => void })
-    .__setPreference(value);
-
 function render(mark: React.ReactElement) {
   let renderer!: ReturnType<typeof create>;
   act(() => {
@@ -37,12 +23,10 @@ function svgProps(renderer: ReturnType<typeof create>) {
 
 afterEach(() => {
   jest.restoreAllMocks();
-  setPreference('light');
 });
 
-describe('CodeBroMark and BroMascot across platforms and themes', () => {
-  it.each(['light', 'dark'] as const)('renders CodeBroMark in %s with theme colors', (scheme) => {
-    setPreference(scheme);
+describe('CodeBroMark and BroMascot in the dark-only theme', () => {
+  it('renders CodeBroMark with dark theme colors', () => {
     const renderer = render(<CodeBroMark size={48} label="CodeBro" />);
     const props = svgProps(renderer);
 
@@ -54,24 +38,22 @@ describe('CodeBroMark and BroMascot across platforms and themes', () => {
     // Native keeps the accessibility flag; web must not leak it into the DOM.
     expect(props.accessible).toBe(true);
     const shield = renderer.root.findAllByType(Path)[0];
-    expect(shield.props.fill).toBe(palettes[scheme].brandPrimary);
-    expect(renderer.root.findByType(Circle).props.fill).toBe(palettes[scheme].brandAccent);
+    expect(shield.props.fill).toBe(palettes.dark.brandPrimary);
+    expect(renderer.root.findByType(Circle).props.fill).toBe(palettes.dark.brandAccent);
   });
 
-  it.each(['light', 'dark'] as const)('renders BroMascot in %s with theme colors', (scheme) => {
-    setPreference(scheme);
+  it('renders BroMascot with dark theme colors', () => {
     const renderer = render(<BroMascot size={64} />);
     const props = svgProps(renderer);
 
     expect(props.width).toBe(64);
     expect(props.accessibilityRole).toBe('image');
     expect(props.accessible).toBe(true);
-    expect(renderer.root.findAllByType(Path)[0].props.fill).toBe(palettes[scheme].brandPrimarySoft);
+    expect(renderer.root.findAllByType(Path)[0].props.fill).toBe(palettes.dark.brandPrimarySoft);
   });
 
   it('omits accessible on web while keeping the role and label', () => {
     jest.replaceProperty(Platform, 'OS', 'web');
-    setPreference('dark');
 
     const mark = render(<CodeBroMark label="CodeBro" />);
     expect(svgProps(mark).accessible).toBeUndefined();

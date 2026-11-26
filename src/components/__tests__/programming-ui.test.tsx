@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -18,7 +18,6 @@ import {
   type ProgrammingTutorialStatus,
 } from '@/components/programming/programming-ui';
 import { buildProgrammingOverview, type ProgrammingLanguageOverview } from '@/lib/programming';
-import { useSettingsStore } from '@/store/settings-store';
 import { palettes, ThemeProvider } from '@/theme';
 import type { Exercise, Lesson } from '@/types';
 
@@ -255,7 +254,7 @@ describe('programming row accessibility', () => {
 });
 
 describe('programming badge contrast', () => {
-  it('uses theme text colours so badges stay legible in both palettes', () => {
+  it('uses theme text colours so badges stay legible on dark surfaces', () => {
     const renderer = render(<ProgrammingStateBadge status="solved" testID="contrast-badge" />);
     const label = renderer.root.findByProps({ testID: 'contrast-badge-label' });
     const textStyle = StyleSheet.flatten(label.props.style) as Record<string, unknown>;
@@ -266,12 +265,6 @@ describe('programming badge contrast', () => {
 });
 
 describe('programming language cards', () => {
-  afterEach(() => {
-    act(() => {
-      useSettingsStore.getState().setThemePreference('system');
-    });
-  });
-
   it('describes the language, lesson state and solved count for screen readers', () => {
     const renderer = render(
       <ProgrammingLanguageCard entry={javaOverviewEntry()} index={0} onPress={jest.fn()} />,
@@ -313,33 +306,18 @@ describe('programming language cards', () => {
     }
   });
 
-  it('uses theme surfaces in both light and dark palettes', () => {
-    const surfaceOf = () => {
-      const renderer = render(
-        <ProgrammingLanguageCard entry={javaOverviewEntry()} index={0} onPress={jest.fn()} />,
-      );
-      const card = renderer.root.findByProps({ testID: 'programming-language-card-java' });
-      const rawStyle =
-        typeof card.props.style === 'function'
-          ? card.props.style({ pressed: false })
-          : card.props.style;
-      return String(StyleSheet.flatten(rawStyle).backgroundColor);
-    };
+  it('uses the dark theme surface', () => {
+    const renderer = render(
+      <ProgrammingLanguageCard entry={javaOverviewEntry()} index={0} onPress={jest.fn()} />,
+    );
+    const card = renderer.root.findByProps({ testID: 'programming-language-card-java' });
+    const rawStyle =
+      typeof card.props.style === 'function'
+        ? card.props.style({ pressed: false })
+        : card.props.style;
+    const surface = String(StyleSheet.flatten(rawStyle).backgroundColor);
 
-    act(() => {
-      useSettingsStore.getState().setThemePreference('light');
-    });
-    const light = surfaceOf();
-    act(() => {
-      useSettingsStore.getState().setThemePreference('dark');
-    });
-    const dark = surfaceOf();
-
-    // The product uses the same dark palette in both schemes, so assert the
-    // card follows the theme token instead of a hardcoded colour.
-    expect(light).toBe(palettes.light.surface);
-    expect(dark).toBe(palettes.dark.surface);
-    expect(light).not.toBe('transparent');
-    expect(dark).not.toBe('transparent');
+    expect(surface).toBe(palettes.dark.surface);
+    expect(surface).not.toBe('transparent');
   });
 });

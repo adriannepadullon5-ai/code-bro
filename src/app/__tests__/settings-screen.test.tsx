@@ -53,10 +53,8 @@ jest.mock('@/store/auth-store', () => ({
 jest.mock('@/store/settings-store', () => ({
   useSettingsStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
-      themePreference: 'system',
       notificationsEnabled: true,
       hapticsEnabled: true,
-      setThemePreference: jest.fn(),
       setNotificationsEnabled: jest.fn(),
       setHapticsEnabled: jest.fn(),
     }),
@@ -108,5 +106,22 @@ describe('SettingsScreen JSX hygiene', () => {
       String(call[0]).includes('Unexpected text node'),
     );
     expect(textNodeWarnings).toEqual([]);
+  });
+
+  it('renders without an Appearance section or theme control', () => {
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(
+        <ThemeProvider>
+          <SettingsScreen />
+        </ThemeProvider>,
+      );
+    });
+
+    const json = JSON.stringify(renderer.toJSON());
+    expect(json).toContain('Preferences');
+    expect(json).not.toContain('Appearance');
+    expect(json).not.toContain('Theme preference');
+    expect(json).not.toContain('Choose how CodeBro looks');
   });
 });

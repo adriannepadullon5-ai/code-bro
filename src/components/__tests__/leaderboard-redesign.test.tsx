@@ -242,7 +242,7 @@ describe('Leaderboard redesign', () => {
     ];
     expected.forEach(({ rank, color, height, label }) => {
       const style = StyleSheet.flatten(find(renderer, `leaderboard-podium-${rank}`).props.style);
-      expect(style?.backgroundColor).toBe(palettes.light.surface);
+      expect(style?.backgroundColor).toBe(palettes.dark.surface);
       expect(style?.borderColor).toBe(color);
       expect(style?.borderWidth).toBe(1);
       expect(style?.borderRadius).toBe(16);
@@ -293,8 +293,8 @@ describe('Leaderboard redesign', () => {
     expect(hostCount(renderer, 'leaderboard-row-1')).toBe(0);
     expect(hostCount(renderer, 'leaderboard-row-2')).toBe(0);
     expect(hostCount(renderer, 'leaderboard-row-3')).toBe(0);
-    expect(style?.backgroundColor).toBe(palettes.light.surface);
-    expect(style?.borderColor).toBe(palettes.light.border);
+    expect(style?.backgroundColor).toBe(palettes.dark.surface);
+    expect(style?.borderColor).toBe(palettes.dark.border);
     expect(style?.borderWidth).toBe(1);
     expect(style?.borderRadius).toBe(12);
     expect(style?.paddingHorizontal).toBe(16);
@@ -312,10 +312,10 @@ describe('Leaderboard redesign', () => {
     const pill = find(renderer, 'leaderboard-you-pill-2');
     const pillStyle = StyleSheet.flatten(pill.props.style);
 
-    expect(style?.borderColor).toBe(palettes.light.brandPrimary);
-    expect(style?.shadowColor).toBe(palettes.light.brandPrimary);
+    expect(style?.borderColor).toBe(palettes.dark.brandPrimary);
+    expect(style?.shadowColor).toBe(palettes.dark.brandPrimary);
     expect(style?.borderWidth).toBe(1);
-    expect(pillStyle?.backgroundColor).toBe(palettes.light.brandPrimary);
+    expect(pillStyle?.backgroundColor).toBe(palettes.dark.brandPrimary);
     expect(pillStyle?.borderRadius).toBe(999);
     expect(JSON.stringify(find(renderer, 'leaderboard-podium-name-2').props.children)).toContain(
       '(you)',
@@ -338,9 +338,9 @@ describe('Leaderboard redesign', () => {
     const pill = find(renderer, 'leaderboard-you-pill-4');
     const pillStyle = StyleSheet.flatten(pill.props.style);
 
-    expect(style?.borderColor).toBe(palettes.light.brandPrimary);
-    expect(style?.shadowColor).toBe(palettes.light.brandPrimary);
-    expect(pillStyle?.backgroundColor).toBe(palettes.light.brandPrimary);
+    expect(style?.borderColor).toBe(palettes.dark.brandPrimary);
+    expect(style?.shadowColor).toBe(palettes.dark.brandPrimary);
+    expect(pillStyle?.backgroundColor).toBe(palettes.dark.brandPrimary);
     expect(JSON.stringify(find(renderer, 'leaderboard-row-name-4').props.children)).toContain(
       '(you)',
     );
@@ -374,8 +374,8 @@ describe('Leaderboard redesign', () => {
     expect(tabs.props.accessibilityRole).toBe('radiogroup');
     expect(weekly?.minHeight).toBe(44);
     expect(weekly?.borderRadius).toBe(999);
-    expect(weekly?.backgroundColor).toBe(palettes.light.brandPrimary);
-    expect(allTimeStyle?.backgroundColor).toBe(palettes.light.surface);
+    expect(weekly?.backgroundColor).toBe(palettes.dark.brandPrimary);
+    expect(allTimeStyle?.backgroundColor).toBe(palettes.dark.surface);
 
     const press = allTime.findAll((node) => typeof node.props.onPress === 'function')[0];
     act(() => {
@@ -384,7 +384,7 @@ describe('Leaderboard redesign', () => {
     expect(
       StyleSheet.flatten(find(renderer, 'leaderboard-segment-all_time').props.style)
         ?.backgroundColor,
-    ).toBe(palettes.light.brandPrimary);
+    ).toBe(palettes.dark.brandPrimary);
   });
 
   it('uses rounded achievement cards with a subtle earned glow', () => {
@@ -393,9 +393,9 @@ describe('Leaderboard redesign', () => {
     const locked = StyleSheet.flatten(find(renderer, 'leaderboard-achievement-3').props.style);
 
     expect(earned?.borderRadius).toBe(16);
-    expect(earned?.shadowColor).toBe(palettes.light.brandPrimary);
+    expect(earned?.shadowColor).toBe(palettes.dark.brandPrimary);
     expect(earned?.shadowOpacity).toBe(0.12);
-    expect(locked?.shadowColor).not.toBe(palettes.light.brandPrimary);
+    expect(locked?.shadowColor).not.toBe(palettes.dark.brandPrimary);
   });
 
   it('matches the Profile achievements total', () => {

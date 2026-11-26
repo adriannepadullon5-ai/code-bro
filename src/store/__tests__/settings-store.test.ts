@@ -10,38 +10,48 @@ async function settle() {
   }
 }
 
-describe('theme preference persistence', () => {
+async function storedState(): Promise<Record<string, unknown> | null> {
+  const raw = await AsyncStorage.getItem(STORAGE_KEY);
+  return raw ? (JSON.parse(raw).state as Record<string, unknown>) : null;
+}
+
+describe('dark-only settings persistence', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
-    useSettingsStore.setState({
-      themePreference: 'system',
-      notificationsEnabled: true,
-      hapticsEnabled: true,
-    });
+    useSettingsStore.setState({ notificationsEnabled: true, hapticsEnabled: true });
+    await settle();
   });
 
-  it('writes the chosen theme to storage', async () => {
-    useSettingsStore.getState().setThemePreference('dark');
+  it.each(['light', 'system'])(
+    'ignores and removes a legacy %s theme preference on rehydrate',
+    async (legacyPreference) => {
+      await AsyncStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          state: {
+            themePreference: legacyPreference,
+            notificationsEnabled: false,
+            hapticsEnabled: true,
+          },
+          version: 0,
+        }),
+      );
+
+      await useSettingsStore.persist.rehydrate();
+      await settle();
+
+      expect(useSettingsStore.getState()).not.toHaveProperty('themePreference');
+      expect(useSettingsStore.getState().notificationsEnabled).toBe(false);
+      expect(useSettingsStore.getState().hapticsEnabled).toBe(true);
+      expect(await storedState()).not.toHaveProperty('themePreference');
+    },
+  );
+
+  it('still persists notification and haptics choices', async () => {
+    useSettingsStore.getState().setNotificationsEnabled(false);
+    useSettingsStore.getState().setHapticsEnabled(false);
     await settle();
 
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
-    expect(raw).toBeTruthy();
-    expect(JSON.parse(raw!).state.themePreference).toBe('dark');
-  });
-
-  it('rehydrates the persisted theme after a restart', async () => {
-    useSettingsStore.setState({ themePreference: 'system', notificationsEnabled: true });
-    await settle();
-    await AsyncStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({
-        state: { themePreference: 'light', notificationsEnabled: false, hapticsEnabled: true },
-        version: 0,
-      }),
-    );
-    await useSettingsStore.persist.rehydrate();
-
-    expect(useSettingsStore.getState().themePreference).toBe('light');
-    expect(useSettingsStore.getState().notificationsEnabled).toBe(false);
+    expect(await storedState()).toEqual({ notificationsEnabled: false, hapticsEnabled: false });
   });
 });
