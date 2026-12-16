@@ -18,6 +18,11 @@ export {
   type HelpGuideProps,
 } from './help-guide';
 export { Input, NO_OUTLINE, type InputProps } from './input';
+export {
+  KeyboardScreen,
+  useKeyboardAwareInput,
+  type KeyboardScreenProps,
+} from './keyboard-screen';
 export { ProgressBar, type ProgressBarProps } from './progress-bar';
 export { Screen, type ScreenProps } from './screen';
 export { ScreenHeader, type ScreenHeaderProps } from './screen-header';

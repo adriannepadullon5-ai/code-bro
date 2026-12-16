@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "jest",
+      "node"
+    ],
+    "paths": {
+      "@/*": ["../../src/*"],
+      "@admin/*": ["./src/*"],
+      "@/assets/*": ["../../assets/*"]
+    },
+    "include": [
+      "src/**/*.ts",
+      "src/**/*.tsx"
+    ]
+  }
+}

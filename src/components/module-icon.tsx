@@ -1,14 +1,18 @@
 import {
-  BookOpen,
   Bug,
+  BugOff,
+  BookOpen,
   EyeOff,
   Fingerprint,
   Globe,
   GlobeLock,
   KeyRound,
   Layers,
+  LifeBuoy,
   MailWarning,
   ShieldCheck,
+  Smartphone,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
@@ -25,9 +29,13 @@ const moduleIcons: Record<string, LucideIcon> = {
   terminal: BookOpen,
   fingerprint: Fingerprint,
   bug: Bug,
+  'bug-off': BugOff,
   globe: Globe,
   layers: Layers,
   'book-open': BookOpen,
+  users: Users,
+  'life-buoy': LifeBuoy,
+  smartphone: Smartphone,
 };
 
 export function moduleIcon(name: string): LucideIcon {

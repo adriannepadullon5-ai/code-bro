@@ -22,8 +22,6 @@ export type AppTheme = {
   fonts: typeof fonts;
 };
 
-const ThemeContext = createContext<AppTheme | null>(null);
-
 /** CodeBro is dark-only; no stored or system preference can change it. */
 const theme: AppTheme = {
   scheme: 'dark',
@@ -34,6 +32,8 @@ const theme: AppTheme = {
   typography,
   fonts,
 };
+
+const ThemeContext = createContext<AppTheme>(theme);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
@@ -49,8 +49,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export function useTheme(): AppTheme {
   const theme = useContext(ThemeContext);
+  // Return default dark theme if context not yet available (e.g. during initial hydration)
   if (!theme) {
-    throw new Error('useTheme must be used inside <ThemeProvider>');
+    return {
+      scheme: 'dark',
+      colors: palettes.dark,
+      spacing,
+      radii,
+      sizes,
+      typography,
+      fonts,
+    };
   }
   return theme;
 }

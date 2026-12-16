@@ -989,6 +989,7 @@ export function createDemoBackend(): Backend {
           lessonBadges({
             moduleCompleted: moduleCompleted(state, lesson.moduleId, progress),
             streakCurrent: user.profile.streakCurrent,
+            moduleId: lesson.moduleId,
           }),
         );
         await persist(state);

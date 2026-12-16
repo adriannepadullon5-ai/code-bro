@@ -60,7 +60,7 @@ describe.each([
     expect(progress.paths.length).toBeGreaterThan(0);
     expect(progress.modules.length).toBeGreaterThan(0);
     expect(progress.lessons.length).toBeGreaterThan(0);
-    expect(progress.challenges.length).toBe(10);
+    expect(progress.challenges.length).toBe(22);
     expect(progress.badges.length).toBeGreaterThan(0);
     expect(progress.activityDays.length).toBeGreaterThan(0);
   });
@@ -137,7 +137,7 @@ function progressRpcPayload() {
         is_completed: true,
       },
     ],
-    challenges: Array.from({ length: 10 }, (_, index) => ({
+    challenges: Array.from({ length: 22 }, (_, index) => ({
       id: `chal-${index}`,
       slug: `chal-${index}`,
       title: `Challenge ${index}`,

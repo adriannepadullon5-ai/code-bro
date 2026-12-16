@@ -1,14 +1,8 @@
 import { ShieldCheck } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Screen, ScreenHeader, Tag, Text } from '@/components/ui';
+import { KeyboardScreen, ScreenHeader, Tag, Text } from '@/components/ui';
 import { useTheme } from '@/theme';
 
 export type AuthScaffoldProps = {
@@ -37,52 +31,42 @@ export function AuthScaffold({
   const { colors, sizes } = useTheme();
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
-        title={headerTitle}
-        onBack={onBack}
-        backLabel="Go back"
-        right={
-          <View style={styles.headerIcon}>
-            <ShieldCheck size={22} color={colors.brandAccent} strokeWidth={1.8} />
-          </View>
-        }
-      />
-
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.flex}>
-        <ScrollView
-          contentContainerStyle={[
-            styles.content,
-            { paddingHorizontal: sizes.screenPadding },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentInsetAdjustmentBehavior="never">
-          <View style={styles.introBlock}>
-            <Tag label={tag} tone="accent" />
-            <View style={styles.introCopy}>
-              <Text variant="h1">{heading}</Text>
-              <Text variant="body" color="textSecondary">
-                {intro}
-              </Text>
+    <KeyboardScreen
+      edges={['top', 'left', 'right', 'bottom']}
+      header={
+        <ScreenHeader
+          title={headerTitle}
+          onBack={onBack}
+          backLabel="Go back"
+          right={
+            <View style={styles.headerIcon}>
+              <ShieldCheck size={22} color={colors.brandAccent} strokeWidth={1.8} />
             </View>
-          </View>
+          }
+        />
+      }
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: sizes.screenPadding },
+      ]}>
+      <View style={styles.introBlock}>
+        <Tag label={tag} tone="accent" />
+        <View style={styles.introCopy}>
+          <Text variant="h1">{heading}</Text>
+          <Text variant="body" color="textSecondary">
+            {intro}
+          </Text>
+        </View>
+      </View>
 
-          {children}
+      {children}
 
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+      {footer ? <View style={styles.footer}>{footer}</View> : null}
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   content: {
     flexGrow: 1,
     paddingTop: 20,

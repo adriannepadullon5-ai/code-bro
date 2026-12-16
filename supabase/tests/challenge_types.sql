@@ -93,9 +93,11 @@ declare
   v_options jsonb;
 begin
   -- Every seeded challenge carries one of the three answer types.
-  if (select count(*) from public.challenges
-       where answer_type in ('multiple_choice', 'true_false', 'identification')) <> 10 then
-    raise exception 'All ten challenges need a valid answer type.';
+  if exists (
+    select 1 from public.challenges
+    where answer_type not in ('multiple_choice', 'true_false', 'identification')
+  ) then
+    raise exception 'Every seeded challenge needs a valid answer type.';
   end if;
 
   -- Public options carry only presentation data, never a correctness marker.

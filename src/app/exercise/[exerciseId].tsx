@@ -14,13 +14,12 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
+  type TextInputInstance,
 } from 'react-native';
 
 import { LevelUpBanner } from '@/components/level-up-banner';
@@ -31,10 +30,12 @@ import {
   EXERCISE_GUIDE,
   HelpGuide,
   IconButton,
+  KeyboardScreen,
   LoadingState,
   NO_OUTLINE,
   Screen,
   ScreenHeader,
+  useKeyboardAwareInput,
   Tag,
   Text,
 } from '@/components/ui';
@@ -287,24 +288,23 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
   const bonus = result && result.xpAwarded > exercise.xpReward
     ? result.xpAwarded - exercise.xpReward
     : 0;
+  const { ref: fillBlankRef, onFocus: handleFillBlankFocus } =
+    useKeyboardAwareInput<TextInputInstance>();
+  const { ref: codeRef, onFocus: handleCodeFocus } =
+    useKeyboardAwareInput<TextInputInstance>();
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
-        title={isProgrammingExerciseId(exercise.id) ? 'Code problem' : 'Code exercise'}
-        onBack={handleBack}
-        backLabel={backLabel}
-        right={<IconButton icon={X} label="Close exercise" onPress={handleBack} />}
-      />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior="never">
+    <KeyboardScreen
+      edges={['top', 'left', 'right', 'bottom']}
+      header={
+        <ScreenHeader
+          title={isProgrammingExerciseId(exercise.id) ? 'Code problem' : 'Code exercise'}
+          onBack={handleBack}
+          backLabel={backLabel}
+          right={<IconButton icon={X} label="Close exercise" onPress={handleBack} />}
+        />
+      }
+      contentContainerStyle={styles.content}>
           <View style={styles.tagRow}>
             <Tag label={exercise.language.toUpperCase()} tone="accent" />
             <Tag label={EXERCISE_KIND_LABELS[exercise.kind]} tone="brand" />
@@ -420,6 +420,8 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                   {exercise.starterCode}
                 </Text>
                 <TextInput
+                  ref={fillBlankRef}
+                  onFocus={handleFillBlankFocus}
                   value={code}
                   onChangeText={(text) => {
                     setCode(text);
@@ -505,6 +507,8 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                   ))}
                 </View>
                 <TextInput
+                  ref={codeRef}
+                  onFocus={handleCodeFocus}
                   value={code}
                   onChangeText={(text) => {
                     setCode(text);
@@ -742,9 +746,7 @@ function ExerciseWorkspace({ exercise }: { exercise: Exercise }) {
                 : 'No code runs on your device or our servers.'}
             </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

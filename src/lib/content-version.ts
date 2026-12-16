@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { QueryClient } from '@tanstack/react-query';
 
-import { invalidateContentCaches } from '@/lib/admin-cache';
+import { removeOfflinePrefix } from '@/lib/offline-cache';
 import type { Backend } from '@/services/backend';
 
 const STORAGE_KEY = 'codebro.content.version';
@@ -31,7 +31,16 @@ export async function checkContentVersion(
 
   if (stored === version) return false;
 
-  await invalidateContentCaches(client);
+  // Learner-only cache invalidation (the admin query-key part lives in the
+  // admin web app now).
+  await Promise.all(['overview', 'challenges', 'module:', 'lesson:', 'quiz:', 'challenge:']
+    .map((prefix) => removeOfflinePrefix(prefix)));
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['learning'] }),
+    client.invalidateQueries({ queryKey: ['challenges'] }),
+    client.invalidateQueries({ queryKey: ['quiz'] }),
+    client.invalidateQueries({ queryKey: ['gamification'] }),
+  ]);
   await AsyncStorage.setItem(STORAGE_KEY, String(version));
   return true;
 }

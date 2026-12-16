@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { badgeIcon } from '@/components/badge-icon';
 import { AnimatedProgress } from '@/components/motion/animated-progress';
@@ -24,7 +24,7 @@ import {
   Divider,
   IconButton,
   Input,
-  Screen,
+  KeyboardScreen,
   ScreenHeader,
   StatTile,
   Tag,
@@ -116,22 +116,21 @@ export default function ProfileScreen() {
   };
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <ScreenHeader
-        title="Profile"
-        right={
-          <IconButton
-            icon={Settings2}
-            label="Settings"
-            onPress={() => router.push('/settings')}
-          />
-        }
-      />
-
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="never">
+    <KeyboardScreen
+      edges={['top', 'left', 'right']}
+      header={
+        <ScreenHeader
+          title="Profile"
+          right={
+            <IconButton
+              icon={Settings2}
+              label="Settings"
+              onPress={() => router.push('/settings')}
+            />
+          }
+        />
+      }
+      contentContainerStyle={styles.content}>
         <View style={styles.identity}>
           <Avatar
             initials={profile?.initials ?? '?'}
@@ -328,8 +327,7 @@ export default function ProfileScreen() {
         <Text variant="caption" color="textTertiary" align="center" style={styles.footer}>
           CodeBro Academy · Built for beginners
         </Text>
-      </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

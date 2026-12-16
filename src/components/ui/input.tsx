@@ -8,11 +8,13 @@ import {
   type StyleProp,
   type TextInputProps,
   type TextStyle,
+  type ViewInstance,
   type ViewStyle,
 } from 'react-native';
 
 import { useTheme } from '@/theme';
 
+import { useKeyboardAwareInput } from './keyboard-screen';
 import { Text } from './text';
 
 /**
@@ -49,6 +51,7 @@ export function Input({
   const { colors, radii, sizes, typography } = useTheme();
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
+  const { ref: wrapperRef, onFocus: scrollOnFocus } = useKeyboardAwareInput<ViewInstance>();
 
   const isSecure = Boolean(secureTextEntry);
   const disabled = editable === false;
@@ -64,7 +67,7 @@ export function Input({
         : colors.border;
 
   return (
-    <View style={[styles.wrapper, containerStyle]}>
+    <View ref={wrapperRef} style={[styles.wrapper, containerStyle]}>
       {label ? (
         <Text variant="captionMedium" color="textSecondary" style={styles.label}>
           {label}
@@ -111,6 +114,7 @@ export function Input({
           accessibilityLabel={rest.accessibilityLabel ?? label ?? rest.placeholder}
           onFocus={(event) => {
             setFocused(true);
+            scrollOnFocus();
             onFocus?.(event);
           }}
           onBlur={(event) => {

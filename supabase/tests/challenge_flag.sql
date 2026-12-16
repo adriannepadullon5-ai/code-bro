@@ -134,11 +134,14 @@ begin
   end if;
 
   -- The hint RPC returns every hint but only the paid text.
-  select count(*), count(*) filter (where hint_text is not null)
-    into v_hint_count, v_revealed_texts
-    from public.list_challenge_hints();
-  if v_hint_count <> 20 then
-    raise exception 'Expected 20 seeded hints, got %.', v_hint_count;
+  select count(*) into v_hint_count
+    from public.list_challenge_hints() h
+   where h.challenge_id = 'chal-web-padlock';
+  select count(*) filter (where hint_text is not null) into v_revealed_texts
+    from public.list_challenge_hints() h
+   where h.challenge_id = 'chal-web-padlock';
+  if v_hint_count <> 2 then
+    raise exception 'Expected two hints for chal-web-padlock, got %.', v_hint_count;
   end if;
   if v_revealed_texts <> 2 then
     raise exception 'Expected exactly 2 unlocked hint texts, got %.', v_revealed_texts;
@@ -190,11 +193,14 @@ declare
   v_solves integer;
   v_reveals integer;
 begin
-  select count(*), count(*) filter (where hint_text is not null)
-    into v_hint_count, v_revealed_texts
-    from public.list_challenge_hints();
-  if v_hint_count <> 20 then
-    raise exception 'Peer should still see 20 hints, got %.', v_hint_count;
+  select count(*) into v_hint_count
+    from public.list_challenge_hints() h
+   where h.challenge_id = 'chal-web-padlock';
+  select count(*) filter (where hint_text is not null) into v_revealed_texts
+    from public.list_challenge_hints() h
+   where h.challenge_id = 'chal-web-padlock';
+  if v_hint_count <> 2 then
+    raise exception 'Peer should still see the chal-web-padlock hints, got %.', v_hint_count;
   end if;
   if v_revealed_texts <> 0 then
     raise exception 'Peer must not see another user''s hint text, saw %.', v_revealed_texts;

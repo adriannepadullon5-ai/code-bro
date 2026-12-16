@@ -38,6 +38,53 @@ describe('badge criteria', () => {
     ).toEqual([]);
   });
 
+  it('awards social spotter and clean machine on the first pass of their quizzes', () => {
+    expect(
+      quizBadges({
+        quizId: 'quiz-social-engineering',
+        passed: true,
+        percentage: 80,
+        alreadyPassed: false,
+        streakCurrent: 1,
+      }),
+    ).toEqual([BADGE_IDS.socialSpotter]);
+    expect(
+      quizBadges({
+        quizId: 'quiz-malware-defense',
+        passed: true,
+        percentage: 80,
+        alreadyPassed: false,
+        streakCurrent: 1,
+      }),
+    ).toEqual([BADGE_IDS.cleanMachine]);
+    expect(
+      quizBadges({
+        quizId: 'quiz-social-engineering',
+        passed: false,
+        percentage: 80,
+        alreadyPassed: false,
+        streakCurrent: 1,
+      }),
+    ).toEqual([]);
+  });
+
+  it('awards device defender when the mobile safety module completes', () => {
+    expect(
+      lessonBadges({
+        moduleCompleted: true,
+        streakCurrent: 1,
+        moduleId: 'mod-mobile-safety',
+      }),
+    ).toContain(BADGE_IDS.deviceDefender);
+    expect(
+      lessonBadges({
+        moduleCompleted: true,
+        streakCurrent: 1,
+        moduleId: 'mod-phishing',
+      }),
+    ).not.toContain(BADGE_IDS.deviceDefender);
+  });
+
   it('awards quiz ace only for a perfect pass', () => {
     expect(
       quizBadges({

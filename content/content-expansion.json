@@ -1,0 +1,1379 @@
+{
+  "modules": [
+    {
+      "id": "mod-social-engineering",
+      "pathId": "path-everyday-safety",
+      "slug": "social-engineering",
+      "title": "Social engineering",
+      "description": "Recognise pressure, impersonation and requests that rush you.",
+      "icon": "users",
+      "orderIndex": 3,
+      "xpReward": 150,
+      "difficulty": "beginner"
+    },
+    {
+      "id": "mod-account-recovery",
+      "pathId": "path-everyday-safety",
+      "slug": "account-recovery",
+      "title": "Account recovery",
+      "description": "Prepare recovery options before an account lockout happens.",
+      "icon": "life-buoy",
+      "orderIndex": 4,
+      "xpReward": 150,
+      "difficulty": "beginner"
+    },
+    {
+      "id": "mod-mobile-safety",
+      "pathId": "path-practical-defense",
+      "slug": "mobile-safety",
+      "title": "Mobile safety",
+      "description": "Lock down the phone that holds your accounts and messages.",
+      "icon": "smartphone",
+      "orderIndex": 3,
+      "xpReward": 150,
+      "difficulty": "beginner"
+    },
+    {
+      "id": "mod-malware-defense",
+      "pathId": "path-practical-defense",
+      "slug": "malware-defense",
+      "title": "Malware defense",
+      "description": "Spot suspicious files and recover without spreading them.",
+      "icon": "bug-off",
+      "orderIndex": 4,
+      "xpReward": 150,
+      "difficulty": "beginner"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "les-social-1",
+      "moduleId": "mod-social-engineering",
+      "slug": "why-pressure-works",
+      "title": "Why pressure works",
+      "summary": "Name the feelings that manipulation tries to create.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Social engineering is the craft of making a normal person do something unsafe without forcing them. The attacker does not need a technical flaw when a rushed decision will open the door."
+        },
+        {
+          "type": "heading",
+          "text": "The pressure toolkit"
+        },
+        {
+          "type": "list",
+          "items": [
+            "Urgency: “act now or the account closes”",
+            "Authority: “this is IT, legal or the police”",
+            "Fear: a fine, a lockout or a lost parcel",
+            "Helpfulness: a stranger who seems to be saving you time",
+            "Secrecy: “do not tell anyone, this is confidential”"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "The pause is the defence",
+          "text": "A genuine urgent request can still survive a short pause. If stopping for two minutes breaks the request, the urgency was the attack."
+        },
+        {
+          "type": "paragraph",
+          "text": "You do not have to be suspicious of every person. You only have to refuse to make a security decision while you feel rushed, afraid or flattered."
+        }
+      ],
+      "orderIndex": 1,
+      "estimatedMinutes": 4,
+      "xpReward": 40
+    },
+    {
+      "id": "les-social-2",
+      "moduleId": "mod-social-engineering",
+      "slug": "verify-out-of-band",
+      "title": "Verify out of band",
+      "summary": "Check a request through a channel the sender did not choose.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Out-of-band verification means checking a request through a second route that the requester does not control. A phone call to a known number beats a reply to an email."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Stop before you click, reply or pay.",
+            "Find the organisation’s contact details yourself: an app, a statement or a saved number.",
+            "Ask a person you already know to confirm the request.",
+            "Act only after the second route agrees with the first."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Never verify inside the message",
+          "text": "A link, a phone number or a reply address inside a suspicious message can belong to the attacker. Using it is not verification; it is continuing the conversation on their terms."
+        },
+        {
+          "type": "callout",
+          "tone": "success",
+          "title": "Short and boring works",
+          "text": "“I will call the number on my card and check” is a complete response. You do not owe a stranger an explanation or an immediate answer."
+        }
+      ],
+      "orderIndex": 2,
+      "estimatedMinutes": 5,
+      "xpReward": 40
+    },
+    {
+      "id": "les-social-3",
+      "moduleId": "mod-social-engineering",
+      "slug": "authority-and-impersonation",
+      "title": "Authority and impersonation",
+      "summary": "Handle requests that borrow a role you are used to trusting.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Impersonation works because we are trained to cooperate with certain roles: a manager, an IT technician, a delivery driver, a bank, the police or a utility company. The role is easy to claim and hard to check in the moment."
+        },
+        {
+          "type": "list",
+          "items": [
+            "IT support asking for a password or a one-time code",
+            "An executive asking for a quiet payment or gift cards",
+            "A delivery message asking for a small redelivery fee",
+            "A utility or tax caller threatening immediate disconnection"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "danger",
+          "title": "Payment changes need a second person",
+          "text": "A new bank account, a new payment link or a sudden change of process is a high-risk request even when it appears to come from a known name. Confirm it through a saved contact and a second team member."
+        },
+        {
+          "type": "paragraph",
+          "text": "Report impersonation attempts to the real organisation and to the people who can warn others. Reporting is not embarrassing; it removes the attacker’s advantage of silence."
+        }
+      ],
+      "orderIndex": 3,
+      "estimatedMinutes": 6,
+      "xpReward": 50
+    },
+    {
+      "id": "les-recovery-1",
+      "moduleId": "mod-account-recovery",
+      "slug": "recovery-options",
+      "title": "Recovery options",
+      "summary": "Know how you would get back in before you are locked out.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Recovery is the path back into an account when the password is lost, a device is gone or someone else has taken over. The time to design that path is while everything still works."
+        },
+        {
+          "type": "list",
+          "items": [
+            "A recovery email you still control and check",
+            "A phone number that is not your only second factor",
+            "Recovery codes stored away from the account",
+            "A passkey or security key where the service supports one"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Do not reuse the same lock",
+          "text": "If the recovery email uses the same password as the account, one breach can open both. Keep recovery routes separate and protected by their own strong credentials."
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "Review once a year",
+          "text": "Old phone numbers and abandoned email addresses are a common reason recovery fails. Check that every route still belongs to you."
+        }
+      ],
+      "orderIndex": 1,
+      "estimatedMinutes": 4,
+      "xpReward": 40
+    },
+    {
+      "id": "les-recovery-2",
+      "moduleId": "mod-account-recovery",
+      "slug": "recovery-codes-and-backups",
+      "title": "Recovery codes and backups",
+      "summary": "Store one-time codes so a lost phone does not become a lost account.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Recovery codes are spare keys. They let you prove the account is yours when your usual second factor is unavailable. Because they are powerful, they need the same care as a password."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Generate the codes from the account’s security settings.",
+            "Store them in a password manager or a printed copy in a safe place.",
+            "Use each code once and mark it as used.",
+            "Generate a fresh set when codes run low or a device is lost."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Not in the camera roll",
+          "text": "A screenshot of recovery codes is inside the same phone and cloud account you are trying to protect. Store the codes somewhere separate from the account they unlock."
+        },
+        {
+          "type": "callout",
+          "tone": "success",
+          "title": "Test the plan",
+          "text": "Confirm that your recovery email works and that you can find your codes before an emergency. A recovery plan you cannot follow is only a guess."
+        }
+      ],
+      "orderIndex": 2,
+      "estimatedMinutes": 5,
+      "xpReward": 40
+    },
+    {
+      "id": "les-recovery-3",
+      "moduleId": "mod-account-recovery",
+      "slug": "if-an-account-is-taken-over",
+      "title": "If an account is taken over",
+      "summary": "Contain a takeover in the right order and keep the evidence.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "A takeover can feel like a race, but order matters. Secure the account that can reset the others first, then remove the attacker’s access, then repair the damage."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Use a trusted device to secure your email account first.",
+            "Change the password and turn on a stronger second factor.",
+            "Sign out unfamiliar sessions and revoke unknown app access.",
+            "Check forwarding rules, recovery addresses and payment details for changes.",
+            "Tell contacts who may receive messages from the account."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "danger",
+          "title": "Do not pay to get back in",
+          "text": "A message demanding payment to restore your account is an attack, not a support process. Use the service’s official recovery flow and ask its real support team for help."
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "Keep a short record",
+          "text": "Note what changed, when you noticed it and which sessions you removed. That record helps support staff and helps you spot anything you missed."
+        }
+      ],
+      "orderIndex": 3,
+      "estimatedMinutes": 6,
+      "xpReward": 50
+    },
+    {
+      "id": "les-mobile-1",
+      "moduleId": "mod-mobile-safety",
+      "slug": "lock-screen-and-updates",
+      "title": "Lock screen and updates",
+      "summary": "Make the phone hard to open and quick to patch.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Your phone is a wallet, a mailbox and a second factor in one object. A short screen timeout and a strong passcode protect all three when the phone leaves your hand."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Use a long PIN or passcode, not a four-digit pattern",
+            "Set the screen to lock after a short delay",
+            "Enable biometrics only as a convenience on top of the passcode",
+            "Turn on automatic system and app updates"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "Updates are fixes",
+          "text": "System updates often close security holes that are already known to attackers. Delaying them keeps the phone exposed for no benefit."
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Avoid unofficial unlocks",
+          "text": "Jailbreaking or rooting a phone can remove the protections the manufacturer built in. It also makes future updates harder to apply."
+        }
+      ],
+      "orderIndex": 1,
+      "estimatedMinutes": 4,
+      "xpReward": 40
+    },
+    {
+      "id": "les-mobile-2",
+      "moduleId": "mod-mobile-safety",
+      "slug": "app-permissions-and-sideloading",
+      "title": "App permissions and sideloading",
+      "summary": "Give apps the least access they need, and install from real stores.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "An app’s permissions are its keys to your data. A simple tool should not need your contacts, messages or microphone, no matter how helpful its description sounds."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Install from the official app store or the vendor’s own site.",
+            "Read the permission list before you tap install.",
+            "Deny access that does not match the app’s job.",
+            "Review permissions later and remove access from apps you no longer use."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "danger",
+          "title": "Sideloading is a trust decision",
+          "text": "Installing an app file from a message, a forum or a random website skips store review and update checks. Only do it for software you can verify from the maker."
+        },
+        {
+          "type": "callout",
+          "tone": "success",
+          "title": "Least privilege",
+          "text": "Start with “while using the app” or “ask every time”. You can always grant more later, but a permission already given is easy to forget."
+        }
+      ],
+      "orderIndex": 2,
+      "estimatedMinutes": 5,
+      "xpReward": 40
+    },
+    {
+      "id": "les-mobile-3",
+      "moduleId": "mod-mobile-safety",
+      "slug": "lost-or-stolen-phone",
+      "title": "Lost or stolen phone",
+      "summary": "Prepare a remote lock before you ever need it.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "A lost phone is urgent, but it is easier to handle if the account, the device and the recovery paths were prepared in advance. The first goal is to stop other people using your sessions."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Turn on the device’s find-and-lock feature now, while the phone is with you.",
+            "If it is lost, lock it remotely and show a contact message on the screen.",
+            "Change the password for your main email account from another trusted device.",
+            "Revoke sessions for the lost phone and check for unfamiliar sign-ins.",
+            "Report the loss to your carrier and, if needed, erase the device remotely."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Do not confront a thief",
+          "text": "Never arrange to meet someone who has your phone. Use the remote tools, the carrier and the police. Your safety matters more than the device."
+        },
+        {
+          "type": "callout",
+          "tone": "success",
+          "title": "Back up before loss",
+          "text": "Regular backups mean a remote erase does not also erase your photos and notes. Check that the backup runs and that you know how to restore it."
+        }
+      ],
+      "orderIndex": 3,
+      "estimatedMinutes": 5,
+      "xpReward": 50
+    },
+    {
+      "id": "les-malware-1",
+      "moduleId": "mod-malware-defense",
+      "slug": "how-malware-arrives",
+      "title": "How malware arrives",
+      "summary": "Learn the delivery routes before you open anything.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Malware is unwanted software that runs on your device. It usually arrives through something you choose to open, install or allow, which is why small habits matter more than fear."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Unexpected email attachments and links",
+            "Fake update or “cleaner” pop-ups",
+            "Pirated software and cracked installers",
+            "Advertisements that lead to lookalike download pages"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "Watch the double extension",
+          "text": "A file named invoice.pdf.exe is an executable, not a PDF. Your device may hide the real extension, so check the full name before opening."
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "Documents can carry code",
+          "text": "Some document files can ask you to enable macros or run embedded content. If the document came from outside your normal workflow, do not enable it."
+        }
+      ],
+      "orderIndex": 1,
+      "estimatedMinutes": 4,
+      "xpReward": 40
+    },
+    {
+      "id": "les-malware-2",
+      "moduleId": "mod-malware-defense",
+      "slug": "warning-signs",
+      "title": "Warning signs",
+      "summary": "Notice behaviour changes without panicking at every pop-up.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Malware does not always announce itself. The useful signals are changes: the device becomes slower, the battery drains faster, new apps appear or the browser starts opening pages you did not request."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Pop-ups that appear even when the browser is closed",
+            "A search engine or home page you did not set",
+            "New admin tools, profiles or accessibility access you did not add",
+            "Files that rename themselves or demand payment"
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "warning",
+          "title": "A warning can be the attack",
+          "text": "A page that says your device is infected and asks you to call a number or install a cleaner is a common scam. Real security tools do not sell support through a pop-up."
+        },
+        {
+          "type": "callout",
+          "tone": "info",
+          "title": "Check the source",
+          "text": "Before you act on a warning, open your device’s own security settings or the official store listing. Verify the problem from a place the attacker does not control."
+        }
+      ],
+      "orderIndex": 2,
+      "estimatedMinutes": 5,
+      "xpReward": 40
+    },
+    {
+      "id": "les-malware-3",
+      "moduleId": "mod-malware-defense",
+      "slug": "clean-and-recover",
+      "title": "Clean and recover",
+      "summary": "Contain an infection, remove it and change what it touched.",
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "If you think a device is infected, slow down and contain it. Disconnecting limits spread, and a trusted scan gives you a clearer picture before you start deleting things."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Disconnect the device from Wi-Fi and unplug removable drives.",
+            "Run a scan with the device’s built-in or a trusted security tool.",
+            "Update the system and apps after the scan.",
+            "Remove what the scan identifies, then restart and scan again.",
+            "Change passwords for accounts used on the device, starting with email.",
+            "Restore from a backup you trust if the device cannot be cleaned."
+          ]
+        },
+        {
+          "type": "callout",
+          "tone": "danger",
+          "title": "Ransomware is not a support chat",
+          "text": "A message demanding payment to unlock files is an attack. Disconnect the device, keep the evidence and use your backups. Paying does not guarantee recovery."
+        },
+        {
+          "type": "callout",
+          "tone": "success",
+          "title": "Backups break the leverage",
+          "text": "A recent backup you have tested turns a disaster into an inconvenience. Keep at least one copy offline or in a separate account."
+        }
+      ],
+      "orderIndex": 3,
+      "estimatedMinutes": 6,
+      "xpReward": 50
+    }
+  ],
+  "quizzes": [
+    {
+      "id": "quiz-social-engineering",
+      "moduleId": "mod-social-engineering",
+      "pathId": null,
+      "slug": "social-engineering-check",
+      "title": "Spot the manipulation",
+      "description": "Eight decisions about pressure, impersonation and verification.",
+      "kind": "module",
+      "timeLimitSeconds": null,
+      "passScore": 70,
+      "xpReward": 100
+    },
+    {
+      "id": "quiz-account-recovery",
+      "moduleId": "mod-account-recovery",
+      "pathId": null,
+      "slug": "account-recovery-check",
+      "title": "Recovery readiness",
+      "description": "Check that a lost device does not become a lost account.",
+      "kind": "module",
+      "timeLimitSeconds": null,
+      "passScore": 70,
+      "xpReward": 100
+    },
+    {
+      "id": "quiz-mobile-safety",
+      "moduleId": "mod-mobile-safety",
+      "pathId": null,
+      "slug": "mobile-safety-check",
+      "title": "Mobile safety check",
+      "description": "Test the habits that protect a phone and its accounts.",
+      "kind": "module",
+      "timeLimitSeconds": null,
+      "passScore": 70,
+      "xpReward": 100
+    },
+    {
+      "id": "quiz-malware-defense",
+      "moduleId": "mod-malware-defense",
+      "pathId": null,
+      "slug": "malware-defense-check",
+      "title": "Malware defense check",
+      "description": "Eight questions about suspicious files and safe recovery.",
+      "kind": "module",
+      "timeLimitSeconds": null,
+      "passScore": 70,
+      "xpReward": 100
+    }
+  ],
+  "quizQuestions": [
+    {
+      "id": "q-social-1",
+      "quizId": "quiz-social-engineering",
+      "type": "multiple_choice",
+      "prompt": "A caller says your account will be closed today unless you confirm your password now. What is the strongest warning sign?",
+      "options": [
+        "The caller knows your name",
+        "Urgency plus a request for a secret",
+        "The call arrives during work hours",
+        "The caller sounds friendly"
+      ],
+      "points": 10,
+      "correctAnswer": "Urgency plus a request for a secret",
+      "explanation": "Pressure plus a credential request is the core social-engineering pattern."
+    },
+    {
+      "id": "q-social-2",
+      "quizId": "quiz-social-engineering",
+      "type": "true_false",
+      "prompt": "A display name or caller ID proves who is contacting you.",
+      "points": 10,
+      "correctAnswer": false,
+      "explanation": "Names and numbers can be spoofed. Verify through a channel you choose."
+    },
+    {
+      "id": "q-social-3",
+      "quizId": "quiz-social-engineering",
+      "type": "multiple_choice",
+      "prompt": "Someone claiming to be from IT asks you to read back a login code. What should you do?",
+      "options": [
+        "Read the code so they can fix the account",
+        "Refuse, then verify the request through your organisation’s known contact route",
+        "Send the code in a chat instead of saying it aloud",
+        "Wait an hour and then read it"
+      ],
+      "points": 10,
+      "correctAnswer": "Refuse, then verify the request through your organisation’s known contact route",
+      "explanation": "A one-time code is a second factor. Real support does not need it."
+    },
+    {
+      "id": "q-social-4",
+      "quizId": "quiz-social-engineering",
+      "type": "fill_blank",
+      "prompt": "Verify an unexpected request through a second, ___ channel.",
+      "points": 10,
+      "correctAnswer": "separate",
+      "acceptedAnswers": ["separate", "different", "independent", "trusted"],
+      "explanation": "Out-of-band verification uses a route the requester does not control."
+    },
+    {
+      "id": "q-social-5",
+      "quizId": "quiz-social-engineering",
+      "type": "multiple_choice",
+      "prompt": "Which detail is most suspicious in an invoice email?",
+      "options": [
+        "A polite greeting",
+        "A PDF attachment",
+        "New bank details combined with urgency",
+        "A known supplier address"
+      ],
+      "points": 10,
+      "correctAnswer": "New bank details combined with urgency",
+      "explanation": "A late change of payment details is a high-risk request that needs independent confirmation."
+    },
+    {
+      "id": "q-social-6",
+      "quizId": "quiz-social-engineering",
+      "type": "true_false",
+      "prompt": "Secrecy is a normal part of a genuine urgent request.",
+      "points": 10,
+      "correctAnswer": false,
+      "explanation": "Requests that demand silence are trying to stop you from checking with someone else."
+    },
+    {
+      "id": "q-social-7",
+      "quizId": "quiz-social-engineering",
+      "type": "multiple_choice",
+      "prompt": "A stranger asks you to buy gift cards and send the codes. What is this?",
+      "options": [
+        "A secure way to send money",
+        "A normal refund process",
+        "A common scam",
+        "A tax requirement"
+      ],
+      "points": 10,
+      "correctAnswer": "A common scam",
+      "explanation": "Gift-card codes are hard to trace and easy to spend. No legitimate organisation asks for them."
+    },
+    {
+      "id": "q-social-8",
+      "quizId": "quiz-social-engineering",
+      "type": "fill_blank",
+      "prompt": "Social engineering attacks people by exploiting ___ rather than technical flaws.",
+      "points": 10,
+      "correctAnswer": "emotions",
+      "acceptedAnswers": ["emotions", "trust", "psychology", "feelings"],
+      "explanation": "The attacker creates urgency, fear or trust so you skip the check you would normally make."
+    },
+
+    {
+      "id": "q-recovery-1",
+      "quizId": "quiz-account-recovery",
+      "type": "multiple_choice",
+      "prompt": "Where is the safest place for recovery codes?",
+      "options": [
+        "A screenshot in your photo gallery",
+        "A password manager or a printed copy in a safe place",
+        "An email draft to yourself",
+        "A note stuck to your monitor"
+      ],
+      "points": 10,
+      "correctAnswer": "A password manager or a printed copy in a safe place",
+      "explanation": "Keep recovery codes separate from the account and out of public view."
+    },
+    {
+      "id": "q-recovery-2",
+      "quizId": "quiz-account-recovery",
+      "type": "true_false",
+      "prompt": "A recovery email address should be one you still control and check.",
+      "points": 10,
+      "correctAnswer": true,
+      "explanation": "An abandoned recovery address can block you when you need it most."
+    },
+    {
+      "id": "q-recovery-3",
+      "quizId": "quiz-account-recovery",
+      "type": "multiple_choice",
+      "prompt": "You receive a password-reset email you did not request. What is the best first step?",
+      "options": [
+        "Click the link to see what happens",
+        "Ignore it forever",
+        "Sign in directly, review active sessions and consider changing the password",
+        "Reply to the email asking who sent it"
+      ],
+      "points": 10,
+      "correctAnswer": "Sign in directly, review active sessions and consider changing the password",
+      "explanation": "The email may mean someone has your password. Check from a route you trust."
+    },
+    {
+      "id": "q-recovery-4",
+      "quizId": "quiz-account-recovery",
+      "type": "fill_blank",
+      "prompt": "Recovery codes are usually ___ codes: each one should be used only once.",
+      "points": 10,
+      "correctAnswer": "one-time",
+      "acceptedAnswers": ["one-time", "one time", "single-use", "single use"],
+      "explanation": "Using a code once limits the damage if it is later seen by someone else."
+    },
+    {
+      "id": "q-recovery-5",
+      "quizId": "quiz-account-recovery",
+      "type": "multiple_choice",
+      "prompt": "Which recovery method resists phishing best?",
+      "options": [
+        "A code sent by SMS",
+        "A security question",
+        "A passkey or hardware security key",
+        "A link sent by email"
+      ],
+      "points": 10,
+      "correctAnswer": "A passkey or hardware security key",
+      "explanation": "Passkeys and hardware keys are bound to the real service, so a fake page cannot collect them."
+    },
+    {
+      "id": "q-recovery-6",
+      "quizId": "quiz-account-recovery",
+      "type": "true_false",
+      "prompt": "Support staff may ask you for a recovery code to verify your identity.",
+      "points": 10,
+      "correctAnswer": false,
+      "explanation": "No legitimate support agent needs a recovery code or one-time code."
+    },
+    {
+      "id": "q-recovery-7",
+      "quizId": "quiz-account-recovery",
+      "type": "multiple_choice",
+      "prompt": "Your account was taken over. What should you secure first?",
+      "options": [
+        "Your social media profile",
+        "The email account that can reset everything else",
+        "Your photo backup",
+        "Your shopping wish list"
+      ],
+      "points": 10,
+      "correctAnswer": "The email account that can reset everything else",
+      "explanation": "Email is the recovery route for most other accounts, so secure it first."
+    },
+    {
+      "id": "q-recovery-8",
+      "quizId": "quiz-account-recovery",
+      "type": "fill_blank",
+      "prompt": "After a suspected takeover, review active ___ and sign out any you do not recognise.",
+      "points": 10,
+      "correctAnswer": "sessions",
+      "acceptedAnswers": ["sessions", "devices", "logins"],
+      "explanation": "An attacker may keep access through an existing session even after a password change."
+    },
+
+    {
+      "id": "q-mobile-1",
+      "quizId": "quiz-mobile-safety",
+      "type": "multiple_choice",
+      "prompt": "Which lock-screen setup is strongest?",
+      "options": [
+        "No passcode, for speed",
+        "A four-digit pattern shared with friends",
+        "A long PIN or passcode with a short auto-lock delay",
+        "A photo of your ID as the wallpaper"
+      ],
+      "points": 10,
+      "correctAnswer": "A long PIN or passcode with a short auto-lock delay",
+      "explanation": "Length and a short timeout make a lost phone harder to open."
+    },
+    {
+      "id": "q-mobile-2",
+      "quizId": "quiz-mobile-safety",
+      "type": "true_false",
+      "prompt": "Installing apps from random websites is as safe as using an official app store.",
+      "points": 10,
+      "correctAnswer": false,
+      "explanation": "Sideloaded apps skip store review and may not receive normal update checks."
+    },
+    {
+      "id": "q-mobile-3",
+      "quizId": "quiz-mobile-safety",
+      "type": "multiple_choice",
+      "prompt": "A simple game asks for contacts, microphone and SMS access. What should you do?",
+      "options": [
+        "Allow everything so the game works",
+        "Deny the unnecessary permissions and consider a different app",
+        "Share only your contacts",
+        "Turn off the lock screen"
+      ],
+      "points": 10,
+      "correctAnswer": "Deny the unnecessary permissions and consider a different app",
+      "explanation": "Permissions should match the app’s job. A game does not need your messages."
+    },
+    {
+      "id": "q-mobile-4",
+      "quizId": "quiz-mobile-safety",
+      "type": "fill_blank",
+      "prompt": "Install operating-system updates to receive security ___.",
+      "points": 10,
+      "correctAnswer": "patches",
+      "acceptedAnswers": ["patches", "fixes", "updates"],
+      "explanation": "Updates close known holes before attackers can use them."
+    },
+    {
+      "id": "q-mobile-5",
+      "quizId": "quiz-mobile-safety",
+      "type": "multiple_choice",
+      "prompt": "You lose your phone. What should you do first?",
+      "options": [
+        "Wait a day to see if it turns up",
+        "Post your phone number publicly",
+        "Use find-and-lock tools, then secure your main email account",
+        "Buy a new phone before doing anything"
+      ],
+      "points": 10,
+      "correctAnswer": "Use find-and-lock tools, then secure your main email account",
+      "explanation": "Remote locking and securing email limit what someone can do with the device."
+    },
+    {
+      "id": "q-mobile-6",
+      "quizId": "quiz-mobile-safety",
+      "type": "true_false",
+      "prompt": "A public USB charging port can carry data, not just power.",
+      "points": 10,
+      "correctAnswer": true,
+      "explanation": "Unknown charging ports can try to connect to the device. Use your own charger or a power-only adapter."
+    },
+    {
+      "id": "q-mobile-7",
+      "quizId": "quiz-mobile-safety",
+      "type": "multiple_choice",
+      "prompt": "Which permissions deserve the most caution for a simple flashlight app?",
+      "options": [
+        "Vibration and screen brightness",
+        "Contacts, location and microphone",
+        "Wi-Fi and Bluetooth status",
+        "Battery level"
+      ],
+      "points": 10,
+      "correctAnswer": "Contacts, location and microphone",
+      "explanation": "A flashlight has no reason to read personal data or listen to the room."
+    },
+    {
+      "id": "q-mobile-8",
+      "quizId": "quiz-mobile-safety",
+      "type": "fill_blank",
+      "prompt": "Turn on automatic screen ___ so a lost phone protects itself.",
+      "points": 10,
+      "correctAnswer": "lock",
+      "acceptedAnswers": ["lock", "locking", "lock screen", "auto-lock"],
+      "explanation": "A short automatic lock keeps the phone closed when it is out of your hands."
+    },
+
+    {
+      "id": "q-malware-1",
+      "quizId": "quiz-malware-defense",
+      "type": "multiple_choice",
+      "prompt": "Which attachment is most suspicious?",
+      "options": [
+        "agenda.pdf",
+        "photo.jpg",
+        "invoice.pdf.exe",
+        "notes.txt"
+      ],
+      "points": 10,
+      "correctAnswer": "invoice.pdf.exe",
+      "explanation": "The real extension is .exe. The .pdf part is only a disguise."
+    },
+    {
+      "id": "q-malware-2",
+      "quizId": "quiz-malware-defense",
+      "type": "true_false",
+      "prompt": "A virus warning pop-up with a phone number is a reliable security tool.",
+      "points": 10,
+      "correctAnswer": false,
+      "explanation": "Real security tools do not sell support through a pop-up. Close it and check from your own settings."
+    },
+    {
+      "id": "q-malware-3",
+      "quizId": "quiz-malware-defense",
+      "type": "multiple_choice",
+      "prompt": "You opened a strange attachment and the device starts behaving oddly. What is the best first step?",
+      "options": [
+        "Keep using it and ignore the changes",
+        "Disconnect from the network and run a trusted scan",
+        "Forward the attachment to friends",
+        "Reply to the sender for instructions"
+      ],
+      "points": 10,
+      "correctAnswer": "Disconnect from the network and run a trusted scan",
+      "explanation": "Containment limits spread and gives you time to check the device."
+    },
+    {
+      "id": "q-malware-4",
+      "quizId": "quiz-malware-defense",
+      "type": "fill_blank",
+      "prompt": "Only install software from official stores or the vendor’s own ___.",
+      "points": 10,
+      "correctAnswer": "website",
+      "acceptedAnswers": ["website", "site", "source"],
+      "explanation": "Official channels reduce the chance of bundled or modified installers."
+    },
+    {
+      "id": "q-malware-5",
+      "quizId": "quiz-malware-defense",
+      "type": "multiple_choice",
+      "prompt": "Which can be a sign of malware?",
+      "options": [
+        "Faster battery charging",
+        "New unknown apps and pop-ups that keep returning",
+        "A new wallpaper you chose",
+        "An app update from the official store"
+      ],
+      "points": 10,
+      "correctAnswer": "New unknown apps and pop-ups that keep returning",
+      "explanation": "Unexpected changes are worth checking from the device’s own settings."
+    },
+    {
+      "id": "q-malware-6",
+      "quizId": "quiz-malware-defense",
+      "type": "true_false",
+      "prompt": "A tested backup can help you recover without paying a ransom.",
+      "points": 10,
+      "correctAnswer": true,
+      "explanation": "A recent backup you can restore removes much of the attacker’s leverage."
+    },
+    {
+      "id": "q-malware-7",
+      "quizId": "quiz-malware-defense",
+      "type": "multiple_choice",
+      "prompt": "A document asks you to enable macros before it will show its content. What should you do?",
+      "options": [
+        "Enable them so the document opens",
+        "Do not enable them; verify the document through a known contact",
+        "Send it to a friend to test",
+        "Disable your security software first"
+      ],
+      "points": 10,
+      "correctAnswer": "Do not enable them; verify the document through a known contact",
+      "explanation": "Macros can run code. Treat an unexpected prompt as a reason to verify the source."
+    },
+    {
+      "id": "q-malware-8",
+      "quizId": "quiz-malware-defense",
+      "type": "fill_blank",
+      "prompt": "Keep your system and apps ___ to close known security holes.",
+      "points": 10,
+      "correctAnswer": "updated",
+      "acceptedAnswers": ["updated", "patched", "current"],
+      "explanation": "Updates remove known weaknesses, so attackers have fewer ways in."
+    }
+  ],
+  "challenges": [
+    {
+      "id": "chal-social-payment",
+      "slug": "quiet-payment-change",
+      "title": "The quiet payment change",
+      "category": "social",
+      "difficulty": "beginner",
+      "answerType": "identification",
+      "options": [],
+      "points": 110,
+      "prompt": "Which hostname does this payment request really use? Enter it exactly.",
+      "payload": {
+        "type": "email",
+        "from": "Maya Chen <maya.chen@example-corp.co>",
+        "subject": "Quick favour — new supplier details",
+        "body": "I am in meetings all day. Please update the supplier’s bank details and send the payment today. Use the secure portal here: https://portal.example-supplier.co/pay\n\nKeep this between us until it is done.\n\nMaya"
+      },
+      "flag": "portal.example-supplier.co",
+      "acceptedFlags": ["portal.example-supplier.co"],
+      "explanation": "The request combines a payment change, urgency and secrecy. Confirm it by calling a known contact, never through the link.",
+      "estimatedMinutes": 3,
+      "hints": [
+        { "id": "hint-social-payment-1", "text": "Read the hostname in the link, not the display name.", "pointCost": 10 },
+        { "id": "hint-social-payment-2", "text": "The host starts right after https:// and ends at the first slash.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-social-gift-card",
+      "slug": "gift-card-favour",
+      "title": "The gift-card favour",
+      "category": "social",
+      "difficulty": "beginner",
+      "answerType": "multiple_choice",
+      "options": [
+        { "id": "opt-a", "label": "Verify the request with the person through a known number, then decide" },
+        { "id": "opt-b", "label": "Buy the cards and send the codes quickly" },
+        { "id": "opt-c", "label": "Send photos of the cards but keep the receipt" },
+        { "id": "opt-d", "label": "Reply asking for a different payment method" }
+      ],
+      "points": 100,
+      "prompt": "A message from a manager asks for gift cards and secrecy. What is the safest response?",
+      "payload": {
+        "type": "text",
+        "content": "“I’m stuck in a meeting and need a favour. Buy four $100 gift cards and send me the codes. Keep this between us.”"
+      },
+      "flag": "opt-a",
+      "explanation": "Gift-card requests are a common impersonation scam. Verify through a known number before spending anything.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-social-gift-1", "text": "Think about why the sender wants secrecy.", "pointCost": 10 },
+        { "id": "hint-social-gift-2", "text": "Use a contact route you already trust, not the message thread.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-social-callback",
+      "slug": "call-the-number",
+      "title": "Call the number",
+      "category": "social",
+      "difficulty": "beginner",
+      "answerType": "true_false",
+      "options": [
+        { "id": "tf-true", "label": "True" },
+        { "id": "tf-false", "label": "False" }
+      ],
+      "points": 90,
+      "prompt": "Calling back the number shown in a suspicious message is a safe way to verify it.",
+      "payload": {
+        "type": "text",
+        "content": "Your parcel could not be delivered. Call 555-0100 immediately or it will be returned."
+      },
+      "flag": "tf-false",
+      "explanation": "The number may belong to the attacker. Find the organisation’s real contact details yourself.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-social-callback-1", "text": "Who chose the phone number in the message?", "pointCost": 10 },
+        { "id": "hint-social-callback-2", "text": "Verification must use a route the sender does not control.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-recovery-codes",
+      "slug": "recovery-code-storage",
+      "title": "Where do the codes go?",
+      "category": "passwords",
+      "difficulty": "beginner",
+      "answerType": "multiple_choice",
+      "options": [
+        { "id": "opt-a", "label": "A screenshot in the same phone’s photo gallery" },
+        { "id": "opt-b", "label": "A password manager or a printed copy in a safe place" },
+        { "id": "opt-c", "label": "An email draft sent to the same account" },
+        { "id": "opt-d", "label": "A public note in a shared document" }
+      ],
+      "points": 100,
+      "prompt": "Where should recovery codes be stored?",
+      "payload": {
+        "type": "text",
+        "content": "Your account is locked and your phone is unavailable. You need the recovery codes you saved when the account was created."
+      },
+      "flag": "opt-b",
+      "explanation": "Store recovery codes separately from the device and account they unlock.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-recovery-codes-1", "text": "The codes should survive losing the phone.", "pointCost": 10 },
+        { "id": "hint-recovery-codes-2", "text": "Choose the option that is both private and separate.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-recovery-reset",
+      "slug": "unexpected-reset",
+      "title": "The unexpected reset",
+      "category": "passwords",
+      "difficulty": "beginner",
+      "answerType": "true_false",
+      "options": [
+        { "id": "tf-true", "label": "True" },
+        { "id": "tf-false", "label": "False" }
+      ],
+      "points": 90,
+      "prompt": "A password-reset email you did not request can be ignored because nothing has happened yet.",
+      "payload": {
+        "type": "email",
+        "from": "Account Security <security@example-mail.co>",
+        "subject": "Reset your password",
+        "body": "We received a request to reset your password. If this was not you, you can ignore this message."
+      },
+      "flag": "tf-false",
+      "explanation": "An unexpected reset can mean someone has your password. Sign in directly and review sessions.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-recovery-reset-1", "text": "Why would someone request a reset for your account?", "pointCost": 10 },
+        { "id": "hint-recovery-reset-2", "text": "The email itself is not proof of safety.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-recovery-session",
+      "slug": "sign-out-the-stranger",
+      "title": "Sign out the stranger",
+      "category": "passwords",
+      "difficulty": "intermediate",
+      "answerType": "identification",
+      "options": [],
+      "points": 120,
+      "prompt": "Which device name should you sign out first? Enter it exactly.",
+      "payload": {
+        "type": "logs",
+        "lines": [
+          "device            location    last active",
+          "Maya-Phone        Home        2 minutes ago",
+          "Office-Laptop     Office      1 hour ago",
+          "Unknown-Windows   Unknown     1 minute ago"
+        ]
+      },
+      "flag": "Unknown-Windows",
+      "acceptedFlags": ["unknown-windows", "unknown windows"],
+      "explanation": "The unknown device was active most recently. Revoke it, then change the password and review other sessions.",
+      "estimatedMinutes": 3,
+      "hints": [
+        { "id": "hint-recovery-session-1", "text": "Look for a device Maya would recognise.", "pointCost": 10 },
+        { "id": "hint-recovery-session-2", "text": "The suspicious entry has no personal name and a recent timestamp.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-mobile-permissions",
+      "slug": "photo-editor-permissions",
+      "title": "The photo editor’s requests",
+      "category": "web",
+      "difficulty": "beginner",
+      "answerType": "multiple_choice",
+      "options": [
+        { "id": "opt-a", "label": "Allow everything so the app works properly" },
+        { "id": "opt-b", "label": "Deny the unnecessary permissions and consider a simpler app" },
+        { "id": "opt-c", "label": "Allow contacts only, because that is less sensitive" },
+        { "id": "opt-d", "label": "Turn off the lock screen while using it" }
+      ],
+      "points": 100,
+      "prompt": "A free photo editor asks for contacts, SMS and microphone access. What is the safest choice?",
+      "payload": {
+        "type": "text",
+        "content": "Photo Editor Pro\n\nPermissions requested:\n• Contacts\n• SMS\n• Microphone\n• Photos"
+      },
+      "flag": "opt-b",
+      "explanation": "A photo editor needs photo access. Contacts, SMS and microphone do not match its job.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-mobile-permissions-1", "text": "Ask what the app actually needs to edit a photo.", "pointCost": 10 },
+        { "id": "hint-mobile-permissions-2", "text": "Least privilege means denying access that does not fit the task.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-mobile-charger",
+      "slug": "public-charger",
+      "title": "The public charger",
+      "category": "network",
+      "difficulty": "beginner",
+      "answerType": "true_false",
+      "options": [
+        { "id": "tf-true", "label": "True" },
+        { "id": "tf-false", "label": "False" }
+      ],
+      "points": 90,
+      "prompt": "A public USB charging port can only deliver power, never data.",
+      "payload": {
+        "type": "text",
+        "content": "Airport charging station\n\nUSB ports are provided for passenger convenience. Plug in any cable to charge your device."
+      },
+      "flag": "tf-false",
+      "explanation": "Unknown USB ports can try to connect to the device. Use your own charger or a power-only adapter.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-mobile-charger-1", "text": "USB carries more than electricity.", "pointCost": 10 },
+        { "id": "hint-mobile-charger-2", "text": "A data connection can be offered over the same port.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-mobile-autolock",
+      "slug": "auto-lock-setting",
+      "title": "The unlocked phone",
+      "category": "forensics",
+      "difficulty": "beginner",
+      "answerType": "identification",
+      "options": [],
+      "points": 100,
+      "prompt": "Which setting should be changed first? Enter the setting name exactly.",
+      "payload": {
+        "type": "code",
+        "language": "text",
+        "code": "Security settings\nAuto-Lock: Never\nRequire passcode: After 4 hours\nFind My Device: Off"
+      },
+      "flag": "Auto-Lock",
+      "acceptedFlags": ["auto-lock", "auto lock", "autolock"],
+      "explanation": "Auto-Lock should be short so a lost phone closes itself. Find My Device should also be enabled.",
+      "estimatedMinutes": 3,
+      "hints": [
+        { "id": "hint-mobile-autolock-1", "text": "Which setting controls how long the phone stays open?", "pointCost": 10 },
+        { "id": "hint-mobile-autolock-2", "text": "The value “Never” is the immediate problem.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-malware-attachment",
+      "slug": "double-extension",
+      "title": "The double extension",
+      "category": "forensics",
+      "difficulty": "beginner",
+      "answerType": "multiple_choice",
+      "options": [
+        { "id": "opt-a", "label": "invoice.pdf.exe" },
+        { "id": "opt-b", "label": "agenda.pdf" },
+        { "id": "opt-c", "label": "photo.jpg" },
+        { "id": "opt-d", "label": "notes.txt" }
+      ],
+      "points": 110,
+      "prompt": "Which attachment should you not open?",
+      "payload": {
+        "type": "email",
+        "from": "Accounts <accounts@example-billing.co>",
+        "subject": "Invoice attached",
+        "body": "Please find the invoice attached.\n\nAttachments: invoice.pdf.exe (28 KB)"
+      },
+      "flag": "opt-a",
+      "explanation": "The real extension is .exe. The .pdf part is a disguise, not a document format.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-malware-attachment-1", "text": "Read the whole filename from the last dot.", "pointCost": 10 },
+        { "id": "hint-malware-attachment-2", "text": "One file is an executable wearing a document name.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-malware-scanner",
+      "slug": "fake-scanner",
+      "title": "The fake scanner",
+      "category": "web",
+      "difficulty": "beginner",
+      "answerType": "true_false",
+      "options": [
+        { "id": "tf-true", "label": "True" },
+        { "id": "tf-false", "label": "False" }
+      ],
+      "points": 100,
+      "prompt": "A pop-up saying your device is infected and asking you to call a number is a trustworthy security alert.",
+      "payload": {
+        "type": "text",
+        "content": "WARNING: 3 viruses found!\nCall support now: 555-0199\nDo not close this window."
+      },
+      "flag": "tf-false",
+      "explanation": "Real security tools do not sell support through a pop-up. Close it and check your device’s own settings.",
+      "estimatedMinutes": 2,
+      "hints": [
+        { "id": "hint-malware-scanner-1", "text": "Who benefits if you call the number?", "pointCost": 10 },
+        { "id": "hint-malware-scanner-2", "text": "Trust the device’s own security settings, not a web page.", "pointCost": 20 }
+      ]
+    },
+    {
+      "id": "chal-malware-extension",
+      "slug": "name-the-extension",
+      "title": "Name the extension",
+      "category": "forensics",
+      "difficulty": "intermediate",
+      "answerType": "identification",
+      "options": [],
+      "points": 150,
+      "prompt": "Which file extension makes this attachment dangerous? Enter it with the dot.",
+      "payload": {
+        "type": "text",
+        "content": "Attachment: statement.pdf.exe (28 KB)\nSender: billing@example-docs.co\nSubject: Your statement"
+      },
+      "flag": ".exe",
+      "acceptedFlags": [".exe", "exe"],
+      "explanation": "The last extension is .exe, so the file is executable. The .pdf text is only a disguise.",
+      "estimatedMinutes": 3,
+      "hints": [
+        { "id": "hint-malware-extension-1", "text": "Read the filename from the final dot.", "pointCost": 10 },
+        { "id": "hint-malware-extension-2", "text": "The dangerous part is the executable extension, not the document label.", "pointCost": 20 }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ex-social-reply-to",
+      "moduleId": "mod-social-engineering",
+      "slug": "different-reply-to",
+      "title": "Check the reply address",
+      "language": "javascript",
+      "kind": "code",
+      "prompt": "Complete usesDifferentReplyTo(fromDomain, replyToDomain) so it returns true when the two domains differ. This exercise is checked by pattern, not executed.",
+      "starterCode": "function usesDifferentReplyTo(fromDomain, replyToDomain) {\n  // Return true when the two domains differ\n}\n\nconsole.log(usesDifferentReplyTo(\"example.com\", \"example.com\"));",
+      "solution": "function usesDifferentReplyTo(fromDomain, replyToDomain) {\n  return fromDomain !== replyToDomain;\n}",
+      "hints": [
+        "Compare the two values with a strict inequality.",
+        "Return fromDomain !== replyToDomain;"
+      ],
+      "xpReward": 60,
+      "validator": {
+        "required": ["!==", "return", "function usesDifferentReplyTo"],
+        "forbidden": ["eval("],
+        "minLength": 70,
+        "successMessage": "Correct — a mismatch between the two domains is worth checking."
+      }
+    },
+    {
+      "id": "ex-recovery-mask",
+      "moduleId": "mod-account-recovery",
+      "slug": "mask-recovery-code",
+      "title": "Mask a recovery code",
+      "language": "javascript",
+      "kind": "code",
+      "prompt": "Complete maskCode(code) so it returns a masked value ending with the last four characters. This exercise is checked by pattern, not executed.",
+      "starterCode": "function maskCode(code) {\n  // Return a masked value that keeps only the last four characters\n}\n\nconsole.log(maskCode(\"ABCD-EFGH-IJKL\"));",
+      "solution": "function maskCode(code) {\n  return \"…\" + code.slice(-4);\n}",
+      "hints": [
+        "Use a string method that takes characters from the end.",
+        "Return a prefix such as \"…\" plus code.slice(-4)."
+      ],
+      "xpReward": 60,
+      "validator": {
+        "required": ["slice", "return", "function maskCode"],
+        "forbidden": ["eval("],
+        "minLength": 70,
+        "successMessage": "Correct — only the last four characters are shown."
+      }
+    },
+    {
+      "id": "ex-mobile-permission",
+      "moduleId": "mod-mobile-safety",
+      "slug": "sensitive-permission",
+      "title": "Flag sensitive permissions",
+      "language": "javascript",
+      "kind": "code",
+      "prompt": "Complete isSensitivePermission(name) so it returns true for contacts, microphone, camera or location. This exercise is checked by pattern, not executed.",
+      "starterCode": "function isSensitivePermission(name) {\n  // Return true only for the four sensitive permissions\n}\n\nconsole.log(isSensitivePermission(\"camera\"));",
+      "solution": "function isSensitivePermission(name) {\n  return [\"contacts\", \"microphone\", \"camera\", \"location\"].includes(name);\n}",
+      "hints": [
+        "Put the four permission names in an array.",
+        "Use the array.includes method and return its result."
+      ],
+      "xpReward": 60,
+      "validator": {
+        "required": ["includes", "return", "function isSensitivePermission"],
+        "forbidden": ["eval("],
+        "minLength": 90,
+        "successMessage": "Correct — sensitive permissions are flagged for review."
+      }
+    },
+    {
+      "id": "ex-malware-extension",
+      "moduleId": "mod-malware-defense",
+      "slug": "risky-attachment",
+      "title": "Flag a risky attachment",
+      "language": "javascript",
+      "kind": "code",
+      "prompt": "Complete isRiskyAttachment(name) so it returns true when the name ends with .exe, .scr or .zip. This exercise is checked by pattern, not executed.",
+      "starterCode": "function isRiskyAttachment(name) {\n  // Return true for risky extensions\n}\n\nconsole.log(isRiskyAttachment(\"invoice.pdf.exe\"));",
+      "solution": "function isRiskyAttachment(name) {\n  return [\".exe\", \".scr\", \".zip\"].some((ext) => name.endsWith(ext));\n}",
+      "hints": [
+        "Check the end of the filename, not the beginning.",
+        "Use endsWith inside a some callback for the three extensions."
+      ],
+      "xpReward": 60,
+      "validator": {
+        "required": ["endsWith", "return", "function isRiskyAttachment"],
+        "forbidden": ["eval("],
+        "minLength": 90,
+        "successMessage": "Correct — the risky extensions are caught before opening."
+      }
+    }
+  ],
+  "badges": [
+    {
+      "id": "badge-social-spotter",
+      "slug": "social-spotter",
+      "title": "Social spotter",
+      "description": "Pass the social engineering quiz.",
+      "icon": "users"
+    },
+    {
+      "id": "badge-device-defender",
+      "slug": "device-defender",
+      "title": "Device defender",
+      "description": "Complete every lesson in Mobile safety.",
+      "icon": "smartphone"
+    },
+    {
+      "id": "badge-clean-machine",
+      "slug": "clean-machine",
+      "title": "Clean machine",
+      "description": "Pass the malware defense quiz.",
+      "icon": "bug-off"
+    }
+  ]
+}

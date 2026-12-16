@@ -13,7 +13,6 @@ import { useCallback, useState } from 'react';
 import {
   Alert,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -35,6 +34,7 @@ import {
   HelpGuide,
   IconButton,
   Input,
+  KeyboardScreen,
   LoadingState,
   Screen,
   ScreenHeader,
@@ -191,22 +191,17 @@ function ChallengeRunner({
   }
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader
-        title="Challenge"
-        onBack={handleBack}
-        backLabel="Practice lab"
-        right={<IconButton icon={X} label="Close challenge" onPress={handleBack} />}
-      />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentInsetAdjustmentBehavior="never">
+    <KeyboardScreen
+      edges={['top', 'left', 'right', 'bottom']}
+      header={
+        <ScreenHeader
+          title="Challenge"
+          onBack={handleBack}
+          backLabel="Practice lab"
+          right={<IconButton icon={X} label="Close challenge" onPress={handleBack} />}
+        />
+      }
+      contentContainerStyle={styles.content}>
           <View style={styles.tagRow}>
             <Tag label={DIFFICULTY_LABELS[challenge.difficulty]} tone="accent" />
             <Text variant="caption" style={[styles.xpLabel, { color: colors.brandAccent }]}>
@@ -380,9 +375,7 @@ function ChallengeRunner({
               Practice environment · All examples are fictional.
             </Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 

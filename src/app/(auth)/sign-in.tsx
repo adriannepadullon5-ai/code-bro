@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
-import { ArrowRight, Mail, ShieldUser } from 'lucide-react-native';
+import { ArrowRight, Mail } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -168,29 +168,6 @@ export default function SignInScreen() {
         </Pressable>
       </View>
 
-      <Card tone="secondary" style={styles.adminCard}>
-        <View style={styles.adminRow}>
-          <View style={[styles.adminIcon, { backgroundColor: colors.surface }]}>
-            <ShieldUser size={20} color={colors.textPrimary} strokeWidth={1.8} />
-          </View>
-          <View style={styles.adminCopy}>
-            <Text variant="bodySmallMedium">Managing your academy?</Text>
-            <Text variant="caption" color="textSecondary">
-              Authorized administrators only
-            </Text>
-          </View>
-        </View>
-        <Button
-          title="Admin sign in"
-          variant="outline"
-          size="md"
-          onPress={() => router.push('/settings')}
-          accessibilityHint="Admin tools are planned for a later release"
-        />
-        <Text variant="caption" color="textTertiary">
-          Use your administrator email and password above, then choose Admin sign in.
-        </Text>
-      </Card>
     </AuthScaffold>
   );
 }
@@ -223,24 +200,5 @@ const styles = StyleSheet.create({
   centeredLink: {
     alignItems: 'center',
     paddingVertical: 4,
-  },
-  adminCard: {
-    gap: 12,
-  },
-  adminRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  adminIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  adminCopy: {
-    flex: 1,
-    gap: 2,
   },
 });

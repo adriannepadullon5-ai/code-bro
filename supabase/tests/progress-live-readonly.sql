@@ -205,8 +205,8 @@ select name, ok
 
       -- Content sanity -----------------------------------------------------
       (
-        'content: challenges are seeded (10 rows)',
-        (select count(*) from public.challenges) = 10
+        'content: challenges are seeded (22 rows)',
+        (select count(*) from public.challenges) = 22
       ),
       (
         'content: content_version counter exists',

@@ -1,6 +1,7 @@
 import {
   Award,
   Bug,
+  BugOff,
   CodeXml,
   Crosshair,
   Flame,
@@ -8,6 +9,8 @@ import {
   Layers,
   MailCheck,
   ShieldCheck,
+  Smartphone,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 
@@ -22,6 +25,12 @@ const badgeIcons: Record<string, LucideIcon> = {
   'badge-first-catch': Crosshair,
   'badge-code-starter': CodeXml,
   'badge-bug-squasher': Bug,
+  'badge-social-spotter': Users,
+  'badge-device-defender': Smartphone,
+  'badge-clean-machine': BugOff,
+  users: Users,
+  smartphone: Smartphone,
+  'bug-off': BugOff,
 };
 
 export function badgeIcon(badge: Pick<Badge, 'id' | 'icon'>): LucideIcon {

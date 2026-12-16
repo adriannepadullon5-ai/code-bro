@@ -59,7 +59,11 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:ci": "jest --ci --coverage",
-    "check:web-console": "node scripts/check-web-console.mjs"
+    "check:web-console": "node scripts/check-web-console.mjs",
+    "validate:content": "node scripts/validate-content.mjs"
   },
-  "private": true
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ]
 }

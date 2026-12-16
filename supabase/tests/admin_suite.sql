@@ -353,7 +353,7 @@ declare
 begin
   select public.admin_save_module(
     'mod-m9-admin', 'path-everyday-safety', 'm9-admin-module', 'M9 Admin Module',
-    'Created by the admin suite', 'book-open', 3, 150, true
+    'Created by the admin suite', 'book-open', 5, 150, true
   ) into v_result;
 
   if (v_result ->> 'is_published') <> 'true' then
@@ -363,7 +363,7 @@ begin
   begin
     select public.admin_save_module(
       'mod-m9-dup', 'path-everyday-safety', 'm9-dup-module', 'M9 Dup Module',
-      'Duplicate order', 'book-open', 3, 150, true
+      'Duplicate order', 'book-open', 5, 150, true
     ) into v_result;
     raise exception 'Module save must reject a duplicate order_index in the same path.';
   exception when unique_violation then

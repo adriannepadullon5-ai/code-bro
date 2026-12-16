@@ -31,7 +31,7 @@ describe('guided programming language screen', () => {
   it('marks the lesson complete with its XP and unlocks immediately', () => {
     const screen = languageScreen();
     expect(screen).toContain('Mark complete (+${lesson.xpReward} XP)');
-    expect(screen).toContain('const unlocked = lessonCompleted || award !== null;');
+    expect(screen).toContain('const unlocked = allLessonsCompleted || award !== null;');
     expect(screen).toContain('testID="programming-lesson-success"');
   });
 

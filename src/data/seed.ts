@@ -10,6 +10,8 @@ import type {
   QuestionType,
 } from '@/types';
 
+import contentExpansionJson from '../../content/content-expansion.json';
+
 export type SeedPath = {
   id: string;
   slug: string;
@@ -125,6 +127,23 @@ export type SeedBadge = {
   description: string;
   icon: string;
 };
+
+/**
+ * New content is authored in content/content-expansion.json and validated by
+ * scripts/validate-content.mjs. The JSON is the canonical source; the typed
+ * cast keeps the rest of the app on the existing seed types.
+ */
+type SeedContentExpansion = {
+  modules: SeedModule[];
+  lessons: SeedLesson[];
+  quizzes: SeedQuiz[];
+  quizQuestions: SeedQuizQuestion[];
+  challenges: SeedChallenge[];
+  exercises: SeedExercise[];
+  badges: SeedBadge[];
+};
+
+const contentExpansion = contentExpansionJson as unknown as SeedContentExpansion;
 
 export const INTEREST_OPTIONS = [
   'Phishing & scams',
@@ -254,6 +273,7 @@ export const seedModules: SeedModule[] = [
     xpReward: 40,
     difficulty: 'beginner',
   },
+  ...contentExpansion.modules,
 ];
 
 const phishingIntro: LessonBlock[] = [
@@ -794,6 +814,7 @@ export const seedLessons: SeedLesson[] = [
     estimatedMinutes: 6,
     xpReward: 40,
   },
+  ...contentExpansion.lessons,
 ];
 
 export const seedQuizzes: SeedQuiz[] = [
@@ -833,6 +854,7 @@ export const seedQuizzes: SeedQuiz[] = [
     passScore: 70,
     xpReward: 150,
   },
+  ...contentExpansion.quizzes,
 ];
 
 export const seedQuizQuestions: SeedQuizQuestion[] = [
@@ -1192,6 +1214,7 @@ export const seedQuizQuestions: SeedQuizQuestion[] = [
     correctAnswer: true,
     explanation: 'An open session can expose your account to the next person.',
   },
+  ...contentExpansion.quizQuestions,
 ];
 
 export const seedChallenges: SeedChallenge[] = [
@@ -1458,6 +1481,7 @@ export const seedChallenges: SeedChallenge[] = [
       { id: 'hint-otp-2', text: 'The code proves it is you, not them.', pointCost: 20 },
     ],
   },
+  ...contentExpansion.challenges,
 ];
 
 export const seedExercises: SeedExercise[] = [
@@ -1977,6 +2001,7 @@ print(greet("Bro"))`,
       successMessage: 'Fixed — the image now uses src.',
     },
   },
+  ...contentExpansion.exercises,
 ];
 
 export const seedBadges: SeedBadge[] = [
@@ -2036,6 +2061,7 @@ export const seedBadges: SeedBadge[] = [
     description: 'Solve five fix-the-bug programming problems.',
     icon: 'bug',
   },
+  ...contentExpansion.badges,
 ];
 
 /**

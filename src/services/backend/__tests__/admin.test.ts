@@ -250,7 +250,7 @@ describe('demo admin service', () => {
       title: 'M9 Admin Module',
       description: 'Created by the suite',
       icon: 'book-open',
-      orderIndex: 3,
+      orderIndex: 5,
       xpReward: 150,
       published: true,
     });
@@ -264,11 +264,11 @@ describe('demo admin service', () => {
         title: 'M9 Duplicate Module',
         description: 'Duplicate order',
         icon: 'book-open',
-        orderIndex: 3,
+        orderIndex: 5,
         xpReward: 150,
         published: true,
       }),
-    ).rejects.toThrow('already uses order 3');
+    ).rejects.toThrow('already uses order 5');
   });
 
   it('keeps quiz answers out of student reads and requires a question before publishing', async () => {

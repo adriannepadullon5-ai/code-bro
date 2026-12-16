@@ -39,8 +39,9 @@ TanStack Query and Supabase.
   milestones (3/7/14/30 days) with next-goal progress, and a continue CTA. All streak
   writes use the client-sent local calendar day (`p_today` / `todayIso()`), so the
   streak follows the device timezone — never the server clock.
-- Badges: all six awardable badges (first lesson, module master, phish spotter, quiz
-  ace, seven-day streak, first catch) come from real events via the centralized
+- Badges: all eleven awardable badges (first lesson, module master, phish spotter, quiz
+  ace, seven-day streak, first catch, code starter, bug squasher, social spotter,
+  device defender, clean machine) come from real events via the centralized
   `src/lib/badges.ts` criteria and are shown on the profile.
 - Leaderboard (`/leaderboard`): weekly (sum of `xp_events` over the last 7 days, clamped
   at 0) and all-time tabs; only `rank`, `display_name`, `initials`, `xp` and
@@ -83,8 +84,9 @@ TanStack Query and Supabase.
 - Complete Supabase backend: Auth, RLS-scoped queries and RPCs for lesson
   completion, quiz grading, exercise checks, flags, hints and leaderboard.
 - `supabase/schema.sql` + `supabase/seed.sql`, validated against PostgreSQL 18.
-- Seed content: 2 paths, 4 modules, 12 lessons, 3 quizzes (30 questions),
-  10 challenges (20 hints), 2 exercises, 4 badges.
+- Seed content: 3 paths, 12 modules, 28 lessons, 7 quizzes (62 questions),
+  22 challenges (44 hints), 24 exercises, 11 badges (5,740 base XP / 6,220 with
+  every exercise solved hint-free).
 - Shared logic + tests: quiz scoring, XP/levels, streaks, exercise validation,
   content progression and an end-to-end demo-backend suite (7 suites / 52 tests).
 - M3 additions: learning overview hooks, module detail / lesson viewer screens and
@@ -740,7 +742,14 @@ Migration steps for an existing Supabase project (in this order):
    RPC (`admin_delete_user`), with self/admin guards and audit.
 7. `supabase/migrations/m15_leaderboard.sql` — privacy-safe leaderboard
    overview RPC, nickname/visibility RPCs and generated public names.
-8. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
+8. `supabase/migrations/m16_programming.sql` — programming curriculum and the
+   safe static `submit_exercise` checks.
+9. `supabase/migrations/m17_programming_unlock.sql` — lesson-gated programming
+   hints and solution reveals.
+10. `supabase/migrations/m18_content_expansion.sql` — four new beginner modules,
+   their lessons, quizzes, challenges, exercises and badges. Appended after the
+   existing content so current module/lesson order indexes do not change.
+11. Confirm with `supabase/tests/progress-live-readonly.sql` (one SELECT, safe on
    a live project). Do **not** run `supabase/tests/progress.sql` on live: it
    deletes and inserts rows for fixed test users and toggles
    `lessons.is_published`. Fresh projects use `supabase/schema.sql` and
@@ -783,6 +792,30 @@ refreshes the profile.
 Development fixture: `/admin/debug-leaderboard` is gated by `__DEV__` and
 renders static rank-jump, hidden and empty-week states for web QA. It is not a
 production route and is not native-device evidence.
+
+### Content expansion (m18_content_expansion.sql)
+
+Existing projects apply this after `m17_programming_unlock.sql`; fresh projects
+get the same rows from `supabase/seed.sql` and the same RPCs from
+`supabase/schema.sql`. It is one pasteable, transactional, idempotent script
+that upserts content by id and never updates or deletes user rows.
+
+- Four modules are appended at the end of their paths: Social engineering and
+  Account recovery on Everyday safety; Mobile safety and Malware defense on
+  Practical defense. Existing module/lesson order indexes stay unchanged.
+- Each module adds three lessons (40/40/50 XP), one untimed eight-question quiz
+  (70% pass, 100 XP), and one pattern-checked JavaScript exercise (60 XP).
+- Twelve new challenges cover all three answer types with two hints each
+  (10 and 20 points). Identification answers stay hashed server-side; choice
+  challenges store only `correct_option_id`.
+- Three badges: Social spotter (pass the social-engineering quiz), Device
+  defender (finish every Mobile safety lesson) and Clean machine (pass the
+  malware-defense quiz). The replaced `complete_lesson` and
+  `submit_quiz_attempt` RPCs are re-revoked from `public`/`anon` and granted
+  only to `authenticated`.
+- Canonical content lives in `content/content-expansion.json`, is imported by
+  `src/data/seed.ts`, and is mirrored into `supabase/seed.sql`. Run
+  `npm run validate:content` before applying SQL.
 
 Verification on this working tree: `npm run typecheck`, `npm run lint`,
 `npm test -- --runInBand` (70 suites / 409 tests), `npx expo-doctor` (20/20),

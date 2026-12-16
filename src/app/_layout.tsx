@@ -19,7 +19,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConfigErrorScreen } from '@/components/config-error-screen';
 import { StartupErrorBoundary, StartupErrorScreen } from '@/components/startup-error-boundary';
-import { adminRouteRedirect, learnerRouteRedirect } from '@/lib/admin-access';
 import { logStartupStage } from '@/lib/startup-logger';
 import { isErrorMode, missingConfigKeys } from '@/services/env';
 import { queryClient } from '@/services/query-client';
@@ -188,21 +187,6 @@ function RootNavigator() {
 
     const inAuthGroup = segment === '(auth)';
     const onOnboarding = segment === 'onboarding';
-    const isAdmin = Boolean(profile?.isAdmin);
-
-    const wrongAdminRoute = adminRouteRedirect({ segment, status, isAdmin });
-    if (wrongAdminRoute) {
-      router.replace(wrongAdminRoute);
-      return;
-    }
-
-    // Admins skip onboarding and never render learner chrome. This is route
-    // convenience only; every admin RPC still checks is_admin on the server.
-    const learnerRedirect = learnerRouteRedirect({ segments, status, isAdmin });
-    if (learnerRedirect) {
-      router.replace(learnerRedirect);
-      return;
-    }
 
     if (status === 'unauthenticated') {
       if (!inAuthGroup) router.replace('/(auth)/welcome');
@@ -217,7 +201,7 @@ function RootNavigator() {
     if (inAuthGroup || onOnboarding) {
       router.replace('/(tabs)/home');
     }
-  }, [onboard, profile?.isAdmin, router, segments, status]);
+  }, [onboard, router, segments, status]);
 
   return (
     <Stack

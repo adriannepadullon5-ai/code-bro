@@ -14,6 +14,9 @@ export const BADGE_IDS = {
   firstCatch: 'badge-first-catch',
   codeStarter: 'badge-code-starter',
   bugSquasher: 'badge-bug-squasher',
+  socialSpotter: 'badge-social-spotter',
+  deviceDefender: 'badge-device-defender',
+  cleanMachine: 'badge-clean-machine',
 } as const;
 
 export type BadgeId = (typeof BADGE_IDS)[keyof typeof BADGE_IDS];
@@ -21,12 +24,18 @@ export type BadgeId = (typeof BADGE_IDS)[keyof typeof BADGE_IDS];
 type LessonBadgeInput = {
   moduleCompleted: boolean;
   streakCurrent: number;
+  moduleId?: string;
 };
 
 /** Completing a lesson always earns First step, plus any milestone badges. */
-export function lessonBadges({ moduleCompleted, streakCurrent }: LessonBadgeInput): BadgeId[] {
+export function lessonBadges({
+  moduleCompleted,
+  streakCurrent,
+  moduleId,
+}: LessonBadgeInput): BadgeId[] {
   const ids: BadgeId[] = [BADGE_IDS.firstLesson];
   if (moduleCompleted) ids.push(BADGE_IDS.moduleMaster);
+  if (moduleCompleted && moduleId === 'mod-mobile-safety') ids.push(BADGE_IDS.deviceDefender);
   if (streakCurrent >= 7) ids.push(BADGE_IDS.streak7);
   return ids;
 }
@@ -49,6 +58,12 @@ export function quizBadges({
   const ids: BadgeId[] = [];
   if (passed && !alreadyPassed && quizId === 'quiz-phishing') {
     ids.push(BADGE_IDS.phishSpotter);
+  }
+  if (passed && !alreadyPassed && quizId === 'quiz-social-engineering') {
+    ids.push(BADGE_IDS.socialSpotter);
+  }
+  if (passed && !alreadyPassed && quizId === 'quiz-malware-defense') {
+    ids.push(BADGE_IDS.cleanMachine);
   }
   if (passed && percentage === 100) ids.push(BADGE_IDS.quizAce);
   if (streakCurrent >= 7) ids.push(BADGE_IDS.streak7);

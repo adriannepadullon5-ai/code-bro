@@ -1,13 +1,14 @@
 import { Bookmark, CircleCheck, LockKeyhole, Play, Search } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import {
   Card,
   EmptyState,
   ErrorState,
   Input,
+  KeyboardScreen,
   LoadingState,
   ProgressBar,
   Screen,
@@ -160,34 +161,33 @@ export default function LearnScreen() {
   );
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <ScreenHeader
-        title="Learning path"
-        right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open bookmarks"
-            onPress={() => {}}
-            style={styles.bookmarkButton}>
-            <Bookmark size={22} color={colors.textSecondary} strokeWidth={1.8} />
-          </Pressable>
-        }
-      />
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void progress.refetch();
-            }}
-            tintColor={colors.brandPrimary}
-            colors={[colors.brandPrimary]}
-          />
-        }
-        showsVerticalScrollIndicator={false}
-        contentInsetAdjustmentBehavior="never">
+    <KeyboardScreen
+      edges={['top', 'left', 'right']}
+      header={
+        <ScreenHeader
+          title="Learning path"
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open bookmarks"
+              onPress={() => {}}
+              style={styles.bookmarkButton}>
+              <Bookmark size={22} color={colors.textSecondary} strokeWidth={1.8} />
+            </Pressable>
+          }
+        />
+      }
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            void progress.refetch();
+          }}
+          tintColor={colors.brandPrimary}
+          colors={[colors.brandPrimary]}
+        />
+      }>
         <Text variant="h1">Build your defenses</Text>
         <Text variant="bodySmall" color="textSecondary" style={styles.intro}>
           Short lessons, real habits. Pick a path and climb.
@@ -212,8 +212,7 @@ export default function LearnScreen() {
         />
 
         {content}
-      </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 
@@ -278,7 +277,6 @@ function LearnModuleCard({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   content: { paddingHorizontal: 24, paddingTop: 8, paddingBottom: 24, gap: 14 },
   intro: { marginTop: -6 },
   searchRow: { marginTop: 2 },

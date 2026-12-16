@@ -12,6 +12,9 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "@admin/*": [
+        "./apps/admin-web/src/*"
       ]
     }
   },

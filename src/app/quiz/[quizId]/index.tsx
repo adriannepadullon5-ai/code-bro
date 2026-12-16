@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   AppState,
-  ScrollView,
   StyleSheet,
   View,
   type StyleProp,
@@ -31,6 +30,7 @@ import {
   HelpGuide,
   QUIZ_GUIDE,
   Input,
+  KeyboardScreen,
   LoadingState,
   ProgressBar,
   Screen,
@@ -270,14 +270,10 @@ export default function QuizTakingScreen() {
   const QuestionIcon = questionMeta.icon;
 
   return (
-    <Screen edges={['top', 'left', 'right', 'bottom']}>
-      <ScreenHeader title="Knowledge check" onBack={handleBack} backLabel="Back" />
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentInsetAdjustmentBehavior="never">
+    <KeyboardScreen
+      edges={['top', 'left', 'right', 'bottom']}
+      header={<ScreenHeader title="Knowledge check" onBack={handleBack} backLabel="Back" />}
+      contentContainerStyle={styles.content}>
         <View style={styles.progressRow}>
           <Text variant="label" style={[styles.questionCounter, { color: colors.brandPrimary }]}>
             QUESTION {questionIndex + 1} OF {questions.length}
@@ -473,13 +469,11 @@ export default function QuizTakingScreen() {
             Take your time. Learning matters more than speed.
           </Text>
         </View>
-      </ScrollView>
-    </Screen>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   content: { paddingHorizontal: 24, paddingTop: 14, paddingBottom: 32, gap: 12 },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   questionCounter: { fontSize: 11, letterSpacing: 0.6 },

@@ -581,6 +581,10 @@ begin
   if module_completed(v_user, v_lesson.module_id) then
     perform grant_badge(v_user, 'badge-module-master');
   end if;
+  if v_lesson.module_id = 'mod-mobile-safety'
+     and module_completed(v_user, v_lesson.module_id) then
+    perform grant_badge(v_user, 'badge-device-defender');
+  end if;
   if v_streak >= 7 then
     perform grant_badge(v_user, 'badge-streak-7');
   end if;
@@ -718,6 +722,12 @@ begin
     v_award := award_xp(v_user, v_quiz.xp_reward, 'quiz', v_quiz.id);
     if v_quiz.id = 'quiz-phishing' then
       perform grant_badge(v_user, 'badge-phish-spotter');
+    end if;
+    if v_quiz.id = 'quiz-social-engineering' then
+      perform grant_badge(v_user, 'badge-social-spotter');
+    end if;
+    if v_quiz.id = 'quiz-malware-defense' then
+      perform grant_badge(v_user, 'badge-clean-machine');
     end if;
   end if;
   if v_passed and v_pct = 100 then
